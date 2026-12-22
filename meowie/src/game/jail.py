@@ -4,21 +4,41 @@
 # JAIL   («زندان میویی» -> پرداخت جریمه -> پرداخت معمولی -> دکمه‌ی سبز)
 # ===========================================================================
 JAIL_CMD = "زندان میویی"
-JAIL_RETRY = 60                 # payment failed -> the account stays paused this long, then works / tries again
+JAIL_TERM = 15 * 60             # length of a sentence when the notice does not say it («مدت حبس : 15:00»)
+JAIL_BACKOFF = (3, 10, 30, 60, 120)     # pauses between two payment attempts of the same arrest
+JAIL_NO_PANEL = 3               # «زندان میویی» showed no payment panel this many times in a row -> back to work
+JAIL_STEP = 15.0                # a payment button is clicked again and again for this long until the page changes
+JAIL_LOCK_WAIT = 10.0           # paying never waits longer than this for another job to leave the panel
 JAIL: set = set()               # accounts that are in jail right now (all their jobs pause)
+_JAIL_NUDGE: Dict[int, asyncio.Event] = {}      # a new notice / a manual payment wakes the waiting release at once
+_JAIL_PAID: set = set()                         # the success message was seen (e.g. paid by hand)
+_JAIL_SEEN: Dict[int, collections.deque] = {}   # notices that already started / woke a release (edits don't count twice)
 
 
 def is_jail_text(text: str) -> bool:
+    """An arrest notice, or the payment panel the bot shows for «زندان میویی» typed by hand."""
     t = squash(text)
     return ("توالانزندانیهستی" in t or "تاوقتیتویحبسی" in t
-            or ("زندانمیویی" in t and "پیشیبدی" in t))
+            or ("زندانمیویی" in t and "پیشیبدی" in t)
+            or ("زندانمیویی" in t and "جریمهنقدی" in t and "روشپرداخت" in t))
+
+
+def is_jail_paid_text(text: str) -> bool:
+    t = squash(text)
+    return "باموفقیتپرداخت" in t or "آزادیکهبری" in t
+
+
+def jail_term(text: str) -> int:
+    """'⏳ مدت حبس : 15:00' -> 900"""
+    m = re.search(r"(?:مدتحبس|زمانباقی(?:مانده)?)\D{0,8}?" + _TIMER, squash(text))
+    return _secs(m) if m else JAIL_TERM
 
 
 async def jail_watch(uid: int, client: TelegramClient, m) -> bool:
     """Called for every incoming message. True = it is a jail notice (nothing else should handle it)."""
-    if not is_jail_text(getattr(m, "raw_text", None) or ""):
-        return False
-    if uid in JAIL:                     # the release itself is reading jail panels right now
+    text = getattr(m, "raw_text", None) or ""
+    paid = uid in JAIL and is_jail_paid_text(text)
+    if not paid and not is_jail_text(text):
         return False
     if getattr(m, "out", False) or not getattr(m, "reply_to_msg_id", None):
         return False
@@ -29,15 +49,31 @@ async def jail_watch(uid: int, client: TelegramClient, m) -> bool:
     mine = await m.get_reply_message()
     if mine is None or not getattr(mine, "out", False):     # somebody else's jail notice
         return False
+    if paid:                            # the waiter of our own payment still needs this message -> not consumed
+        _JAIL_PAID.add(uid)
+        _JAIL_NUDGE.setdefault(uid, asyncio.Event()).set()
+        return False
+    key = (getattr(m, "chat_id", None), m.id)
+    seen = _JAIL_SEEN.setdefault(uid, collections.deque(maxlen=50))
     if uid in JAIL:
+        # the release reads its own jail panels: only a notice for something ELSE than its command wakes it
+        if key not in seen and squash(getattr(mine, "raw_text", "") or "") != squash(JAIL_CMD):
+            seen.append(key)
+            _JAIL_NUDGE.setdefault(uid, asyncio.Event()).set()
+        return False
+    if key in seen:
         return True
+    seen.append(key)
     JAIL.add(uid)
+    _JAIL_PAID.discard(uid)
+    _JAIL_NUDGE[uid] = asyncio.Event()
     note(uid, "در زندان · پرداخت جریمه")
     evt(uid, "JAIL", "jailed -> paying the fine")
     for w in tuple(WAIT.get(uid) or ()):        # whatever job was waiting stops now (no re-typing)
         if not w.fut.done():
             w.fut.set_exception(Jailed("jailed"))
-    spawn(jail_release(uid, client, await m.get_chat()), f"jail-{uid}")
+    panel = await _full(client, await m.get_chat(), m)
+    spawn(jail_release(uid, client, await m.get_chat(), panel, jail_term(text)), f"jail-{uid}")
     return True
 
 
@@ -64,37 +100,68 @@ async def _jail_open(uid: int, client: TelegramClient, chat):
     return None if m is None else await _full(client, chat, m)
 
 
-async def jail_pay(uid: int, client: TelegramClient, chat) -> bool:
-    assert_may_send(uid, chat)
-    async with plock(uid):
+def _jail_has_pay(msg) -> bool:
+    return msg is not None and (find_button(msg, "پرداخت معمولی") or find_button(msg, "پرداخت جریمه")) is not None
+
+
+async def _jail_steps(uid: int, client: TelegramClient, chat, msg) -> str:
+    """One payment attempt on the panel `msg`. -> «paid» · «poor» (not enough points) · «nopanel» · «stuck»"""
+    if not _jail_has_pay(msg):
         msg = await _jail_open(uid, client, chat)
-        if msg is None:
-            return False
-        rc = find_button(msg, "پرداخت جریمه")          # sometimes an extra first step; often the methods show at once
-        if rc is not None and find_button(msg, "پرداخت معمولی") is None:
-            msg, _ = await press_once(uid, client, chat, msg, rc, timeout=15)
-        rc = find_button(msg, "پرداخت معمولی")          # pays with meow points (never the bank card)
-        if rc is None:
-            return False
-        t = squash(ptxt(msg))                           # the balance that counts is «میو پوینت هات», not «موجودی حساب»
-        points = re.search(r"میوپوینتهات:?([\d,٬]+)", t)
-        fine = re.search(r"جریمهنقدی:?([\d,٬]+)", t)
-        if points:
-            bal_set(uid, _num(points.group(1)))
-            if fine and _num(points.group(1)) < _num(fine.group(1)):
-                return False
-        msg, _ = await press_once(uid, client, chat, msg, rc, timeout=15)
+    if not _jail_has_pay(msg):
+        return "nopanel"
 
-        def confirm_page(m) -> bool:                    # the buttons may arrive after the text
-            return "مطمئن" in squash(ptxt(m)) and _green(m) is not None
+    def stuck(step: str, alert: str) -> str:
+        evt(uid, "JAIL", f"stuck at {step}: alert={alert!r} buttons={[b.text for _, _, b in all_buttons(msg)]} "
+                         f"page={flat(ptxt(msg))[:200]}", logging.WARNING)
+        return "stuck"
 
-        msg = await garden_wait(client, chat, msg, confirm_page, 6.0)
-        if not confirm_page(msg):
-            return False
-        rc = _green(msg)                                # ✔ (left button of the confirm panel)
-        msg, _ = await press_once(uid, client, chat, msg, rc, timeout=15)
-        t = squash(ptxt(msg))
-        return "باموفقیتپرداخت" in t or "آزادیکهبری" in t
+    async def click(rc):                                # the bot often ignores a click -> click until it answers
+        return await press_hard(uid, client, chat, msg, rc, timeout=JAIL_STEP, interval=1.5)
+
+    alert = ""
+    rc = find_button(msg, "پرداخت جریمه")               # sometimes an extra first step; often the methods show at once
+    if rc is not None and find_button(msg, "پرداخت معمولی") is None:
+        msg, alert = await click(rc)
+        msg = await garden_wait(client, chat, msg, lambda m: find_button(m, "پرداخت معمولی") is not None, 6.0)
+    rc = find_button(msg, "پرداخت معمولی")              # pays with meow points (never the bank card)
+    if rc is None:
+        return stuck("method page", alert)
+    t = squash(ptxt(msg))                               # the balance that counts is «میو پوینت هات», not «موجودی حساب»
+    points = re.search(r"میوپوینتهات\D{0,6}?([\d,٬]+)", t)
+    fine = re.search(r"جریمهنقدی\D{0,6}?([\d,٬]+)", t)
+    if points:
+        bal_set(uid, _num(points.group(1)))
+        if fine and _num(points.group(1)) < _num(fine.group(1)):
+            return "poor"
+
+    def confirm_page(m) -> bool:                        # the buttons may arrive after the text
+        return "مطمئن" in squash(ptxt(m)) and _green(m) is not None
+
+    msg, alert = await click(rc)
+    msg = await garden_wait(client, chat, msg, confirm_page, 6.0)
+    if not confirm_page(msg):
+        return stuck("«پرداخت معمولی»", alert)
+    msg, alert = await click(_green(msg))               # ✔ (left button of the confirm panel)
+    msg = await garden_wait(client, chat, msg, lambda m: is_jail_paid_text(ptxt(m)), 6.0)
+    if is_jail_paid_text(ptxt(msg)) or is_jail_paid_text(alert):
+        return "paid"
+    return stuck("confirm", alert)
+
+
+async def jail_pay(uid: int, client: TelegramClient, chat, panel=None) -> str:
+    assert_may_send(uid, chat)
+    lock, locked = plock(uid), False
+    try:
+        await asyncio.wait_for(lock.acquire(), JAIL_LOCK_WAIT)
+        locked = True
+    except asyncio.TimeoutError:                        # every other job is useless while jailed: pay anyway
+        evt(uid, "JAIL", "panel busy -> paying without waiting", logging.WARNING)
+    try:
+        return await _jail_steps(uid, client, chat, panel)
+    finally:
+        if locked:
+            lock.release()
 
 
 async def _jail_chat(uid: int, client: TelegramClient, chat):
@@ -109,25 +176,62 @@ async def _jail_chat(uid: int, client: TelegramClient, chat):
     return await _gg_entity(client, int(ust(uid)["g_gid"]), ust(uid).get("g_link") or "") if own else chat
 
 
-async def jail_release(uid: int, client: TelegramClient, chat) -> None:
-    paid = False
+async def jail_release(uid: int, client: TelegramClient, chat, panel=None, term: int = JAIL_TERM) -> None:
+    """Keeps paying until the account is free: paid, or the sentence is over."""
+    end = time.time() + term + 5
+    nudge = _JAIL_NUDGE.setdefault(uid, asyncio.Event())
+    tries = nopanel = 0
+    paid = told = False
     try:
-        await asyncio.sleep(1)                  # let the stopped job let go of its panel lock
-        paid = await jail_pay(uid, client, await _jail_chat(uid, client, chat))
-    except asyncio.CancelledError:
-        raise
-    except Exception as e:
-        evt(uid, "JAIL", f"{type(e).__name__}: {e}", logging.WARNING)
-    try:
+        target = None
+        while uid in ACCOUNTS and time.time() < end:
+            nudge.clear()
+            result = "stuck"
+            try:
+                if target is None:
+                    target = await _jail_chat(uid, client, chat)
+                    if _cid(target) != _cid(chat):
+                        panel = None                    # never click in a chat this account must stay silent in
+                result = await jail_pay(uid, client, target, panel)
+            except asyncio.CancelledError:
+                raise
+            except FloodWaitError as e:
+                wait = int(getattr(e, "seconds", 60) or 60) + 1
+                evt(uid, "JAIL", f"FloodWait {wait}s", logging.WARNING)
+                await asyncio.sleep(min(wait, max(0.0, end - time.time())))
+            except Exception as e:
+                evt(uid, "JAIL", f"{type(e).__name__}: {e}", logging.WARNING)
+            panel = None                                # the next attempt types the command again
+            if result == "paid" or uid in _JAIL_PAID:
+                paid = True
+                break
+            nopanel = nopanel + 1 if result == "nopanel" else 0
+            if nopanel >= JAIL_NO_PANEL:
+                evt(uid, "JAIL", "no payment panel -> back to work (a new notice starts paying again)", logging.WARNING)
+                break
+            tries += 1
+            pause = end - time.time() if result == "poor" else JAIL_BACKOFF[min(tries, len(JAIL_BACKOFF)) - 1]
+            pause = max(0.0, min(pause, end - time.time()))
+            evt(uid, "JAIL", f"fine NOT paid ({result}), next try in {int(pause)}s", logging.WARNING)
+            note(uid, "در زندان · تلاش دوباره برای پرداخت")
+            if not told and (result == "poor" or tries >= 3):
+                told = True
+                why = "میو پوینت کافی نیست" if result == "poor" else "دکمه‌ها جواب نمی‌دهند"
+                await notify(uid, f"⚠️ جریمه‌ی زندان هنوز پرداخت نشده ({why}). تا آزادی دوباره تلاش می‌کنم.")
+            with contextlib.suppress(asyncio.TimeoutError):
+                await asyncio.wait_for(nudge.wait(), pause)
+            if uid in _JAIL_PAID:
+                paid = True
+                break
         if paid:
             evt(uid, "JAIL", "fine paid -> free")
             note(uid, "آزاد شد · جریمه پرداخت شد")
-        else:
-            evt(uid, "JAIL", f"fine NOT paid, next try after {JAIL_RETRY}s", logging.WARNING)
-            await notify(uid, "⚠️ پرداخت جریمه‌ی زندان انجام نشد (موجودی را بررسی کن)؛ بعداً دوباره تلاش می‌کنم.")
-            await asyncio.sleep(JAIL_RETRY)
+        elif time.time() >= end:
+            evt(uid, "JAIL", "sentence is over -> free")
+            note(uid, "آزاد شد · مدت حبس تمام شد")
     finally:
         JAIL.discard(uid)                       # if still jailed, the next command says so and we pay again
+        _JAIL_PAID.discard(uid)
         s = ust(uid)
         now = time.time()
         for k in ("meow_at", "g_at", "fish_at"):
