@@ -6,7 +6,7 @@
 # One purchase = the whole shop stock («مونده») of one seed, as far as the coins allow.
 # Cycle:  shop (buy)  ->  plant  ->  wait timer+3s  ->  harvest  ->  plant  ->  ...  ->  seeds used up  ->  shop ...
 # Shop empty -> wait for «بذرهای تازه تا» timer + 5s, then try again.
-GARDEN_SEED_PREF = (0, 1, 2)   # buy order: buttons 1, 2, 3 of the grid (read top-left -> right, row by row)
+GARDEN_SEED_PREF = (0, 1, 2, 3, 4)   # buy order: buttons 1..5 of the grid (read top-left -> right, row by row)
 GARDEN_PLANT_GAP = 1           # seconds added to the growth timer
 GARDEN_SHOP_GAP = 2            # seconds added to the «بذرهای تازه» timer
 GARDEN_FILL_TRIES = 8         # planting passes per round (several seed types may be needed for a big garden)
@@ -502,7 +502,7 @@ async def _garden_job(uid: int, client: TelegramClient, chat) -> None:
             if n <= 0 or not info["free"]:
                 break
             continue
-        if buys >= 2:
+        if buys >= len(GARDEN_SEED_PREF):
             break
         panel = await open_panel(uid, client, chat, CONFIG["garden_text"], GardenLock)   # fresh panel: «کاشتن» changed the old one
         panel = await garden_buy(uid, client, chat, panel)
