@@ -4,9 +4,15 @@
 # CONFIG & PATHS
 # ===========================================================================
 BASE_DIR = Path(__file__).resolve().parent
-DATA_DIR = BASE_DIR / "data"                                   # next to app.py, never inside meowie/
+DATA_DIR = BASE_DIR / "data"                                   # old default location
 if (BASE_DIR / "meowie" / "data").is_dir() and not DATA_DIR.exists():     # one-time move from the old layout
     (BASE_DIR / "meowie" / "data").rename(DATA_DIR)
+_old = DATA_DIR
+DATA_DIR = BASE_DIR / ((os.environ.get("DATA_DIR") or "").strip() or "data")   # an absolute path wins
+_users = DATA_DIR / "users"
+if (_old.is_dir() and _old.resolve() != DATA_DIR.resolve() and not (DATA_DIR / "config.json").exists()
+        and not (_users.is_dir() and any(_users.iterdir()))):     # empty target: copy old data, keep the original
+    shutil.copytree(_old, DATA_DIR, dirs_exist_ok=True)
 USERS_DIR = DATA_DIR / "users"
 LOGS_DIR = DATA_DIR / "logs"
 for _d in (DATA_DIR, USERS_DIR, LOGS_DIR):

@@ -205,5 +205,10 @@ API اکانت‌ها، تنظیمات و عملیات
 - اگر دکمه‌ی «همه کرت» نبود، `garden_plant_numbers` دکمه‌های عددی (`_number_buttons`) را یکی‌یکی می‌زند.
 
 ## COREs
+ظاهر صفحه: نوار وضعیت کلی، سه کارت هسته و «مسیر داده‌ها» (کلاس‌های `cx-` در `web/style.css`).
 `src/core/hub.py`: communication / management / log core status (`GET /api/cores`) and the supervisor that restarts
 the watchdog, flusher and garden loops. UI: `/cores` (`web/js/cores.js`).
+
+## مسیر داده
+متغیر `DATA_DIR` در `.env` (مثلاً `DATA_DIR=/data`) محل داده‌ها را تعیین می‌کند؛ اگر خالی باشد همان `data/` کنار `app.py` است. اگر مقصد خالی باشد، داده‌ی قبلی یک بار در آن کپی می‌شود.
+- نسخه‌ی ۲۵: تم کل پنل (زغالی و سبز) در انتهای `web/style.css`.
