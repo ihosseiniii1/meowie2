@@ -134,15 +134,21 @@ async def garden_step(uid: int, client: TelegramClient, chat, msg, rc, expect: s
 
 async def garden_harvest(uid: int, client: TelegramClient, chat, panel):
     s = ust(uid)
+    def harvest_page(m) -> bool:            # «برداشت همه», or with a single ready plot only its number button
+        return find_button(m, "برداشت همه") is not None or ("شمارهکرت" in squash(ptxt(m)) and bool(_number_buttons(m)))
+
     view = panel
-    if find_button(view, "برداشت همه") is None:
+    if not harvest_page(view):
         rc = find_button(panel, "برداشت")
         if rc is None:
             raise PanelError("دکمه‌ی برداشت پیدا نشد")
-        view, _ = await garden_step(uid, client, chat, panel, rc, "برداشت همه")
+        view, _ = await press_hard(uid, client, chat, panel, rc, timeout=25.0)
+        view = await garden_wait(client, chat, view, harvest_page, 6.0)
     rc2 = find_button(view, "برداشت همه")
     if rc2 is None:
-        raise PanelError("دکمه‌ی «برداشت همه» پیدا نشد")
+        if not harvest_page(view):
+            raise PanelError("نه دکمه‌ی «برداشت همه» پیدا شد نه دکمه‌ی عددی")
+        rc2 = _number_buttons(view)[0][0]
     after, alert = await press_hard(uid, client, chat, view, rc2, timeout=25.0)
     after = await garden_wait(client, chat, after, lambda m: "برداشتکردی" in squash(ptxt(m)))
     txt = ptxt(after)
