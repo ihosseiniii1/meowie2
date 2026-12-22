@@ -40,6 +40,7 @@ transfer/collect_to_owner
 groups/garden_groups_create
 groups/garden_groups_join
 groups/garden_groups_recover
+groups/group_logo
 web_panel/backup_restore
 web_panel/auto_api
 core/hub

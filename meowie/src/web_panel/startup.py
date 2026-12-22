@@ -81,6 +81,7 @@ async def amain() -> None:
     spawn(gg_watchdog(), "gg-watchdog")
     spawn(gg_flood_resumer(), "gg-flood-resumer")
     spawn(gg_sweeper(), "gg-sweeper")
+    spawn(group_logo_loop(), "group-logo")
     spawn(sys_sampler(), "sys-sampler")
     spawn(core_supervisor(), "core-supervisor")
 

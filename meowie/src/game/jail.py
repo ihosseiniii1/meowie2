@@ -97,11 +97,23 @@ async def jail_pay(uid: int, client: TelegramClient, chat) -> bool:
         return "باموفقیتپرداخت" in t or "آزادیکهبری" in t
 
 
+async def _jail_chat(uid: int, client: TelegramClient, chat):
+    """Where the fine is paid: the chat of the notice if this account may write there, else (the jail came from a
+    manual command in some other chat) the main group, else the account's own garden group."""
+    cid, own = _cid(chat), _gg_peer(ust(uid).get("g_gid"))
+    main = _main_cid(uid)
+    if cid is None or cid == own or (cid not in _gg_peer_owners() and (main is None or cid == main)):
+        return chat
+    if ust(uid).get("chat"):
+        return await get_chat(uid, client)
+    return await _gg_entity(client, int(ust(uid)["g_gid"]), ust(uid).get("g_link") or "") if own else chat
+
+
 async def jail_release(uid: int, client: TelegramClient, chat) -> None:
     paid = False
     try:
         await asyncio.sleep(1)                  # let the stopped job let go of its panel lock
-        paid = await jail_pay(uid, client, chat)
+        paid = await jail_pay(uid, client, await _jail_chat(uid, client, chat))
     except asyncio.CancelledError:
         raise
     except Exception as e:

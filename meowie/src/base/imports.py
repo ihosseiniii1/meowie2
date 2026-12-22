@@ -28,6 +28,7 @@ import binascii
 import collections
 import zlib
 import contextlib
+import functools
 import gzip
 import hashlib
 import hmac
@@ -82,6 +83,9 @@ try:
     from telethon.tl.functions.messages import ExportChatInviteRequest, GetExportedChatInviteRequest
     from telethon.tl.functions.channels import CreateChannelRequest, DeleteChannelRequest, EditAdminRequest, EditBannedRequest, InviteToChannelRequest
     from telethon.tl.types import ChannelParticipantsAdmins
+    from telethon.tl.functions.channels import EditPhotoRequest
+    from telethon.tl.functions.messages import EditChatPhotoRequest
+    from telethon.tl.types import InputChatUploadedPhoto
     from telethon.tl.types import ChatAdminRights, ChatBannedRights, PeerChannel
 except ImportError:
     print("ERROR: telethon not installed. Run: pip install -U telethon", file=sys.stderr)
