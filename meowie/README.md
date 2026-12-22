@@ -36,7 +36,7 @@ ADMIN_PASSWORD="یک-پسورد-قوی" python app.py
 | پروفایل اکانت (`/accounts/<uid>`) | همه‌ی اطلاعات و دکمه‌های هر اکانت: `web/js/profile.js` (`renderProfile`, `profileAct`) |
 | گوشی | قانون‌ها در آخر `style.css`؛ منوی پایین: لینک‌های کلاس `tab` + دکمه‌ی «بیشتر» (`#sheet`) |
 | `src/game/meow_gate.py` | میو در موج‌های ۵ تایی (`MEOW_BATCH`، تابع `meow_turn`)؛ موج بعد بعد از نتیجه‌ی همه‌ی موج قبل |
-| `src/game/jail.py` | تشخیص و خروج خودکار از «زندان میویی» (`jail_watch`, `jail_pay`, `jail_release`)؛ کارهای اکانت تا آزادی متوقف می‌مانند (`Jailed`) |
+| `src/game/jail.py` | تشخیص و خروج خودکار از «زندان میویی» (`jail_watch`, `jail_pay`, `jail_release`)؛ جریمه با «پرداخت معمولی» از «میو پوینت هات» داده می‌شود (نه موجودی حساب)؛ کارهای اکانت تا آزادی متوقف می‌مانند (`Jailed`) |
 | `src/groups/garden_groups_recover.py` | پیدا کردن دوباره‌ی گروه باغچه‌ی هر اکانت (`gg_recover`، ۲۰ تا همزمان): در شروع برنامه، قبل از هر ساخت گروه، و هر ۱۰ دقیقه برای اکانت‌های بدون گروه |
 | `src/game/fish.py` | ماهیگیری خودکار (`fish_parse`, `fish_buy_hook`, `fish_job`, `fish_loop`)؛ پیش‌فرض محل: گروه اصلی؛ اگر قلاب نداشت، دکمه‌ی خرید قلاب را می‌زند |
 | `src/web_panel/auto_api.py` | API صفحه‌های «ماهی» و «میو» (`/api/auto`) |

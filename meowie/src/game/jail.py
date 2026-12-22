@@ -70,14 +70,28 @@ async def jail_pay(uid: int, client: TelegramClient, chat) -> bool:
         msg = await _jail_open(uid, client, chat)
         if msg is None:
             return False
-        for label in ("پرداخت جریمه", "پرداخت معمولی"):
-            rc = find_button(msg, label)
-            if rc is None:
-                return False
+        rc = find_button(msg, "پرداخت جریمه")          # sometimes an extra first step; often the methods show at once
+        if rc is not None and find_button(msg, "پرداخت معمولی") is None:
             msg, _ = await press_once(uid, client, chat, msg, rc, timeout=15)
-        rc = _green(msg)                        # ✔ (left button of the confirm panel)
-        if rc is None or "مطمئن" not in squash(ptxt(msg)):
+        rc = find_button(msg, "پرداخت معمولی")          # pays with meow points (never the bank card)
+        if rc is None:
             return False
+        t = squash(ptxt(msg))                           # the balance that counts is «میو پوینت هات», not «موجودی حساب»
+        points = re.search(r"میوپوینتهات:?([\d,٬]+)", t)
+        fine = re.search(r"جریمهنقدی:?([\d,٬]+)", t)
+        if points:
+            bal_set(uid, _num(points.group(1)))
+            if fine and _num(points.group(1)) < _num(fine.group(1)):
+                return False
+        msg, _ = await press_once(uid, client, chat, msg, rc, timeout=15)
+
+        def confirm_page(m) -> bool:                    # the buttons may arrive after the text
+            return "مطمئن" in squash(ptxt(m)) and _green(m) is not None
+
+        msg = await garden_wait(client, chat, msg, confirm_page, 6.0)
+        if not confirm_page(msg):
+            return False
+        rc = _green(msg)                                # ✔ (left button of the confirm panel)
         msg, _ = await press_once(uid, client, chat, msg, rc, timeout=15)
         t = squash(ptxt(msg))
         return "باموفقیتپرداخت" in t or "آزادیکهبری" in t
