@@ -95,7 +95,7 @@ ADMIN_PASSWORD="یک-پسورد-قوی" python app.py
 `_gg_peer, _gg_peer_owners, _foreign_garden, _main_cid, assert_may_send, own_reply, press_once, _is_main_view, _back_button, _reuse_panel, open_panel`
 
 ### `src/game/christmas_events.py`
-کریسمس میویی، تقویم، نبرد برفی، درخت گروه
+کریسمس میویی، تقویم، نبرد برفی، درخت گروه. تقویم وقتی در آماده‌ای نمانده تا پایان تایمر «در بعدی» سر نمی‌زند.
 
 `_xmas_own, xmas_chat, xmas_session, xmas_run, xmas_ok, calendar_job, parse_calendar, _calendar_job, snow_job, _snow_job, tree_soon, _num, bal_of, bal_set, bal_add, parse_candy_main, parse_candy_mine, parse_tree_level, tree_job, _tree_none, _tree_job`
 

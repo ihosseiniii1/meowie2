@@ -95,10 +95,10 @@ _CAL_BUSY = ("صبر", "سریع", "آروم")   # «slow down» alerts: the day
 
 
 def parse_calendar(text: str) -> dict:
-    """Calendar header -> {opened, total, ready}.  '… 1 از 15 … 4 تا آماده‌ی باز شدن' -> opened 1, total 15, ready 4.
+    """Calendar header -> {opened, total, ready, next (secs until «در بعدی»)}.  '… 1 از 15 … 4 تا آماده‌ی باز شدن' -> opened 1, total 15, ready 4.
     A value the text does not show stays None."""
     t = keepsp(text)
-    out: Dict[str, Optional[int]] = {"opened": None, "total": None, "ready": None}
+    out: Dict[str, Optional[int]] = {"opened": None, "total": None, "ready": None, "next": None}
     m = re.search(r"(\d+) ?از ?(\d+)", t)
     if m:
         x, y = sorted((int(m.group(1)), int(m.group(2))))
@@ -107,6 +107,9 @@ def parse_calendar(text: str) -> dict:
     m = re.search(r"(\d+) ?(?:تا)? ?ی? ?آماده", t) or re.search(r"آماده ?ی? ?(?:باز ?شدن|باز)? ?:? ?(\d+)", t)
     if m:
         out["ready"] = int(m.group(1))
+    m = re.search(r"دربعدی:?" + _TIMER, squash(text))
+    if m:
+        out["next"] = _secs(m)
     return out
 
 
@@ -153,7 +156,7 @@ async def _calendar_job(uid: int, client: TelegramClient, chat) -> None:
     locked_secs: Optional[int] = None
     locked = False
     healed = False
-    info: dict = {"opened": None, "total": None, "ready": None}
+    info: dict = {"opened": None, "total": None, "ready": None, "next": None}
     for _ in range(MAX_DAYS_PER_RUN + 5):
         btns = day_buttons(view)
         if len(btns) < CAL_MIN_BOXES or (find_button(view, "تقویم") is not None and find_button(view, "فروشگاه") is not None):
@@ -214,7 +217,10 @@ async def _calendar_job(uid: int, client: TelegramClient, chat) -> None:
             missed.append(day)
     s["cal_done"] = False
     s["cal_day"] = next((d for d in range(1, MAX_DAYS_PER_RUN + 2) if d not in opened), 1)
-    if locked:
+    if info["ready"] == 0 and info["next"]:             # all open: stay away until the «در بعدی» timer ends
+        s["cal_at"] = time.time() + info["next"] + 1
+        missed = []
+    elif locked:
         s["cal_at"] = time.time() + (CAL_MISSED_RECHECK if missed else (locked_secs if locked_secs else 3600) + 1)
     elif missed:
         s["cal_at"] = time.time() + CAL_MISSED_RECHECK
