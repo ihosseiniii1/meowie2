@@ -1,0 +1,9 @@
+telethon
+aiohttp
+qrcode
+pillow
+python-dotenv
+cryptg
+python-socks[asyncio]
+# اختیاری: فقط برای وارد کردن tdata تلگرام دسکتاپ (داخل ZIP)
+# opentele

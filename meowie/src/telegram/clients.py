@@ -1,0 +1,252 @@
+
+
+# ===========================================================================
+# SESSIONS & CLIENTS
+# ===========================================================================
+def user_session_file(uid: int) -> Path:
+    p = USERS_DIR / str(uid)
+    p.mkdir(parents=True, exist_ok=True)
+    return p / "session.txt"
+
+
+def save_user_session(uid: int, client: TelegramClient) -> None:
+    try:
+        p = user_session_file(uid)
+        tmp = p.with_suffix(".tmp")
+        tmp.write_text(StringSession.save(client.session), encoding="utf-8")
+        os.replace(tmp, p)
+    except Exception as e:
+        log.error(f"save_session({uid}): {e}")
+
+
+def load_user_session(uid: int) -> str:
+    p = user_session_file(uid)
+    try:
+        return p.read_text(encoding="utf-8").strip() if p.exists() else ""
+    except Exception:
+        return ""
+
+
+def drop_user_session(uid: int) -> None:
+    try:
+        user_session_file(uid).unlink(missing_ok=True)
+    except Exception:
+        pass
+
+
+def list_stored_users() -> List[int]:
+    return sorted(int(p.name) for p in USERS_DIR.iterdir() if p.is_dir() and p.name.isdigit())
+
+
+class Runtime:
+    def __init__(self):
+        self.stop_evt: Optional[asyncio.Event] = None
+        self.watchdog: Optional[asyncio.Task] = None
+        self.flusher: Optional[asyncio.Task] = None
+        self.garden: Optional[asyncio.Task] = None
+
+
+RT = Runtime()
+_GARDEN_EVT: Optional[asyncio.Event] = None   # wakes the global garden coordinator
+ACCOUNTS: Dict[int, TelegramClient] = {}     # logged-in user clients
+WORKERS: Dict[int, asyncio.Task] = {}        # automation task per account
+_CHAT: Dict[int, Any] = {}                   # resolved target group entity per account
+_WARNED: Dict[Tuple[int, str], float] = {}
+WAIT: Dict[int, List["Waiter"]] = {}         # live waiters per account (fed by the event listener)
+WAKE: Dict[int, Dict[str, asyncio.Event]] = {}
+PLOCKS: Dict[int, asyncio.Lock] = {}         # one panel flow at a time per account
+ULOCKS: Dict[int, asyncio.Lock] = {}         # control-bot actions of one user are serialized
+_FAILS: Dict[Tuple[int, str], int] = {}      # consecutive failures per (user, job) -> back-off
+_TASKS: set = set()                          # strong refs so background tasks are never garbage-collected
+
+
+def ulock(uid: int) -> asyncio.Lock:
+    lk = ULOCKS.get(uid)
+    if lk is None:
+        lk = ULOCKS[uid] = asyncio.Lock()
+    return lk
+
+
+def forget_runtime(uid: int) -> None:
+    """Drop every per-account runtime object (logout / dead session) so nothing leaks."""
+    for d in (WAIT, WAKE, PLOCKS):
+        d.pop(uid, None)
+    for d in (_WARNED, _FAILS):
+        for k in [k for k in d if k[0] == uid]:
+            d.pop(k, None)
+
+
+def plock(uid: int) -> asyncio.Lock:
+    lk = PLOCKS.get(uid)
+    if lk is None:
+        lk = PLOCKS[uid] = asyncio.Lock()
+    return lk
+
+
+def _ev(uid: int, name: str) -> asyncio.Event:
+    d = WAKE.setdefault(uid, {})
+    e = d.get(name)
+    if e is None:
+        e = d[name] = asyncio.Event()
+    return e
+
+
+def garden_evt() -> asyncio.Event:
+    global _GARDEN_EVT
+    if _GARDEN_EVT is None:
+        _GARDEN_EVT = asyncio.Event()
+    return _GARDEN_EVT
+
+
+def wake(uid: int, *names: str) -> None:
+    for n in (names or ("meow", "panel", "garden", "fish")):
+        _ev(uid, n).set()
+        if n == "garden":
+            garden_evt().set()
+
+
+async def sleep_until(uid: int, name: str, ts: float, cap: float = 30.0) -> None:
+    """Sleep until `ts` (max `cap`), but wake up at once if wake() is called."""
+    e = _ev(uid, name)
+    delay = min(max(0.05, ts - time.time()), cap)
+    try:
+        await asyncio.wait_for(e.wait(), delay)
+    except asyncio.TimeoutError:
+        pass
+    e.clear()
+
+
+def _cid(chat) -> Optional[int]:
+    try:
+        return utils.get_peer_id(chat)
+    except Exception:
+        return None
+
+
+class Waiter:
+    """Registered BEFORE the action (send / click) and resolved by the account's event listener the
+    moment a matching message arrives -> zero idle time. `poll` is only a slow safety net."""
+    __slots__ = ("uid", "pred", "cid", "fut")
+
+    def __init__(self, uid: int, pred, cid: Optional[int] = None):
+        self.uid, self.pred, self.cid = uid, pred, cid
+        self.fut: asyncio.Future = asyncio.get_running_loop().create_future()
+        WAIT.setdefault(uid, []).append(self)
+
+    def reset(self) -> None:
+        self.fut = asyncio.get_running_loop().create_future()
+
+    def close(self) -> None:
+        try:
+            WAIT.get(self.uid, []).remove(self)
+        except ValueError:
+            pass
+
+    async def _poll(self, poll):
+        try:
+            return await poll()
+        except asyncio.CancelledError:
+            raise
+        except DEAD_ERRORS:
+            raise
+        except Exception as e:                       # a failing safety-net must never break the job
+            evt(self.uid, "POLL", f"{type(e).__name__}: {e}", logging.DEBUG)
+            return None
+
+    async def wait(self, timeout: float, poll=None, first_poll: bool = False, poll_every: float = 2.0,
+                   guard: float = 0.0):
+        """guard: instead of polling at once, wait `guard` s for the EVENT first and poll only if it did not come
+        (a request right after every send was pure waste: the event answers in nearly every case)."""
+        end = time.time() + timeout
+        if poll is not None and first_poll:
+            r = await self._poll(poll)
+            if r is not None:
+                return r
+        first = True
+        while True:
+            left = end - time.time()
+            if left <= 0:
+                if poll is not None:                 # one LAST look before the caller types / clicks again
+                    r = await self._poll(poll)
+                    if r is not None:
+                        PERF["cmd_late_saved"] += 1
+                        return r
+                return None
+            step = guard if (first and guard) else poll_every
+            first = False
+            try:
+                return await asyncio.wait_for(asyncio.shield(self.fut), min(step, left))
+            except asyncio.TimeoutError:
+                if poll is not None:
+                    r = await self._poll(poll)
+                    if r is not None:
+                        return r
+
+
+def attach_account(uid: int, client: TelegramClient) -> None:
+    """Hooks on the user's own account: (1) feeds the waiters, (2) '.active' / '.stop' in a group."""
+    if getattr(client, "_mh_attached", False):
+        return
+    client._mh_attached = True
+
+    async def _dispatch(event):
+        try:
+            if await jail_watch(uid, client, event.message):
+                return
+        except Exception as e:
+            evt(uid, "JAIL", f"{type(e).__name__}: {e}", logging.WARNING)
+        lst = WAIT.get(uid)
+        if not lst:                                   # nobody is waiting -> zero work per message
+            return
+        m = event.message
+        cid = getattr(event, "chat_id", None)
+        if cid is not None and _foreign_garden(uid, cid):   # member only: other accounts' garden groups never wake a waiter
+            return
+        for w in tuple(lst):
+            if w.fut.done() or (w.cid is not None and cid is not None and w.cid != cid):
+                continue
+            try:
+                if await w.pred(m) and not w.fut.done():
+                    w.fut.set_result(m)
+            except Exception as e:
+                evt(uid, "WAIT", f"pred {type(e).__name__}: {e}", logging.DEBUG)
+
+    async def _ctrl(event):
+        if not event.is_group:
+            return
+        cmd = event.pattern_match.group(1).lower()
+        if cmd == "active" and event.chat_id in _gg_peer_owners():   # a garden group can never become the main group
+            evt(uid, "GGROUP", f".active ignored in garden group {event.chat_id}", logging.WARNING)
+            return
+        try:
+            await event.delete()
+        except Exception:
+            pass
+        s = ust(uid)
+        if cmd == "stop":
+            stop_worker(uid)
+            evt(uid, "STOP", ".stop in group")
+            await notify(uid, "⏹ اتوماسیون با `.stop` متوقف شد.")
+            return
+        try:
+            ent = await event.get_chat()
+        except Exception:
+            ent = None
+        new_chat = str(event.chat_id)
+        switched = bool(s["chat"]) and s["chat"] != new_chat and bool(s["running"])
+        s["chat"] = new_chat
+        if ent is not None:
+            _CHAT[uid] = ent
+        else:
+            _CHAT.pop(uid, None)
+        s["running"] = True
+        ust_save(uid)
+        start_worker(uid)
+        wake(uid)
+        title = esc(getattr(ent, "title", "") or new_chat)
+        evt(uid, "ACTIVE", f"group {new_chat}")
+        await notify(uid, ("🔁 گروه عوض شد.\n" if switched else "🟢 با `.active` فعال شد.\n") + f"🎯 گروه: **{title}**")
+
+    client.add_event_handler(_dispatch, events.NewMessage(incoming=True))
+    client.add_event_handler(_dispatch, events.MessageEdited())
+    client.add_event_handler(_ctrl, events.NewMessage(outgoing=True, pattern=r"(?i)^\s*\.(active|stop)\s*$"))

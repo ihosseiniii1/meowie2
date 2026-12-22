@@ -1,0 +1,174 @@
+
+
+# ===========================================================================
+# PER-USER STATE  (data/users/<uid>/state.json)
+# ===========================================================================
+DEFAULTS: Dict[str, Any] = {
+    "name": "",          # first name of the logged-in account
+    "chat": "",          # target group (as typed by the owner)
+    "running": False,    # automation on/off
+    "cal_day": 1,        # next calendar day to press (the one that was locked)
+    "cal_at": 0.0,       # epoch: when to visit the calendar again
+    "cal_done": False,   # calendar finished (no more day boxes)
+    "cal_v": 0,          # calendar logic version the saved position belongs to
+    "cal_opened": [],    # MEMORY: calendar days this account already pressed (never pressed again)
+    "gb_skip": [],       # "botid:msgid" of private boxes the bot refused (expired / already opened) -> never clicked again
+    "snow_bal": None,    # last snow («دونه برف») count seen on ANY page
+    "snow_low_at": 0.0,  # epoch: snow was seen below the gift box price (information only)
+    "gb_price": 150,     # last seen gift box price in snow
+    "gb_cap_at": 0.0,    # epoch: the purchase limit is used up -> this account is NEVER checked again (until «پاک کردن سقف»)
+    "gb_pending": False, # a box was bought but not opened yet -> the private chats are searched once more
+    "snow_seen_at": 0.0, # epoch: when the snow count was last read (from ANY page the account saw)
+    "snow_at": 0.0,      # epoch: when to throw the next snowball
+    "meow_at": 0.0,      # epoch: when to send the next «میو»
+    "fish_at": 0.0, "fish_n": 0, "fish_on": True, "fish_msg": "", "fish_nohook": 0, "meow_on": True,
+    "meow_n": 0,         # successful meows
+    "level": 0,          # last known level (from «سطحت به N ارتقا پیدا کرد»)
+    "need_level": 0,     # >0: panel is locked until this level -> only meowing
+    "since_probe": 0,    # meows since the last unlock check
+    "meow_bal": "",      # last "میو پوینت هات" balance
+    "username": "",      # @username of the account (used in its garden group's title)
+    "g_gid": 0,          # id of THIS account's own garden group (0 = none yet)
+    "g_link": "",        # invite link of that group
+    "g_title": "",       # «{username or id} | GARDEN»
+    "g_ok": False,       # group fully ready (created + joined + bots added as admins) -> the garden runs inside it
+    "g_creator": 0,      # panel account that owns (created) that group
+    "g_flood_until": 0.0,  # epoch: the account is in a FloodWait (garden joins / group creation) until then -> resumed automatically afterwards
+    "g_flood_kind": "",    # which Telegram request flooded (ImportChatInviteRequest / CreateChannelRequest ...)
+    "g_small": 0,        # >0: its garden group has fewer members than the bots need (= member count when it was found) -> bots not added / garden paused
+    "g_where": "",       # where THIS account's garden works: "" = follow the global setting · own · main
+    "g_joined": [],      # ids of the garden groups this account is a MEMBER of (presence only - it never writes there)
+    "bal": None,         # last known point balance as a number (meow / seed shop / our own transfers keep it fresh)
+    "throws_ok": 0,
+    "throws_fail": 0,
+    "throws_since_tree": 0,  # successful snowballs since the last candy donation
+    "tree_due": False,       # a donation attempt is waiting (set after every TREE_EVERY-th throw)
+    "tree_at": 0.0,          # epoch: earliest retry after an error
+    "tree_n": 0,             # candy canes donated to the group tree
+    "tree_level": 0,         # last known tree level
+    "candy_at": 0.0,         # epoch: next visit to the candy cane shop (the shop's recharge timer + 2s)
+    "candy_bought": 0,       # candy canes bought in the shop
+    "candy_spent": 0,        # snow spent on them
+    "candy_left": None,      # «میتونی بخری» left
+    "candy_max": None,
+    "cap_seen_at": 0.0,      # epoch: last time the shop was read to see whether the gift box limit is used up
+    "candy_msg": "",         # result of the last visit (shown on the «درخت گروه» page)
+    "garden_on": False,  # باغچه میویی for THIS account: OFF by default (switch on the card / «باغچه همه» button)
+    "g_at": 0.0,         # epoch: when to visit the garden again
+    "g_cycles": 0,       # planting rounds left from the last seed purchase (0 -> go to the seed shop)
+    "g_buys": 0,         # seed purchases
+    "g_plants": 0,       # planting rounds
+    "g_harvests": 0,     # harvests
+    "g_earn": 0,         # total value of harvested crops
+    "gb_seen": {},       # bot id -> last private message already read by «چک کردن پیوی»
+    "gifts": [],         # opened «گیفت باکس میویی» results (shown on the «کالکشن» page)
+    "gb_full": False,    # the bot said «جای گیفتات پره لطفا خالی کن» when buying: red error on the card until it is emptied
+    "gb_full_at": 0.0,   # epoch of the last time the bot said so (the next purchase is tried again after GB_FULL_RECHECK)
+    "last": "",
+}
+_ST: Dict[int, dict] = {}
+CAL_VERSION = 2
+
+
+def _state_file(uid: int) -> Path:
+    p = USERS_DIR / str(uid)
+    p.mkdir(parents=True, exist_ok=True)
+    return p / "state.json"
+
+
+def ust(uid: int) -> dict:
+    s = _ST.get(uid)
+    if s is None:
+        s = dict(DEFAULTS)
+        try:
+            f = _state_file(uid)
+            if f.exists():
+                saved = json.loads(f.read_text(encoding="utf-8"))
+                if isinstance(saved, dict):
+                    s.update({k: v for k, v in saved.items() if k in DEFAULTS})
+        except Exception:
+            pass
+        if not s["chat"] and CONFIG["target_chat"]:
+            s["chat"] = CONFIG["target_chat"]
+        gj = s.get("g_joined")
+        s["g_joined"] = [int(x) for x in gj if isinstance(x, int)] if isinstance(gj, list) else []   # never share DEFAULTS' list
+        s["gb_seen"] = dict(s["gb_seen"]) if isinstance(s.get("gb_seen"), dict) else {}
+        gf = s.get("gifts")
+        s["gifts"] = [dict(x) for x in gf if isinstance(x, dict)] if isinstance(gf, list) else []
+        gs = s.get("gb_skip")
+        s["gb_skip"] = [str(x) for x in gs][-600:] if isinstance(gs, list) else []
+        co = s.get("cal_opened")
+        s["cal_opened"] = sorted({int(x) for x in co if isinstance(x, int) or str(x).isdigit()}) if isinstance(co, list) else []
+        if s.get("cal_v") != CAL_VERSION:          # the old logic could run ahead of the real day: start over
+            s.update(cal_v=CAL_VERSION, cal_day=1, cal_at=0.0, cal_done=False)
+            _DIRTY.add(uid)
+        _ST[uid] = s
+    return s
+
+
+_DIRTY: set = set()
+
+
+# ---- live bus: every state change / event wakes the panel's SSE streams at once (no 2s polling delay) ----
+_BUS_VER = [0]
+_BUS_SUBS: "set[asyncio.Event]" = set()
+
+
+def bus_bump() -> None:
+    _BUS_VER[0] += 1
+    for ev in tuple(_BUS_SUBS):
+        ev.set()
+
+
+# ---- perf: how fast the bot answers (EWMA) + how many sends / clicks were made, retried or saved ----
+_LAT: Dict[str, float] = {}
+PERF = {"cmd_sent": 0, "cmd_retyped": 0, "cmd_late_saved": 0, "clicks": 0, "clicks_held": 0,
+        "gb_skip_snow": 0, "gb_skip_cap": 0}
+
+
+def lat_note(kind: str, secs: float) -> None:
+    secs = max(0.0, min(float(secs), 60.0))
+    old = _LAT.get(kind)
+    _LAT[kind] = secs if old is None else old * 0.8 + secs * 0.2
+
+
+def lat_get(kind: str) -> float:
+    return _LAT.get(kind, 0.0)
+
+
+def perf_view() -> dict:
+    return {"panel_lat": round(lat_get("panel"), 2), "click_lat": round(lat_get("click"), 2), **PERF}
+
+
+def ust_save(uid: int) -> None:
+    """Marks the state dirty; the flusher writes it (at most once per 2s per user) -> no disk storm."""
+    _DIRTY.add(uid)
+    bus_bump()
+
+
+def _write_state(uid: int) -> None:
+    try:
+        p = _state_file(uid)
+        tmp = p.with_suffix(".tmp")
+        tmp.write_text(json.dumps(ust(uid), ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+        os.replace(tmp, p)
+    except Exception as e:
+        log.error(f"save_state({uid}): {e}")
+
+
+def flush_states() -> None:
+    for u in list(_DIRTY):
+        _DIRTY.discard(u)
+        _write_state(u)
+
+
+async def _flusher() -> None:
+    while True:
+        await asyncio.sleep(2.0)
+        if _DIRTY:
+            flush_states()
+
+
+def note(uid: int, text: str) -> None:
+    ust(uid)["last"] = text[:120]
+    ust_save(uid)

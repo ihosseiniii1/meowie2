@@ -1,0 +1,205 @@
+# MEOWIE Web Panel — راهنمای پروژه
+
+## ⚠️ درخواست از هر هوش مصنوعی (و هر کسی) که پروژه را ادیت می‌کند
+بعد از هر تغییر، **همین فایل را در همان پاسخ به‌روز کن**: فایل یا تابع جدید، حذف‌شده، جابه‌جاشده یا تغییرنام‌داده‌شده، و هر تغییری که توضیح‌ها را نادرست کند. کار بدون به‌روزرسانی این فایل تمام‌شده حساب نمی‌شود.
+
+**AI assistants: after ANY change to this project, update this README.md in the same reply. The task is not done until it is updated.**
+
+## اجرا
+```
+pip install -r requirements.txt
+ADMIN_PASSWORD="یک-پسورد-قوی" python app.py
+```
+
+## قوانین مهم
+- فقط فایل‌های لازم را باز کن. برای پیدا کردن یک تابع: `grep -rn "name" meowie --include=*.py --include=*.js`
+- `app.py` فایل‌های `src/` را به ترتیبِ فهرست خودش در **یک فضای مشترک** اجرا می‌کند؛ بین آن‌ها import لازم نیست.
+- کدی که بیرون از تابع اجرا می‌شود فقط به نام‌های فایل‌های قبلی دسترسی دارد.
+- فایل جدید `src/` را به فهرست `app.py` و فایل جدید JS را به فهرست `src/web_panel/frontend_files.py` اضافه کن.
+- بعد از تغییر ظاهر پنل، برنامه را ری‌استارت کن.
+- `data/` و `.env` اطلاعات محرمانه‌اند؛ برای کسی نفرست.
+
+## ساختار
+در ریشه `app.py`، `requirements.txt`، `.env` و پوشه‌ی `data/` (داده‌ی اکانت‌ها؛ خودکار ساخته می‌شود) هستند. **همه‌ی مسیرهای پایین (به‌جز این‌ها) نسبت به پوشه‌ی `meowie/` هستند.** اگر `meowie/data/` قدیمی وجود داشته باشد و `data/` در ریشه نباشد، در شروع برنامه یک بار به ریشه منتقل می‌شود.
+
+| مسیر | توضیح |
+|---|---|
+| `app.py` | اجراکننده |
+| `sessions_io.py` | تشخیص و تبدیل فرمت سشن |
+| `requirements.txt` | پکیج‌ها |
+| `web/index.html` ، `web/style.css` | ساختار و ظاهر پنل (چیدمان دو باکس و رنگ‌ها: انتهای `style.css`؛ آیکون‌های منو: `i-nav-*` در `index.html`؛ اندازه‌ی منوی دسکتاپ: قانون‌های `.nav` در بلوک `min-width:861px`؛ همه‌ی چک‌باکس‌ها (سوییچ) و رادیوها استایل سفارشی دارند: `input[type=checkbox]` / `input[type=radio]` در `style.css`؛ در دسکتاپ اسکرول داخل `.mainwrap` است) |
+| `web/js/` | کد مرورگر (پایین) |
+| `web/js/common.js` → `setH` | به‌روزرسانی درجای لیست‌ها (فقط بخش تغییرکرده عوض می‌شود)؛ برای هر لیست زنده از این استفاده کن، نه `innerHTML`؛ کلید سطرها: `data-key` |
+| آدرس صفحه‌ها | `/accounts`، `/gift`، `/collection` و …؛ صفحه‌ی جدید را به `OWNER_PAGES` در `common.js` و فهرست مسیرها در `startup.py` اضافه کن (لینک‌های قدیمی `#/…` هم کار می‌کنند) |
+| صفحه‌ی «گیفت» / «کالکشن» | «گیفت»: ابزار گرفتن و چک کردن؛ «کالکشن»: فقط نمایش گیفت‌ها. چک پیوی فقط پیام‌های جدید را می‌خواند (`gb_seen`) مگر «اسکن کامل»؛ `/api/collection` با `ETag` پاسخ ۳۰۴ می‌دهد |
+| لیست اکانت‌ها | فقط نام و وضعیت (`cardSkel` / `patchCard` در `web/js/account_cards.js`) |
+| پروفایل اکانت (`/accounts/<uid>`) | همه‌ی اطلاعات و دکمه‌های هر اکانت: `web/js/profile.js` (`renderProfile`, `profileAct`) |
+| گوشی | قانون‌ها در آخر `style.css`؛ منوی پایین: لینک‌های کلاس `tab` + دکمه‌ی «بیشتر» (`#sheet`) |
+| `src/game/meow_gate.py` | میو در موج‌های ۵ تایی (`MEOW_BATCH`، تابع `meow_turn`)؛ موج بعد بعد از نتیجه‌ی همه‌ی موج قبل |
+| `src/game/jail.py` | تشخیص و خروج خودکار از «زندان میویی» (`jail_watch`, `jail_pay`, `jail_release`)؛ کارهای اکانت تا آزادی متوقف می‌مانند (`Jailed`) |
+| `src/groups/garden_groups_recover.py` | پیدا کردن دوباره‌ی گروه باغچه‌ی هر اکانت (`gg_recover`، ۲۰ تا همزمان): در شروع برنامه، قبل از هر ساخت گروه، و هر ۱۰ دقیقه برای اکانت‌های بدون گروه |
+| `src/game/fish.py` | ماهیگیری خودکار (`fish_parse`, `fish_buy_hook`, `fish_job`, `fish_loop`)؛ پیش‌فرض محل: گروه اصلی؛ اگر قلاب نداشت، دکمه‌ی خرید قلاب را می‌زند |
+| `src/web_panel/auto_api.py` | API صفحه‌های «ماهی» و «میو» (`/api/auto`) |
+| `web/js/fish_meow.js` | صفحه‌های «ماهی» و «میو» |
+| `src/base/timing.py` | وضعیت زنده‌ی کارهای زمان‌دار (`job_mark`)؛ نمایش تایمرها: `setTimer` در `web/js/account_cards.js` |
+| `assets/` | فونت، lottie، لوگو (`logo.svg` فعلاً استفاده نشده) |
+
+## فایل‌های JS (به ترتیب بارگذاری)
+| فایل | توضیح |
+|---|---|
+| `common.js` | تم، پیام‌ها، API، مسیریابی، ورود |
+| `account_cards.js` | وضعیت و کارت اکانت‌ها |
+| `menus_and_dialogs.js` | به‌روزرسانی زنده، منوها، عملیات گروهی، پنجره‌ها |
+| `transfer_and_groups.js` | صفحه‌ی انتقال و گروه‌های باغچه |
+| `settings_and_login.js` | تنظیمات، پروکسی، افزودن اکانت |
+| `backup_and_logs.js` | بکاپ و لاگ‌ها |
+| `gifts.js` | آیکون‌ها و کالکشن گیفت |
+| `profile.js` | صفحه‌ی هر اکانت و منوی «بیشتر» گوشی |
+| `admin_server_startup.js` | درخت گروه، ادمین، محل باغچه، منابع سرور، شروع برنامه |
+
+## فایل‌های پایتون و توابع هر کدام
+
+### `src/base/imports.py`
+توضیح کلی، متغیرهای محیطی و importها
+
+`LevelLock, GardenLock, GroupTooSmall, Jailed, PanelError, ForeignChatError`
+
+### `src/base/config_and_logs.py`
+تنظیمات، مسیرها و لاگ
+
+`_env_str, _env_int, _env_bool, save_config, evt, _push, RingHandler, esc, notify`
+
+### `src/base/account_state.py`
+وضعیت ذخیره‌شده‌ی هر اکانت
+
+`_state_file, ust, bus_bump, lat_note, lat_get, perf_view, ust_save, _write_state, flush_states, _flusher, note`
+
+### `src/telegram/clients.py`
+سشن‌ها، کلاینت‌ها و انتظار برای جواب ربات
+
+`user_session_file, save_user_session, load_user_session, drop_user_session, list_stored_users, Runtime, ulock, forget_runtime, plock, _ev, garden_evt, wake, sleep_until, _cid, Waiter, attach_account`
+
+### `src/telegram/proxy.py`
+پروکسی و Xray
+
+`_b64d, _truthy, _stream, _uri_parts, _parse_vless, _parse_trojan, _parse_vmess, _parse_ss, _xray_config, parse_proxy_config, _find_xray, _download_xray, _port_open, _die_with_parent, XrayProc, _proxy_tuple, proxy_probe, _reconnect_all, proxy_view, _proxy_boot, _proxy_boot_retry, _valid_api, _api_creds, _load_missing_accounts, _make_user_client, spawn, warn_once`
+
+### `src/telegram/text_and_buttons.py`
+پردازش متن فارسی و فشردن دکمه‌ها
+
+`squash, keepsp, flat, _secs, parse_lock, parse_next_ball, parse_mine, parse_level_lock, parse_too_small, parse_levelup, fmt_left, all_buttons, find_button, find_button_exact, day_buttons, _sig, _full, press, _Clicker, press_hard, resolve_chat, get_chat`
+
+### `src/telegram/bot_menu.py`
+پیدا کردن گروه و باز کردن پنل ربات
+
+`_gg_peer, _gg_peer_owners, _foreign_garden, _main_cid, assert_may_send, own_reply, press_once, _is_main_view, _back_button, _reuse_panel, open_panel`
+
+### `src/game/christmas_events.py`
+کریسمس میویی، تقویم، نبرد برفی، درخت گروه
+
+`_xmas_own, xmas_chat, xmas_session, xmas_run, xmas_ok, calendar_job, parse_calendar, _calendar_job, snow_job, _snow_job, tree_soon, _num, bal_of, bal_set, bal_add, parse_candy_main, parse_candy_mine, parse_tree_level, tree_job, _tree_none, _tree_job`
+
+### `src/game/candy_shop.py`
+فروشگاه آبنبات عصایی
+
+`candy_ok, parse_candy_shop, parse_candy_bought, candy_plan, candy_button, _candy_open, _candy_read, cap_check_due, cap_job, cap_job_safe, candy_job, _candy_job`
+
+### `src/game/meow.py`
+میو کردن و زمان انتظار آن
+
+`parse_meow_wait, parse_meow_points, probe_unlock, meow_job`
+
+### `src/game/garden.py`
+باغچه: خرید بذر، کاشت، برداشت، فروش
+
+`ptxt, parse_garden, parse_shop, parse_planted, _seed_buttons, wait_buttons, garden_to_main, garden_step, garden_harvest, garden_sell, _reply_wait, BuyNoReply, garden_buy, _garden_buy_once, garden_plant, garden_job, _garden_job, _garden_active, garden_run_lock, _garden_one, _NoLock, _own_group, garden_dest, garden_ready, _garden_scope, garden_where_chat, garden_chat, _garden_run, garden_coordinator`
+
+### `src/game/giftbox_open.py`
+باز کردن گیفت باکس و آیکون گیفت‌ها
+
+`GiftStop, GiftFull, _gb_text, gb_needs_token, gb_is_full, gb_amount, parse_gift_result, gb_emoji_id, gb_emoji_file, _gb_emoji_download, gb_fetch_emojis, _icon_missing, _gb_icons_of, gb_icons_backfill, gb_icons_kick, h_emoji, h_lottie, _gb_click, _gb_wait, _Find, gb_open_rc, gb_is_box, _gb_plain, _gb_title, _gb_open_one, _gb_key, gb_record, _gb_history, _gb_check_bot, gb_check_bots, _gb_open_boxes`
+
+### `src/game/giftbox_buy.py`
+خرید گیفت باکس و کالکشن
+
+`_gb_start, _gb_press, _gb_is_box_page, parse_snow, snow_note, _gb_presskip, snow_gate, gb_cap_hit, gb_check_shop, _gb_shop, _gb_buy, gb_start_all, gb_sweep, giftbox_one, _gb_shop_flow, giftbox_check, GiftJob, run_giftbox, h_collection, h_giftbox, h_giftbox_reset_cap, h_giftbox_cancel`
+
+### `src/telegram/account_worker.py`
+کارگر هر اکانت، ورود QR، خروج، خاموش شدن
+
+`_safe, _ctx, meow_loop, panel_loop, _guard, worker, start_worker, stop_worker, handle_dead, _cleanup_dead, _render_qr_png, _warm_dialogs, _finish_login, do_logout, _watchdog, _load_account, shutdown`
+
+### `src/telegram/session_converter.py`
+فقط import از sessions_io.py
+
+### `src/web_panel/frontend_files.py`
+خواندن فایل‌های ظاهر پنل
+
+`_read`
+
+### `src/web_panel/auth.py`
+ورود به پنل و ادمین محدود
+
+`client_ip, is_https, check_password, authed, role_of, _scrypt, viewer_hash, check_viewer_password, revoke_viewer_tokens, viewer_sessions, viewer_allowed, ok, okz, fail, body, middleware, h_index, h_font, h_login, h_logout, h_me, h_events, _admin_view, h_admin_get, h_admin_set, h_admin_revoke`
+
+### `src/web_panel/server_stats.py`
+منابع سرور
+
+`_rd, _stat_val, mem_stats, _cpu_seconds, cpu_limit_pct, net_totals, _malloc_trim, _malloc_arenas, run_optimize, sys_sampler, sys_view, _gw_view, h_gw_get, h_gw_set, h_system, h_sys_optimize, h_sys_auto`
+
+### `src/web_panel/accounts_api.py`
+API اکانت‌ها، تنظیمات و عملیات
+
+`known_uids, account_view, h_status, h_candy, h_logs, _need_online, set_chat, do_start, do_run_now, remove_account, h_action, h_bulk, h_settings, h_proxy, h_proxy_test`
+
+### `src/web_panel/login_api.py`
+افزودن اکانت (شماره، کد، 2FA، QR)
+
+`Login, new_client, _discard, reap_logins, tg_error, adopt_client, complete, qr_task, qr_data_url, normalize_phone, h_login_start, _get_login, h_login_get, h_login_cancel, h_login_code, h_login_2fa`
+
+### `src/groups/join_all.py`
+عضویت همه‌ی اکانت‌ها با یک لینک
+
+`parse_invite, join_one, join_fast, join_error, JoinJob, run_join, h_join, h_join_get`
+
+### `src/transfer/owner_to_accounts.py`
+انتقال از owner به اکانت‌ها
+
+`parse_cooldown, _is_admin_bot, _meowie_msg, _btn_list, _is_red, _green, _red, _tr_request, _tr_success_since, tr_clear_pending, _cd_strict, _tr_confirm, transfer_once, _transfer_once, TransferJob, _tr_mem_save, _tr_report, _tr_sleep, _serve_each, _tr_retry_pass, _tr_finalize, run_transfer`
+
+### `src/transfer/smart_distribute.py`
+شارژ کمبود و تقسیم هوشمند
+
+`plan_topup, TopupJob, _serve_topup, run_topup, parse_amount, fmt_amount, _chunks, Cascade, _can_send, CascadeJob, _tr_chat, _tr_send_one, _tr_send_amount, _tr_distribute, _cascade_retry, run_cascade`
+
+### `src/transfer/collect_to_owner.py`
+جمع‌کردن امتیاز به owner
+
+`plan_collect, CollectJob, _collect_one, run_collect, h_transfer, h_transfer_get, h_transfer_cancel`
+
+### `src/groups/garden_groups_create.py`
+ساخت گروه باغچه و افزودن ربات‌ها
+
+`_gg_min, _gg_gate, gg_bots, _gg_call, _gg_label, _gg_entity, _flood_kind, _gg_set_flood, gg_flood_resumer, _gg_member_count, _gg_renew_link, _gg_ts, _gg_check_link, _gg_pick_owner, _gg_mark_small, _gg_autofix_soon, _gg_autofix, _gg_bots_sweep, gg_sweeper, gg_watchdog, _gg_remove_bots, _gg_setup_bots`
+
+### `src/groups/garden_groups_join.py`
+عضویت اکانت‌ها در گروه‌ها
+
+`_gg_targets, _gg_have, _gg_pending, _gg_mark_joined, _gg_fail, _gg_join_batch, _gg_join_account, _gg_defer, _gg_refresh, _gg_wake_all, _gg_join_stream, _gg_join_phase, GGroupJob, _gg_acting, _gg_bots_phase, _gg_make, _gg_worker, run_ggroups, h_ggroups, _gg_joins_left, h_ggroups_joins, h_ggroups_fix, h_ggroups_config, h_ggroups_get, h_ggroups_cancel`
+
+### `src/web_panel/backup_restore.py`
+بکاپ و بازیابی
+
+`import_error, ImportItem, ImportJob, parts_for, state_of, h_backup, import_one, run_import, bundle_tdata_folders, h_import, h_import_get`
+
+### `src/web_panel/startup.py`
+مسیرهای وب و اجرای برنامه
+
+`build_app, amain, main`
+
+## باغچه‌ی بزرگ، دکمه‌ها و اولویت owner
+- دکمه‌ها با **متن** پیدا می‌شوند نه جا: `find_button` (اول برچسب دقیق)، `seed_button` (نام بذر → شماره → جا)، `garden_to_main` با `_back_button`.
+- `garden_wait`: تا کامل شدن صفحه‌ای که ربات مرحله‌ای ادیت می‌کند صبر می‌کند.
+- کاشت تا پر شدن همه‌ی کرت‌ها تکرار می‌شود (`GARDEN_FILL_TRIES`)؛ تعداد خرید: حداقل ۸، یا به اندازه‌ی کرت‌های خالی (محدود به موجودی فروشگاه و امتیاز).
+- `is_owner` (در `text_and_buttons.py`): اکانت owner در صف میو، `xmas_lane`، باغچه، گیفت و اتصال اولیه منتظر نمی‌ماند.
+- اگر دکمه‌ی «همه کرت» نبود، `garden_plant_numbers` دکمه‌های عددی (`_number_buttons`) را یکی‌یکی می‌زند.

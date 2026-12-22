@@ -1,0 +1,283 @@
+
+
+# ===========================================================================
+# WEB PANEL
+# ===========================================================================
+
+ADMIN_PASSWORD = (os.environ.get("ADMIN_PASSWORD") or "").strip()
+HOST = (os.environ.get("HOST") or "127.0.0.1").strip()
+PORT = int((os.environ.get("PORT") or "8080").strip() or 8080)
+PUBLIC_ADDR = (os.environ.get("PUBLIC_ADDR") or "51.83.6.7:20342").strip()   # IP:port shown in the log
+TRUST_PROXY = (os.environ.get("TRUST_PROXY") or "").strip().lower() in ("1", "true", "yes", "on")
+
+COOKIE = "meowie_sid"
+SESSION_TTL = 12 * 3600
+LOGIN_TTL = 600
+
+
+# ===========================================================================
+# AUTH
+# ===========================================================================
+TOKENS: Dict[str, float] = {}
+ROLES: Dict[str, str] = {}                  # token -> "owner" | "viewer"
+FAILS: Dict[str, List[float]] = {}          # ip -> [count, locked_until]
+
+
+def client_ip(request: web.Request) -> str:
+    if TRUST_PROXY:
+        xf = request.headers.get("X-Forwarded-For", "")
+        if xf:
+            return xf.split(",")[0].strip()
+    return request.remote or "?"
+
+
+def is_https(request: web.Request) -> bool:
+    if request.secure:
+        return True
+    return TRUST_PROXY and request.headers.get("X-Forwarded-Proto", "").lower() == "https"
+
+
+def check_password(given: str) -> bool:
+    a = hashlib.sha256(given.encode("utf-8")).digest()
+    b = hashlib.sha256(ADMIN_PASSWORD.encode("utf-8")).digest()
+    return hmac.compare_digest(a, b)
+
+
+def authed(request: web.Request) -> bool:
+    tok = request.cookies.get(COOKIE, "")
+    exp = TOKENS.get(tok)
+    if exp is None:
+        return False
+    if exp < time.time():
+        TOKENS.pop(tok, None)
+        ROLES.pop(tok, None)
+        return False
+    return True
+
+
+def role_of(request: web.Request) -> str:
+    """'owner' (full panel) or 'viewer' (leaderboard + gift box only). Unknown -> the least privileged one."""
+    return ROLES.get(request.cookies.get(COOKIE, ""), "viewer")
+
+
+# ---- limited viewer admin ---------------------------------------------------
+VIEWER_MIN_PW = 8
+
+
+def _scrypt(pw: str, salt: bytes) -> bytes:
+    return hashlib.scrypt(pw.encode("utf-8"), salt=salt, n=2 ** 14, r=8, p=1, dklen=32)
+
+
+async def viewer_hash(pw: str, salt: bytes) -> bytes:
+    return await asyncio.get_running_loop().run_in_executor(None, _scrypt, pw, salt)
+
+
+async def check_viewer_password(given: str) -> bool:
+    if not CONFIG.get("viewer_enabled") or not CONFIG.get("viewer_hash") or not CONFIG.get("viewer_salt"):
+        return False
+    try:
+        salt, want = bytes.fromhex(CONFIG["viewer_salt"]), bytes.fromhex(CONFIG["viewer_hash"])
+    except ValueError:
+        return False
+    return hmac.compare_digest(await viewer_hash(given, salt), want)
+
+
+def revoke_viewer_tokens() -> int:
+    dead = [t for t, r in ROLES.items() if r == "viewer"]
+    for t in dead:
+        TOKENS.pop(t, None)
+        ROLES.pop(t, None)
+    return len(dead)
+
+
+def viewer_sessions() -> int:
+    now = time.time()
+    return sum(1 for t, r in ROLES.items() if r == "viewer" and TOKENS.get(t, 0) > now)
+
+
+def viewer_allowed(request: web.Request) -> bool:
+    """ALLOW-LIST for the viewer: everything not listed here is refused (fail closed)."""
+    path, m = request.path, request.method
+    if m == "GET":
+        return path in ("/api/auth/me", "/api/collection") or path.startswith("/api/emoji/")
+    return m == "POST" and path == "/api/auth/logout"
+
+
+def ok(**kw: Any) -> web.Response:
+    return web.json_response({"ok": True, **kw})
+
+
+def okz(**kw: Any) -> web.Response:
+    """ok() + gzip when the browser accepts it: /api/status is ~130 KB for 200 accounts, ~10x smaller compressed."""
+    r = ok(**kw)
+    r.enable_compression()
+    return r
+
+
+def fail(msg: str, status: int = 400) -> web.Response:
+    return web.json_response({"ok": False, "error": msg}, status=status)
+
+
+async def body(request: web.Request) -> dict:
+    try:
+        d = await request.json()
+        return d if isinstance(d, dict) else {}
+    except Exception:
+        return {}
+
+
+@web.middleware
+async def middleware(request: web.Request, handler):
+    path = request.path
+    if path.startswith("/api/"):
+        if request.method != "GET" and request.headers.get("X-Panel") != "1":
+            return fail("درخواست نامعتبر", 403)
+        if path != "/api/auth/login" and not authed(request):
+            return fail("unauthorized", 401)
+        if path != "/api/auth/login" and role_of(request) != "owner" and not viewer_allowed(request):
+            return fail("دسترسی ندارید", 403)
+    try:
+        resp = await handler(request)
+    except web.HTTPException:
+        raise
+    except asyncio.CancelledError:
+        raise
+    except Exception as e:
+        evt(0, "WEB", f"{path}: {type(e).__name__}: {e}", logging.WARNING)
+        resp = fail(f"{type(e).__name__}: {e}", 500)
+    resp.headers["Cache-Control"] = "public, max-age=2592000" if path in ("/font.woff2", "/lottie.js") or (path.startswith("/api/emoji/") and resp.status == 200) else "no-store"
+    resp.headers["X-Content-Type-Options"] = "nosniff"
+    resp.headers["X-Frame-Options"] = "DENY"
+    resp.headers["Referrer-Policy"] = "no-referrer"
+    resp.headers["Content-Security-Policy"] = (
+        "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; "
+        "script-src 'self' 'unsafe-inline'; frame-ancestors 'none'")
+    return resp
+
+
+async def h_index(request: web.Request) -> web.Response:
+    resp = web.Response(body=INDEX_HTML.encode("utf-8"), content_type="text/html", charset="utf-8")
+    resp.enable_compression()
+    return resp
+
+
+async def h_font(request: web.Request) -> web.Response:
+    return web.Response(body=FONT_WOFF2, content_type="font/woff2")
+
+
+async def h_login(request: web.Request) -> web.Response:
+    ip = client_ip(request)
+    rec = FAILS.get(ip)
+    now = time.time()
+    if rec and rec[1] > now:
+        return fail(f"تلاش‌های زیاد. {int(rec[1] - now)} ثانیه صبر کن.", 429)
+    pw = str((await body(request)).get("password") or "")
+    role = "owner" if check_password(pw) else ("viewer" if await check_viewer_password(pw) else "")
+    if not role:
+        rec = FAILS.setdefault(ip, [0, 0.0])
+        rec[0] += 1
+        if rec[0] >= 5:
+            rec[0], rec[1] = 0, now + 60
+        await asyncio.sleep(1.0)
+        return fail("پسورد اشتباه است", 401)
+    FAILS.pop(ip, None)
+    tok = secrets.token_urlsafe(32)
+    TOKENS[tok] = now + SESSION_TTL
+    ROLES[tok] = role
+    for k in [k for k, v in TOKENS.items() if v < now]:
+        TOKENS.pop(k, None)
+        ROLES.pop(k, None)
+    if role == "viewer":
+        CONFIG["viewer_last"], CONFIG["viewer_ip"] = now, ip
+        save_config()
+        evt(0, "ADMIN", f"ورود ادمین محدود (فقط مشاهده) از {ip}")
+    resp = ok(role=role)
+    resp.set_cookie(COOKIE, tok, max_age=SESSION_TTL, httponly=True, samesite="Strict",
+                    secure=is_https(request), path="/")
+    return resp
+
+
+async def h_logout(request: web.Request) -> web.Response:
+    TOKENS.pop(request.cookies.get(COOKIE, ""), None)
+    ROLES.pop(request.cookies.get(COOKIE, ""), None)
+    resp = ok()
+    resp.del_cookie(COOKIE, path="/")
+    return resp
+
+
+async def h_me(request: web.Request) -> web.Response:
+    return ok(role=role_of(request))
+
+
+async def h_events(request: web.Request) -> web.StreamResponse:
+    """Server-sent events: a tiny «something changed» ping, at most ~8 per second. The panel then fetches the data."""
+    if len(_BUS_SUBS) >= 30:
+        return fail("too many streams", 429)
+    resp = web.StreamResponse(headers={"Content-Type": "text/event-stream", "Cache-Control": "no-store",
+                                       "X-Accel-Buffering": "no", "X-Content-Type-Options": "nosniff"})
+    await resp.prepare(request)
+    ev = asyncio.Event()
+    _BUS_SUBS.add(ev)
+    last = -1
+    try:
+        await resp.write(b"retry: 1500\n\n")
+        while True:
+            if _BUS_VER[0] != last:
+                last = _BUS_VER[0]
+                await resp.write(f"data: {last}\n\n".encode())
+                await asyncio.sleep(0.25)                    # coalesce a burst of changes into one ping (<= 4 / s)
+                continue
+            ev.clear()
+            if _BUS_VER[0] != last:
+                continue
+            try:
+                await asyncio.wait_for(ev.wait(), 15)
+            except asyncio.TimeoutError:
+                await resp.write(b": ka\n\n")                # keep-alive through proxies
+    except (ConnectionResetError, ConnectionError, asyncio.CancelledError):
+        pass
+    finally:
+        _BUS_SUBS.discard(ev)
+    return resp
+
+
+# ---- owner panel: manage the limited admin ----------------------------------
+def _admin_view() -> dict:
+    return {"enabled": bool(CONFIG.get("viewer_enabled")), "has_password": bool(CONFIG.get("viewer_hash")),
+            "last": float(CONFIG.get("viewer_last") or 0), "ip": CONFIG.get("viewer_ip") or "",
+            "sessions": viewer_sessions()}
+
+
+async def h_admin_get(request: web.Request) -> web.Response:
+    return ok(**_admin_view())
+
+
+async def h_admin_set(request: web.Request) -> web.Response:
+    d = await body(request)
+    pw = str(d.get("password") or "")
+    if pw:
+        if len(pw) < VIEWER_MIN_PW:
+            return fail(f"رمز ادمین حداقل {VIEWER_MIN_PW} کاراکتر باشد")
+        if len(pw) > 200:
+            return fail("رمز خیلی طولانی است")
+        if check_password(pw):
+            return fail("رمز ادمین نباید با رمز owner یکی باشد")
+        salt = secrets.token_bytes(16)
+        CONFIG["viewer_salt"], CONFIG["viewer_hash"] = salt.hex(), (await viewer_hash(pw, salt)).hex()
+        revoke_viewer_tokens()                      # a new password logs the old sessions out
+    if "enabled" in d:
+        want = bool(d.get("enabled"))
+        if want and not CONFIG.get("viewer_hash"):
+            return fail("اول یک رمز برای ادمین بگذار")
+        CONFIG["viewer_enabled"] = want
+        if not want:
+            revoke_viewer_tokens()
+    save_config()
+    evt(0, "ADMIN", "ادمین محدود: " + ("فعال" if CONFIG.get("viewer_enabled") else "غیرفعال") + (" · رمز عوض شد" if pw else ""))
+    return ok(**_admin_view())
+
+
+async def h_admin_revoke(request: web.Request) -> web.Response:
+    n = revoke_viewer_tokens()
+    evt(0, "ADMIN", f"نشست‌های ادمین محدود بسته شد ({n})")
+    return ok(**_admin_view())
