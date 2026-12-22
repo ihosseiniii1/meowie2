@@ -42,6 +42,7 @@ groups/garden_groups_join
 groups/garden_groups_recover
 web_panel/backup_restore
 web_panel/auto_api
+core/hub
 web_panel/startup
 """.split()
 

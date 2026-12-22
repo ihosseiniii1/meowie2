@@ -406,3 +406,15 @@ body{background-image:none}
   .gift .g .em{line-height:48px;display:block}
   #toast{bottom:76px}
 }
+
+/* COREs */
+#coreBox,#coreMap{max-width:560px}#coreMap{display:block;width:100%}
+#coreMap text{fill:currentColor;font-size:13px;text-anchor:middle}
+#coreMap [data-s],.core{--c:#22c55e}#coreMap [data-s=warn],.core[data-s=warn]{--c:#f59e0b}#coreMap [data-s=off],.core[data-s=off]{--c:#ef4444}
+.nd circle{fill:none;stroke:var(--c,#888);stroke-width:3}
+.lnk path{fill:none;stroke:var(--c,#888);stroke-width:2;opacity:.45}.lnk[data-s=off] path{stroke-dasharray:4 10}
+.lnk>circle{fill:var(--c);display:none}.lnk.live>circle{display:inline}
+.lnk.live path{opacity:1;stroke-dasharray:8 6;animation:wire .7s linear infinite}
+.core>b,.core>div{display:block}.core>div{border:2px solid var(--c);border-radius:14px;padding:10px 14px;margin-top:12px}
+.core em{display:block;color:var(--c);font-style:normal}.core span{display:block;font-size:13px;opacity:.8}
+@keyframes wire{to{stroke-dashoffset:-14px}}

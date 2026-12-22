@@ -100,7 +100,7 @@ function ask({title, text, actions}){
 }
 
 /* ---------- router (one page at a time, hash based) ---------- */
-const OWNER_PAGES = ['accounts', 'transfer', 'ggroups', 'tree', 'gift', 'collection', 'fish', 'meow', 'admin', 'system', 'logs', 'backup', 'settings'];
+const OWNER_PAGES = ['accounts', 'transfer', 'ggroups', 'tree', 'gift', 'collection', 'fish', 'meow', 'admin', 'system', 'logs', 'backup', 'settings', 'cores'];
 let ROLE = 'owner';
 const isViewer = () => ROLE === 'viewer';
 let PAGES = OWNER_PAGES;
@@ -127,6 +127,7 @@ function route(){
   $$('.page').forEach(s => s.hidden = s.dataset.page !== page);
   $$('#nav a').forEach(a => a.classList.toggle('on', a.dataset.p === (page === 'profile' ? 'accounts' : page)));
   closePop(); window.scrollTo(0, 0); document.querySelector('.mainwrap').scrollTop = 0;
+  if (page === 'cores') setTimeout(loadCores, 0);
   if (page === 'logs'){ logErr = 0; setNavErr(); box.scrollTop = box.scrollHeight; }
   if (page === 'settings') fillSettings();
   if (page === 'transfer') fillTransfer();

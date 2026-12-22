@@ -96,6 +96,7 @@
       <a class="tab" data-p="collection"><svg class="ic"><use href="#i-nav-collection"/></svg>کالکشن</a>
       <div class="navl owner-only">سیستم</div>
       <a class="owner-only" data-p="admin"><svg class="ic"><use href="#i-nav-admin"/></svg>ادمین</a>
+      <a class="owner-only" data-p="cores"><svg class="ic"><use href="#i-nav-system"/></svg>COREs</a>
       <a class="owner-only" data-p="system"><svg class="ic"><use href="#i-nav-system"/></svg>منابع سرور</a>
       <a class="owner-only" data-p="logs"><svg class="ic"><use href="#i-nav-logs"/></svg>لاگ زنده<span class="n alert" id="nLog" hidden>0</span></a>
       <a class="owner-only" data-p="backup"><svg class="ic"><use href="#i-nav-backup"/></svg>بکاپ و سشن</a>
@@ -119,6 +120,12 @@
     </div>
 
     <main class="content">
+
+      <section class="page" data-page="cores" hidden>
+        <div class="ph"><div><h1>COREs</h1><p>وضعیت لحظه‌ای هسته‌ها و اتصالشان</p></div></div>
+        <svg id="coreMap" viewBox="0 0 400 300" direction="rtl"><g class="lnk" id="w-cm"><path d="M320 60 L80 60"/><circle r="5"><animateMotion dur="1.4s" begin="0s" repeatCount="indefinite" path="M320 60 L80 60"/></circle><circle r="5"><animateMotion dur="1.4s" begin="0.47s" repeatCount="indefinite" path="M320 60 L80 60"/></circle><circle r="5"><animateMotion dur="1.4s" begin="0.94s" repeatCount="indefinite" path="M320 60 L80 60"/></circle><text x="200" y="48">کلیک‌ها</text></g><g class="lnk" id="w-cl"><path d="M320 60 L200 245"/><circle r="5"><animateMotion dur="1.4s" begin="0s" repeatCount="indefinite" path="M320 60 L200 245"/></circle><circle r="5"><animateMotion dur="1.4s" begin="0.47s" repeatCount="indefinite" path="M320 60 L200 245"/></circle><circle r="5"><animateMotion dur="1.4s" begin="0.94s" repeatCount="indefinite" path="M320 60 L200 245"/></circle><text x="305" y="170">رویداد اکانت</text></g><g class="lnk" id="w-ml"><path d="M80 60 L200 245"/><circle r="5"><animateMotion dur="1.4s" begin="0s" repeatCount="indefinite" path="M80 60 L200 245"/></circle><circle r="5"><animateMotion dur="1.4s" begin="0.47s" repeatCount="indefinite" path="M80 60 L200 245"/></circle><circle r="5"><animateMotion dur="1.4s" begin="0.94s" repeatCount="indefinite" path="M80 60 L200 245"/></circle><text x="95" y="170">رویداد سیستم</text></g><g class="nd" id="n-comm"><circle cx="320" cy="60" r="38"/><text x="320" y="65">ارتباط</text></g><g class="nd" id="n-manage"><circle cx="80" cy="60" r="38"/><text x="80" y="65">مدیریت</text></g><g class="nd" id="n-log"><circle cx="200" cy="245" r="38"/><text x="200" y="250">لاگ</text></g></svg>
+        <div id="coreBox"></div>
+      </section>
 
       <!-- ========== PAGE: ACCOUNTS ========== -->
       <section class="page" data-page="accounts" hidden>

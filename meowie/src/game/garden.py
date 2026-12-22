@@ -7,7 +7,7 @@
 # Cycle:  shop (buy 8)  ->  plant  ->  wait timer+3s  ->  harvest  ->  plant  ->  wait timer+3s  ->  harvest  ->  shop ...
 # Shop empty (all preferred seeds below 8) -> wait for «بذرهای تازه تا» timer + 5s, then try again.
 GARDEN_BUY_QTY = 8
-GARDEN_SEED_PREF = (0, 1)      # shop positions to buy from, in order: 0 = علف گربه (first button), 1 = هویج (next to it)
+GARDEN_SEED_PREF = (0, 1, 2)   # buy order: buttons 1, 2, 3 of the grid (read top-left -> right, row by row)
 GARDEN_PLANT_GAP = 1           # seconds added to the growth timer
 GARDEN_SHOP_GAP = 2            # seconds added to the «بذرهای تازه» timer
 GARDEN_FILL_TRIES = 8         # planting passes per round (several seed types may be needed for a big garden)
@@ -172,9 +172,14 @@ async def garden_sell(uid: int, client: TelegramClient, chat, panel):
             raise PanelError("دکمه‌ی سبد پیدا نشد")
         view, _ = await garden_step(uid, client, chat, panel, rc, "فروش همه")
         rc2 = find_button(view, "فروش همه")
-        if rc2 is None:
-            raise PanelError("دکمه‌ی «فروش همه» پیدا نشد")
+        if rc2 is None:                                         # no «sell all» -> one of the number buttons
+            nums = _number_buttons(view)
+            if not nums:
+                raise PanelError("نه دکمه‌ی «فروش همه» پیدا شد نه دکمه‌ی عددی")
+            rc2 = nums[0][0]                                    # the biggest number
         after, alert = await press_hard(uid, client, chat, view, rc2, timeout=25.0)
+        if "فروختی" not in squash(ptxt(after)) and find_button(after, "فروش همه") is not None:
+            after, alert = await press_hard(uid, client, chat, after, find_button(after, "فروش همه"), timeout=25.0)
         if "فروختی" in squash(ptxt(after)):
             note(uid, f"garden sold {count} crops")
             evt(uid, "GARDEN", f"sold basket ({count})")
@@ -251,18 +256,16 @@ class BuyNoReply(PanelError):
 
 
 def seed_button(shop, items: list, idx: int) -> Optional[Tuple[int, int]]:
-    """The shop button of item `idx`: by the seed's name, else by its number, else by its place (last resort)."""
+    """The shop button of item `idx`. A button reads «<icon> <stock>» and the buttons are in the SAME order
+    as the list, so the number on it is the STOCK, never the item's number. By name if it has one, else by place."""
     btns = [(i, j, squash(getattr(b, "text", "") or "")) for i, j, b in all_buttons(shop) if not getattr(b, "url", None)]
     name = re.sub(r"[\W\d]", "", squash(items[idx]["name"]))
     if name:
         for i, j, x in btns:
             if re.sub(r"[\W\d]", "", x) == name:
                 return (i, j)
-    for i, j, x in btns:
-        if re.findall(r"\d+", x) == [str(idx + 1)]:
-            return (i, j)
     numbered = [(i, j) for i, j, x in btns if re.search(r"\d", x)]
-    return numbered[idx] if idx < len(numbered) else None
+    return numbered[idx] if len(numbered) == len(items) else None     # anything else: don't guess
 
 
 async def garden_buy(uid: int, client: TelegramClient, chat, panel):
@@ -293,6 +296,11 @@ async def _garden_buy_once(uid: int, client: TelegramClient, chat, panel):
     if rc is None:
         raise PanelError("دکمه‌ی فروشگاه بذر پیدا نشد")
     shop, _ = await press_hard(uid, client, chat, panel, rc, timeout=25.0)
+    def shop_ready(m) -> bool:                                      # the buttons may arrive after the text
+        its = parse_shop(ptxt(m))["items"]
+        return bool(its) and seed_button(m, its, 0) is not None
+
+    shop = await garden_wait(client, chat, shop, shop_ready, 6.0)
     info = parse_shop(ptxt(shop))
     items = info["items"]
     if not items or not any(seed_button(shop, items, i) for i in range(len(items))):
@@ -408,7 +416,10 @@ async def garden_plant(uid: int, client: TelegramClient, chat, panel):
     good = [x for x in seeds if x[1] >= max(1, free)]
     seed_rc = (good or [max(seeds, key=lambda x: x[1])])[0][0]
     view2, _ = await press_hard(uid, client, chat, view, seed_rc, timeout=25.0)
-    view2 = await garden_wait(client, chat, view2, lambda m: find_button(m, "همه کرت") is not None, 4.0)
+    view2 = await garden_wait(client, chat, view2, lambda m: find_button(m, "همه کرت") is not None or "کاشتی" in squash(ptxt(m)), 4.0)
+    if "کاشتی" in squash(ptxt(view2)):                          # planted right away (e.g. one seed left)
+        n, secs = parse_planted(ptxt(view2))
+        return n or 1, secs
     rc3 = find_button(view2, "همه کرت")
     if rc3 is None:
         if _number_buttons(view2):                              # only numbers there -> plant with them

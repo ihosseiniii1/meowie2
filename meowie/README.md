@@ -203,3 +203,7 @@ API اکانت‌ها، تنظیمات و عملیات
 - کاشت تا پر شدن همه‌ی کرت‌ها تکرار می‌شود (`GARDEN_FILL_TRIES`)؛ تعداد خرید: حداقل ۸، یا به اندازه‌ی کرت‌های خالی (محدود به موجودی فروشگاه و امتیاز).
 - `is_owner` (در `text_and_buttons.py`): اکانت owner در صف میو، `xmas_lane`، باغچه، گیفت و اتصال اولیه منتظر نمی‌ماند.
 - اگر دکمه‌ی «همه کرت» نبود، `garden_plant_numbers` دکمه‌های عددی (`_number_buttons`) را یکی‌یکی می‌زند.
+
+## COREs
+`src/core/hub.py`: communication / management / log core status (`GET /api/cores`) and the supervisor that restarts
+the watchdog, flusher and garden loops. UI: `/cores` (`web/js/cores.js`).
