@@ -3,10 +3,9 @@
 # ===========================================================================
 # GARDEN   (باغچه میویی -> فروشگاه بذر -> کاشتن -> برداشت)
 # ===========================================================================
-# One purchase = GARDEN_BUY_QTY seeds = GARDEN_BUY_QTY // plots planting rounds (8 // 4 = 2).
-# Cycle:  shop (buy 8)  ->  plant  ->  wait timer+3s  ->  harvest  ->  plant  ->  wait timer+3s  ->  harvest  ->  shop ...
-# Shop empty (all preferred seeds below 8) -> wait for «بذرهای تازه تا» timer + 5s, then try again.
-GARDEN_BUY_QTY = 8
+# One purchase = the whole shop stock («مونده») of one seed, as far as the coins allow.
+# Cycle:  shop (buy)  ->  plant  ->  wait timer+3s  ->  harvest  ->  plant  ->  ...  ->  seeds used up  ->  shop ...
+# Shop empty -> wait for «بذرهای تازه تا» timer + 5s, then try again.
 GARDEN_SEED_PREF = (0, 1, 2)   # buy order: buttons 1, 2, 3 of the grid (read top-left -> right, row by row)
 GARDEN_PLANT_GAP = 1           # seconds added to the growth timer
 GARDEN_SHOP_GAP = 2            # seconds added to the «بذرهای تازه» timer
@@ -310,23 +309,20 @@ async def _garden_buy_once(uid: int, client: TelegramClient, chat, panel):
     if info["balance"] is not None:
         bal_set(uid, info["balance"])
 
-    free = parse_garden(ptxt(panel))["free"] or 0
-    pick, why, qty = None, "", GARDEN_BUY_QTY
+    pick, why, qty = None, "", 0
     for idx in GARDEN_SEED_PREF:
         if idx >= len(items) or seed_button(shop, items, idx) is None:
             continue
         it = items[idx]
-        if it["stock"] < GARDEN_BUY_QTY:
+        if it["stock"] <= 0:
             continue
-        cost = (it["price"] or 0) * GARDEN_BUY_QTY
-        if info["balance"] is not None and cost and info["balance"] < cost:
-            why = f"موجودی کافی نیست ({it['name']}: {cost:,} لازمه، {info['balance']:,} داری)"
-            continue
-        pick = (idx, it)
-        qty = min(max(GARDEN_BUY_QTY, free), it["stock"])      # a big garden: enough to fill every empty plot
+        qty = it["stock"]                                     # buy what the shop text says is left
         if info["balance"] is not None and it["price"]:
             qty = min(qty, info["balance"] // it["price"])
-        qty = max(GARDEN_BUY_QTY, qty)
+        if qty <= 0:
+            why = f"موجودی کافی نیست ({it['name']}: {it['price']:,} لازمه، {info['balance']:,} داری)"
+            continue
+        pick = (idx, it)
         break
 
     if pick is None:
@@ -334,7 +330,7 @@ async def _garden_buy_once(uid: int, client: TelegramClient, chat, panel):
             wait, msg = 300, why                        # coins are the problem -> meowing earns them; retry in 5 min
         else:
             wait = (info["fresh"] if info["fresh"] is not None else 300) + GARDEN_SHOP_GAP
-            msg = "موجودی فروشگاه کافی نیست (کمتر از 8)"
+            msg = "بذری در فروشگاه نمانده"
         s["g_at"] = time.time() + wait
         note(uid, f"garden: {msg}")
         evt(uid, "GARDEN", f"{msg} -> shop again in {int(wait)}s")
