@@ -451,3 +451,54 @@ body{background-image:none}
 .sysi{border-radius:var(--r2)}
 .mark{background:var(--acc2);color:#07251b}
 .prog i{background:var(--acc)}
+
+
+/* ===== icon set + animations ===== */
+.ic,.mark .ic,.empty .badge .ic,.irow .st .ic{fill:currentColor;stroke:none}
+.mi-toe,.mi-pad,.mi-fruit,.mi-w,.mi-core,.mi-rays,.mi-sway{animation-duration:1.8s;animation-iteration-count:infinite;animation-timing-function:ease-in-out;animation-play-state:var(--play,paused)}
+.mi-toe{animation-name:mi-pop}
+.mi-pad{animation-name:mi-beat;transform-origin:12px 16px}
+.mi-fruit{animation-name:mi-blink}
+.mi-sway{animation-name:mi-sway;transform-origin:12px 22px}
+.mi-a-sway{animation-name:mi-sway;transform-origin:50% 100%}
+.mi-w{animation-name:mi-blink}
+.mi-w2{animation-delay:.25s}
+.mi-w3{animation-delay:.5s}
+.mi-core{animation-name:mi-beat;transform-origin:12px 12px}
+.mi-rays{animation-name:mi-spin;animation-duration:8s;animation-timing-function:linear;transform-origin:12px 12px}
+.mi-a-spin{animation-name:mi-spin;animation-duration:4s;animation-timing-function:linear}
+.mi-a-swim{animation-name:mi-swim}
+.mi-a-wiggle{animation-name:mi-wiggle}
+.mi-a-flash{animation-name:mi-blink}
+.mi-a-rock{animation-name:mi-rock}
+.mi-a-beat{animation-name:mi-beat}
+.mi-a-down{animation-name:mi-down}
+.mi-a-up{animation-name:mi-up}
+.mi-a-slide{animation-name:mi-slide}
+.mi-tile{animation:mi-tile 2s ease-in-out infinite;animation-play-state:var(--play,paused)}
+.mi-dot{animation:mi-dot 1s ease-in-out infinite;animation-play-state:var(--play,paused)}
+@keyframes mi-pop{15%{transform:scale(1.25)}35%{transform:scale(1)}}
+@keyframes mi-beat{50%{transform:scale(1.12)}}
+@keyframes mi-blink{50%{opacity:.25}}
+@keyframes mi-sway{25%{transform:rotate(-7deg)}75%{transform:rotate(7deg)}}
+@keyframes mi-rock{25%{transform:rotate(-14deg)}75%{transform:rotate(14deg)}}
+@keyframes mi-spin{to{transform:rotate(360deg)}}
+@keyframes mi-swim{25%{transform:translateX(-4px) rotate(-6deg)}75%{transform:translateX(4px) rotate(6deg)}}
+@keyframes mi-wiggle{10%,30%{transform:rotate(-12deg)}20%,40%{transform:rotate(12deg)}50%{transform:none}}
+@keyframes mi-down{50%{transform:translateY(5px)}}
+@keyframes mi-up{50%{transform:translateY(-5px)}}
+@keyframes mi-slide{50%{transform:translateX(-4px)}}
+@keyframes mi-tile{20%{transform:scale(.65)}40%{transform:none}}
+@keyframes mi-dot{0%,60%,100%{transform:none}30%{transform:translateY(-6px)}}
+/* play on hover / active item; loader and logo always play */
+a:hover,button:not(:disabled):hover,.stat:hover,.job:hover,.card:hover>h2,.nav a.on,.mark,use[href="#i-loader"],.ic:has(use[href="#i-loader"]){--play:running}
+@media (prefers-reduced-motion:reduce){[class*="mi-"]{animation:none!important}}
+.mi-lid{animation:mi-lid 1.6s ease-in-out infinite;animation-play-state:var(--play,paused)}
+@keyframes mi-lid{0%,100%{transform:none}35%,65%{transform:rotate(-15deg)}}
+@media (prefers-reduced-motion:reduce){.mi-lid{animation:none}}
+.ic:has(use[href="#i-trash"]){overflow:visible}
+
+
+/* site logo in login, sidebar and mobile header */
+.mark{background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2064%2064%27%3E%3Crect%20width%3D%2764%27%20height%3D%2764%27%20rx%3D%2715%27%20fill%3D%27%235b45e0%27/%3E%3Cpath%20d%3D%27M13%2027l2-14%2012%208a24%2024%200%200110%200l12-8%202%2014c3%204%204%208%204%2012%200%2011-10%2017-23%2017S9%2050%209%2039c0-4%201-8%204-12z%27%20fill%3D%27%23fff%27/%3E%3Cpath%20d%3D%27M17%2025C20%2010%2036%204%2049%2015l5%2010c-4%201-7-1-9-3l1%205z%27%20fill%3D%27%23e5384f%27/%3E%3Crect%20x%3D%2715%27%20y%3D%2722%27%20width%3D%2733%27%20height%3D%278%27%20rx%3D%274%27%20fill%3D%27%23fff%27%20stroke%3D%27%23e3e0f5%27%20stroke-width%3D%271.500%27/%3E%3Ccircle%20cx%3D%2753%27%20cy%3D%2727%27%20r%3D%276%27%20fill%3D%27%23fff%27%20stroke%3D%27%23e3e0f5%27%20stroke-width%3D%271.500%27/%3E%3Cellipse%20cx%3D%2723%27%20cy%3D%2739%27%20rx%3D%273.500%27%20ry%3D%274.500%27%20fill%3D%27%231d1b33%27/%3E%3Cellipse%20cx%3D%2741%27%20cy%3D%2739%27%20rx%3D%273.500%27%20ry%3D%274.500%27%20fill%3D%27%231d1b33%27/%3E%3Cpath%20d%3D%27M28.500%2046h7L32%2050z%27%20fill%3D%27%23ff7a95%27/%3E%3C/svg%3E") center/cover no-repeat}
+.mark .ic{display:none}

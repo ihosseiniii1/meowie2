@@ -65,7 +65,7 @@ async function startImport(files, text){
   files.forEach(x => fd.append('files', x.file, encodeURIComponent(x.path)));
   if (text) fd.append('files', new Blob([text], {type:'text/plain'}), 'pasted.txt');
   $('#rsSetup').hidden = true; $('#rsProgress').hidden = false;
-  $('#rsList').innerHTML = `<div class="hint" style="text-align:center;padding:18px">${ic('loader', 'spin')} در حال آپلود و تشخیص فرمت…</div>`;
+  $('#rsList').innerHTML = `<div class="hint" style="text-align:center;padding:18px">${ic('loader')} در حال آپلود و تشخیص فرمت…</div>`;
   $('#rsSum').innerHTML = ''; $('#rsBar').style.width = '5%';
   $('#rsSum')._h = $('#rsList')._h = null;
   try {
@@ -79,7 +79,7 @@ async function startImport(files, text){
     $('#rsSetup').hidden = false; $('#rsProgress').hidden = true; $('#rsErr').textContent = e.message;
   }
 }
-const IST = {queued:['clock',''], checking:['loader','spin'], ok:['check',''], dup:['copy',''], error:['x','']};
+const IST = {queued:['clock',''], checking:['loader',''], ok:['check',''], dup:['copy',''], error:['x','']};
 function renderImport(j){
   const c = j.counts, done = c.total - c.pending;
   $('#rsBar').style.width = Math.max(5, Math.round(done / Math.max(1, c.total) * 100)) + '%';
