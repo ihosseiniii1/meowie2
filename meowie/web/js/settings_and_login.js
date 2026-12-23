@@ -6,6 +6,7 @@ function fillSettings(){
   $('#setSnow').value = settings.snow_fallback || 3600; $('#setInvite').value = settings.invite_link || '';
   ['errApi', 'errCmd', 'errGrp', 'pxErr'].forEach(i => $('#' + i).textContent = '');
   $('#pxCfg').value = ''; $('#pxOn').checked = !!proxy.enabled; renderProxy();
+  loadLook(true);
 }
 /* the endpoint wants all four base fields every time; sections the user is not editing keep their saved value */
 const baseSettings = () => ({cmd_text:settings.cmd_text, meow_text:settings.meow_text, snow_fallback:settings.snow_fallback, invite_link:settings.invite_link || ''});
@@ -181,4 +182,38 @@ document.addEventListener('input', e => {
     const el = $('#fCc');
     if (el && e.target.value === v) el.innerHTML = j && j.cc ? `<span class="flag">${j.cc.flag}</span> ${esc(j.cc.name)}` : '';
   }, 250);
+});
+
+/* group look: photo and name of all groups */
+let lookT = null;
+async function loadLook(fill){
+  clearTimeout(lookT);
+  let j; try { j = await api('/api/look'); } catch(e){ $('#errLook').textContent = e.message; return; }
+  if (fill){
+    $('#errLook').textContent = ''; $('#lookMain').value = j.main_title; $('#lookTpl').value = j.garden_tpl;
+    ['main', 'garden'].forEach(k => $('#lookImg_' + k).src = `/api/look/photo/${k}?t=${Date.now()}`);
+  }
+  ['main', 'garden'].forEach(k => $('#lookImg_' + k).classList.toggle('off', j.photo_off[k]));
+  const p = j.progress;
+  setH($('#lookSum'), `<span>${p.total} گروه</span><span class="s-ok">${p.done} انجام شد</span>`
+    + (p.failed ? `<span class="s-bad">${p.failed} ناموفق (دلیل در گزارش‌ها)</span>` : '')
+    + (p.waiting ? `<span class="s-dup">${p.waiting} منتظر محدودیت تلگرام</span>` : '')
+    + (p.running ? '<span>در حال انجام…</span>' : ''));
+  if (page === 'settings') lookT = setTimeout(() => loadLook(false), 4000);
+}
+async function lookDo(run, okMsg){
+  $('#errLook').textContent = '';
+  try { await run(); toast(okMsg); await loadLook(false); }
+  catch(e){ $('#errLook').textContent = e.message; }
+}
+$('#lookSave').onclick = () => lookDo(() => api('/api/look', 'POST', {action:'names', main_title:$('#lookMain').value, garden_tpl:$('#lookTpl').value}), 'ذخیره شد؛ در حال اعمال روی گروه‌ها');
+$('#lookRestore').onclick = () => lookDo(() => api('/api/look', 'POST', {action:'restore'}), 'عکس‌ها دوباره گذاشته می‌شوند');
+$('#lookRemove').onclick = async () => {
+  if (!await ask({title:'حذف عکس همه‌ی گروه‌ها؟', text:'عکس گروه اصلی و همه‌ی گروه‌های دیگر برداشته می‌شود و تا وقتی عکس جدید انتخاب نکنی یا «برگرداندن» نزنی، خالی می‌ماند.',
+    actions:[{label:'حذف همه', value:true, cls:'pri'}, {label:'انصراف', value:false}]})) return;
+  lookDo(() => api('/api/look', 'POST', {action:'remove'}), 'در حال حذف عکس‌ها');
+};
+$$('[data-look]').forEach(inp => inp.onchange = () => {
+  const f = inp.files[0], k = inp.dataset.look; inp.value = '';
+  if (f) lookDo(async () => { await api('/api/look/photo/' + k, 'POST', f, true); $('#lookImg_' + k).src = `/api/look/photo/${k}?t=${Date.now()}`; }, 'عکس ذخیره شد؛ در حال اعمال');
 });

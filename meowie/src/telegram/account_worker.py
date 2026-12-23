@@ -61,6 +61,12 @@ async def _safe(uid: int, key: str, title: str, fn, *args) -> None:
         await warn_once(uid, key, f"⏳ تلگرام گفت {wait} ثانیه صبر کن ({title}).")
     except Exception as e:
         job_mark(uid, key, "retry")
+        client = ACCOUNTS.get(uid)
+        if isinstance(e, ConnectionError) or (client is not None and not client.is_connected()):
+            s[key] = time.time() + 10                   # the connection dropped: not the job's fault, no growing back-off
+            ust_save(uid)
+            evt(uid, "NET", f"{title}: connection lost, retry in 10s", logging.WARNING)
+            return
         n = _FAILS[fk] = _FAILS.get(fk, 0) + 1
         delay = 600 if isinstance(e, _PERMANENT) else min(20 * 2 ** min(n - 1, 5), 600)
         s[key] = time.time() + delay
@@ -184,7 +190,20 @@ def stop_worker(uid: int) -> None:
     t = WORKERS.pop(uid, None)
     if t and not t.done():
         t.cancel()
+    cancel_garden(uid)                      # the garden round and the jail payment run in their own tasks
+    cancel_jail(uid)
     wake(uid)
+
+
+def reset_backoff(uid: int) -> None:
+    """Jobs that are waiting because of earlier ERRORS run again at once (start / new group / reconnect).
+    A Telegram FloodWait is not in _FAILS, so it is still respected."""
+    s = ust(uid)
+    for k in [k for k in _FAILS if k[0] == uid]:
+        _FAILS.pop(k, None)
+        s[k[1]] = 0.0
+        job_mark(uid, k[1])
+    ust_save(uid)
 
 
 async def handle_dead(uid: int) -> None:
@@ -202,6 +221,8 @@ async def _cleanup_dead(uid: int, c: TelegramClient) -> None:
     t = WORKERS.pop(uid, None)
     if t and not t.done():
         t.cancel()
+    cancel_garden(uid)
+    cancel_jail(uid)
     _CHAT.pop(uid, None)
     try:
         await c.disconnect()
@@ -317,21 +338,47 @@ async def do_logout(uid: int) -> None:
     evt(uid, "LOGOUT", "account logged out")
 
 
+RECONNECT_TIMEOUT = 45
+RELOAD_EVERY = 120                          # a stored account that could not be loaded is tried again this often
+_LOADING: set = set()
+
+
+async def _reconnect(uid: int, c: TelegramClient) -> None:
+    try:
+        await asyncio.wait_for(c.connect(), RECONNECT_TIMEOUT)
+    except asyncio.CancelledError:
+        raise
+    except DEAD_ERRORS:
+        await handle_dead(uid)
+        return
+    except Exception as e:
+        log.error(f"reconnect user{uid}: {type(e).__name__}: {e}")
+        return
+    reset_backoff(uid)
+    wake(uid)
+    evt(uid, "NET", "reconnected")
+
+
 async def _watchdog() -> None:
+    last_reload = time.time()
     while True:
         await asyncio.sleep(30)
         if _PROXY_BUSY:
             continue
         try:
-            for name, c in [(f"user{u}", c) for u, c in list(ACCOUNTS.items())]:
-                if c is not None and not c.is_connected():
-                    try:
-                        await c.connect()
-                    except Exception as e:
-                        log.error(f"reconnect {name}: {e}")
+            # in parallel: one hanging account never blocks the others
+            await asyncio.gather(*[_reconnect(u, c) for u, c in list(ACCOUNTS.items())
+                                   if c is not None and not c.is_connected()], return_exceptions=True)
             for u in list(ACCOUNTS):                       # restart a crashed worker
                 if ust(u)["running"]:
                     start_worker(u)
+            proxy_down = CONFIG.get("proxy_enabled") and CONFIG.get("proxy_config") and not XRAY.running
+            if (time.time() - last_reload >= RELOAD_EVERY and not proxy_down      # never go around the proxy
+                    and _valid_api(CONFIG.get("api_id"), CONFIG.get("api_hash"))):
+                last_reload = time.time()
+                if any(u not in ACCOUNTS and u not in _LOADING and (USERS_DIR / str(u) / "session.txt").exists()
+                       for u in list_stored_users()):
+                    spawn(_load_missing_accounts(), "reload-missing")
         except asyncio.CancelledError:
             raise
         except Exception as e:
@@ -339,12 +386,20 @@ async def _watchdog() -> None:
 
 
 async def _load_account(uid: int, sem: asyncio.Semaphore) -> None:
-    if not load_user_session(uid):
+    if uid in ACCOUNTS or uid in _LOADING or not load_user_session(uid):
         return
+    _LOADING.add(uid)
+    try:
+        await _load_account_now(uid, sem)
+    finally:
+        _LOADING.discard(uid)
+
+
+async def _load_account_now(uid: int, sem: asyncio.Semaphore) -> None:
     async with (_NoLock() if is_owner(uid) else sem):          # the owner connects at once
         c = _make_user_client(uid)
         try:
-            await c.connect()
+            await asyncio.wait_for(c.connect(), RECONNECT_TIMEOUT)
             if not await c.is_user_authorized():
                 await c.disconnect()
                 drop_user_session(uid)
@@ -370,7 +425,7 @@ async def shutdown() -> None:
     for _t in (RT.watchdog, RT.flusher, RT.garden):
         if _t and not _t.done():
             _t.cancel()
-    for t in list(WORKERS.values()):
+    for t in list(WORKERS.values()) + list(_G_TASKS.values()) + list(_JAIL_TASKS.values()):
         if t and not t.done():
             t.cancel()
     WORKERS.clear()

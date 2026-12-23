@@ -252,6 +252,15 @@ def attach_account(uid: int, client: TelegramClient) -> None:
         if cmd == "active" and event.chat_id in _gg_peer_owners():   # a garden group can never become the main group
             evt(uid, "GGROUP", f".active ignored in garden group {event.chat_id}", logging.WARNING)
             return
+        ent = None
+        if cmd == "active":
+            try:
+                ent = await event.get_chat()
+            except Exception:
+                pass
+            if ent is not None and is_garden_group(ent):     # not recorded yet, but the name says so
+                evt(uid, "GGROUP", f".active ignored in garden group {event.chat_id}", logging.WARNING)
+                return
         try:
             await event.delete()
         except Exception:
@@ -262,10 +271,6 @@ def attach_account(uid: int, client: TelegramClient) -> None:
             evt(uid, "STOP", ".stop in group")
             await notify(uid, "⏹ اتوماسیون با `.stop` متوقف شد.")
             return
-        try:
-            ent = await event.get_chat()
-        except Exception:
-            ent = None
         new_chat = str(event.chat_id)
         switched = bool(s["chat"]) and s["chat"] != new_chat and bool(s["running"])
         s["chat"] = new_chat
@@ -274,7 +279,7 @@ def attach_account(uid: int, client: TelegramClient) -> None:
         else:
             _CHAT.pop(uid, None)
         s["running"] = True
-        ust_save(uid)
+        reset_backoff(uid)
         start_worker(uid)
         wake(uid)
         title = esc(getattr(ent, "title", "") or new_chat)

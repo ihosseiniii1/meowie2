@@ -4,8 +4,8 @@ function renderTree(){
   $('#nTree').textContent = list.length;
   if (page !== 'tree') return;
   const total = k => list.reduce((t, a) => t + (+a[k] || 0), 0);
-  setH($('#trStats'), tile('users', 'اکانت‌های واجد شرایط', `${list.length} از ${accs.length}`) + tile('folder', 'آبنبات خریده‌شده', total('candy_bought').toLocaleString('en-US'))
-    + tile('zap', 'برف خرج‌شده', total('candy_spent').toLocaleString('en-US')) + tile('target', 'آبنبات اهداشده', total('tree_n').toLocaleString('en-US'), 'ok'));
+  setH($('#trStats'), tile('users', 'اکانت‌های واجد شرایط', `${list.length} از ${accs.length}`) + tile('folder', 'آبنبات خریده‌شده', short(total('candy_bought')))
+    + tile('zap', 'برف خرج‌شده', short(total('candy_spent'))) + tile('target', 'آبنبات اهداشده', short(total('tree_n')), 'ok'));
   $('#cdOn').checked = on;
   $('#cdNow').disabled = !on || !list.length;
   setH($('#cdList'), list.length ? list.map(a => {

@@ -597,6 +597,19 @@ GARDEN_PARALLEL = 40          # accounts with their OWN garden group that may wo
 _G_BUSY: set = set()          # accounts whose garden round is running right now
 _GSEM: Optional[asyncio.Semaphore] = None
 _GG_ENT: Dict[int, Any] = {}  # uid -> resolved entity of its own garden group
+_G_TASKS: Dict[int, asyncio.Task] = {}   # uid -> its running garden round (so «stop» can cancel it)
+
+
+def _garden_done(uid: int, task: "asyncio.Task") -> None:
+    if _G_TASKS.get(uid) is task:           # also covers a round cancelled before it even started
+        _G_TASKS.pop(uid, None)
+        _G_BUSY.discard(uid)
+
+
+def cancel_garden(uid: int) -> None:
+    t = _G_TASKS.get(uid)
+    if t is not None and not t.done() and t is not asyncio.current_task():
+        t.cancel()
 
 
 class _NoLock:
@@ -657,7 +670,7 @@ async def garden_chat(uid: int, client: TelegramClient):
     if not _own_group(uid):
         raise PanelError("گروه باغچه‌ی این اکانت هنوز آماده نیست")
     ent = _GG_ENT.get(uid)
-    if ent is None:
+    if ent is None or _cid(ent) != _gg_peer(s["g_gid"]):       # also when the account got another garden group
         ent = await _gg_entity(client, int(s["g_gid"]), s.get("g_link") or "")
         _GG_ENT[uid] = ent
     assert_may_send(uid, ent, "garden")
@@ -694,7 +707,8 @@ async def garden_coordinator() -> None:
             free = [u for u in act if u not in _G_BUSY]
             for u in sorted((u for u in free if ust(u)["g_at"] <= now), key=lambda u: (not is_owner(u), ust(u)["g_at"])):
                 _G_BUSY.add(u)
-                spawn(_garden_run(u), f"garden-{u}")
+                t = _G_TASKS[u] = spawn(_garden_run(u), f"garden-{u}")
+                t.add_done_callback(functools.partial(_garden_done, u))
             rest = [u for u in act if u not in _G_BUSY]
             nxt = min((ust(u)["g_at"] for u in rest if ust(u)["g_at"] > now), default=now + 30)
             try:

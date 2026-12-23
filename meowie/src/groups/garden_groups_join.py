@@ -423,15 +423,18 @@ async def _gg_make(job: GGroupJob, cu: int, client: TelegramClient, t: int) -> b
             channel = await _gg_entity(client, int(s["g_gid"]), s.get("g_link") or "")
         except DEAD_ERRORS:
             raise
-        except Exception:
+        except (ValueError, tgerr.ChannelPrivateError, tgerr.ChannelInvalidError):
             it["resume"] = False                              # the old group is gone -> a fresh one below
             s["g_gid"], s["g_ok"] = 0, False
+        except Exception as e:                                # network / flood: the group may well exist -> keep it
+            it["status"], it["msg"] = "error", f"گروه فعلاً بررسی نشد ({type(e).__name__})؛ دوباره تلاش کن"
+            return True
     if not it["resume"]:
         tclient = ACCOUNTS.get(t)
         if tclient is None:
             it["status"], it["msg"] = "error", "اکانت آفلاین است"
             return True
-        title = f"{await _gg_label(t, tclient)} | GARDEN"
+        title = gg_title(t, await _gg_label(t, tclient))
         if s.get("g_gid") and int(s.get("g_creator") or 0) == cu:          # an unusable old one of this creator
             try:
                 old = await _gg_entity(client, int(s["g_gid"]), s.get("g_link") or "")

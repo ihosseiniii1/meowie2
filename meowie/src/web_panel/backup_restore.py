@@ -127,7 +127,8 @@ async def h_backup(request: web.Request) -> web.Response:
     else:
         manifest = {"app": MANIFEST_APP, "version": 1, "created": time.time(),
                     "config": {"cmd_text": CONFIG["cmd_text"], "meow_text": CONFIG["meow_text"],
-                               "snow_fallback": CONFIG["snow_fallback"]},
+                               "snow_fallback": CONFIG["snow_fallback"],
+                               "gg_title_tpl": CONFIG["gg_title_tpl"], "gg_title_old": CONFIG["gg_title_old"]},
                     "accounts": [{"uid": u, "name": ust(u).get("name") or "", "file": f"sessions/{u}.txt",
                                   "state": state_of(u)} for u, _ in rows]}
         with zipfile.ZipFile(zbuf, "w", zipfile.ZIP_DEFLATED) as z:

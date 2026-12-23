@@ -117,10 +117,13 @@ async def set_chat(uid: int, raw: str) -> str:
     if not raw:
         raise ValueError("گروه خالی است")
     ent = await asyncio.wait_for(resolve_chat(client, raw), 40)
+    if is_garden_group(ent):                             # same rule as «.active»
+        raise ValueError("گروه باغچه نمی‌تواند گروه اصلی باشد")
     s = ust(uid)
     s["chat"] = raw
     _CHAT[uid] = ent
-    ust_save(uid)
+    reset_backoff(uid)
+    wake(uid)
     return str(getattr(ent, "title", None) or getattr(ent, "first_name", "") or raw)
 
 
@@ -130,7 +133,7 @@ def do_start(uid: int) -> None:
     if not s["chat"]:
         raise ValueError("اول گروه را تنظیم کن")
     s["running"] = True
-    ust_save(uid)
+    reset_backoff(uid)
     start_worker(uid)
     wake(uid)
 
@@ -140,7 +143,8 @@ def do_run_now(uid: int) -> None:
     s = ust(uid)
     if not s["running"]:
         raise ValueError("اول اکانت را شروع کن")
-    for k in ("cal_at", "snow_at", "tree_at", "meow_at"):
+    reset_backoff(uid)
+    for k in ("cal_at", "snow_at", "tree_at", "meow_at", "fish_at", "g_at"):
         s[k] = 0.0
     ust_save(uid)
     start_worker(uid)
@@ -194,6 +198,9 @@ async def h_action(request: web.Request) -> web.Response:
                 s["garden_on"] = on
                 if on:
                     s["g_at"] = 0.0
+                    _FAILS.pop((uid, "g_at"), None)
+                else:
+                    cancel_garden(uid)
                 note(uid, "garden " + ("on" if on else "off"))
                 evt(uid, "GARDEN", "enabled" if on else "disabled (panel)")
                 ust_save(uid)
@@ -234,6 +241,9 @@ async def h_bulk(request: web.Request) -> web.Response:
             st["garden_on"] = on
             if on:
                 st["g_at"] = 0.0
+                _FAILS.pop((u, "g_at"), None)
+            else:
+                cancel_garden(u)
             ust_save(u)
             wake(u, "garden")
         evt(0, "GARDEN", f"{'enabled' if on else 'disabled'} for all ({len(uids)} accounts)")

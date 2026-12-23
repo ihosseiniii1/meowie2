@@ -83,9 +83,9 @@ try:
     from telethon.tl.functions.messages import ExportChatInviteRequest, GetExportedChatInviteRequest
     from telethon.tl.functions.channels import CreateChannelRequest, DeleteChannelRequest, EditAdminRequest, EditBannedRequest, InviteToChannelRequest
     from telethon.tl.types import ChannelParticipantsAdmins
-    from telethon.tl.functions.channels import EditPhotoRequest
-    from telethon.tl.functions.messages import EditChatPhotoRequest
-    from telethon.tl.types import InputChatUploadedPhoto
+    from telethon.tl.functions.channels import EditPhotoRequest, EditTitleRequest
+    from telethon.tl.functions.messages import EditChatPhotoRequest, EditChatTitleRequest
+    from telethon.tl.types import InputChatPhotoEmpty, InputChatUploadedPhoto
     from telethon.tl.types import ChatAdminRights, ChatBannedRights, PeerChannel
 except ImportError:
     print("ERROR: telethon not installed. Run: pip install -U telethon", file=sys.stderr)

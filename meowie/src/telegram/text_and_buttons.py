@@ -330,12 +330,46 @@ async def resolve_chat(client: TelegramClient, raw: str):
     return await client.get_entity(raw)
 
 
+def is_garden_group(ent) -> bool:
+    """True when `ent` is somebody's garden group, so it can never be a main group.  Known ids first; the name catches
+    groups that are not recorded (lost data, an older group of the account, a removed account)."""
+    if _cid(ent) in _gg_peer_owners():
+        return True
+    title = str(getattr(ent, "title", "") or "").strip().casefold()
+    if not title or title == str(CONFIG.get("main_title") or "").strip().casefold():
+        return False
+    return title.endswith("| garden") or any(title in gg_title_names(u) for u in list(_ST))
+
+
 async def get_chat(uid: int, client: TelegramClient):
+    """The MAIN group of this account.  A garden group saved as the main group by mistake is replaced by the group
+    of the settings («گروه بازی» / TARGET_CHAT); if that does not work either, nothing is sent at all."""
     ent = _CHAT.get(uid)
-    if ent is None:
-        raw = ust(uid)["chat"]
-        if not raw:
-            raise PanelError("گروه تنظیم نشده")
-        ent = await resolve_chat(client, raw)
-        _CHAT[uid] = ent
+    raw = str(ust(uid)["chat"] or "").strip()
+    if ent is not None and re.fullmatch(r"-\d+", raw) and _cid(ent) != int(raw):
+        ent = None                                          # the saved group changed since it was cached
+    if ent is not None and _cid(ent) not in _gg_peer_owners():
+        return ent
+    if not raw:
+        raise PanelError("گروه تنظیم نشده")
+    ent = await resolve_chat(client, raw)
+    if is_garden_group(ent):
+        _CHAT.pop(uid, None)
+        for other in dict.fromkeys(str(CONFIG.get(k) or "").strip() for k in ("invite_link", "target_chat")):
+            if not other or other == raw:
+                continue
+            try:
+                new = await resolve_chat(client, other)
+            except asyncio.CancelledError:
+                raise
+            except Exception:
+                continue
+            if not is_garden_group(new):
+                ust(uid)["chat"] = other
+                ust_save(uid)
+                _CHAT[uid] = new
+                evt(uid, "GGROUP", f"main group was a garden group -> fixed: {getattr(new, 'title', other)}", logging.WARNING)
+                return new
+        raise PanelError("گروه اصلی این اکانت اشتباهی روی گروه باغچه است؛ از تنظیمات ← گروه بازی درستش کن")
+    _CHAT[uid] = ent
     return ent

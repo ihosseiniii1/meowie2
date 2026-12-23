@@ -62,6 +62,10 @@ CONFIG: Dict[str, Any] = {
     "owner_budget": _env_str("OWNER_BUDGET", ""),   # topup mode: optional total that is spread among them (empty = everybody up to the minimum)
     "collect_keep": _env_str("COLLECT_KEEP", "100k"),   # collect mode: what STAYS in every account, the rest goes to the owner
     "collect_par": _env_int("COLLECT_PAR", 5),          # collect mode: accounts that send to the owner at the same moment
+    "gg_title_tpl": "",     # garden group name pattern ("" = «{user} | GARDEN», existing groups are not renamed)
+    "gg_title_old": [],     # earlier patterns (recovery still finds those groups)
+    "main_title": "",       # new name of the main groups ("" = leave it)
+    "photo_off_main": False, "photo_off_garden": False,     # «remove all group photos»
     "invite_link": _env_str("INVITE_LINK", ""),     # global group invite link (join-all button)
     "gg_min_members": _env_int("GG_MIN_MEMBERS", 25),        # the bots only work in groups with at least this many members -> they are added only then
     "gg_join_group_par": _env_int("GG_JOIN_GROUP_PAR", 10),  # accounts that may join the SAME garden group at the very same moment

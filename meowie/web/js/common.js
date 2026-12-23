@@ -179,3 +179,9 @@ $('#loginForm').addEventListener('submit', async e => {
 });
 $$('.js-out').forEach(b => b.onclick = async () => { try { await api('/api/auth/logout', 'POST'); } catch{} showLogin(); });
 
+/* big numbers: 1151514 -> 1.151M · 1658887500 -> 1.658B (cut, never rounded up); below a million as it is */
+function short(v){
+  const n = +String(v ?? '').replace(/[,٬]/g, '') || 0, a = Math.abs(n);
+  const [d, unit] = a >= 1e9 ? [1e9, 'B'] : a >= 1e6 ? [1e6, 'M'] : [0, ''];
+  return d ? (Math.trunc(n / (d / 1000)) / 1000).toFixed(3) + unit : n.toLocaleString('en-US');
+}

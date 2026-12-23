@@ -14,7 +14,7 @@ async function autoFill(k){
   box.innerHTML = `<label class="chk"><input type="checkbox" name="${k}_enabled" ${c[k+'_enabled'] ? 'checked' : ''}> فعال برای همه</label>` +
     AUTO[k].fields.map(([n, t, type]) => `<label>${t}` + (typeof type === 'object'
       ? `<select name="${n}">${Object.entries(type).map(([v, x]) => `<option value="${v}" ${c[n] === v ? 'selected' : ''}>${x}</option>`).join('')}</select>`
-      : `<input name="${n}" type="${type || 'text'}" value="${esc(c[n])}">`) + '</label>').join('') + '<button class="btn main">ذخیره</button>';
+      : `<input name="${n}" type="${type || 'text'}" value="${esc(c[n])}">`) + '</label>').join('') + '<button class="btn pri">ذخیره</button>';
   box.onsubmit = e => { e.preventDefault(); const d = {};
     box.querySelectorAll('[name]').forEach(i => d[i.name] = i.type === 'checkbox' ? i.checked : i.value); autoSet(d); };
   autoRows();
@@ -25,7 +25,7 @@ function autoRows(){
   setH(box, accs.map(a => {
     const t = document.createElement('span'); setTimer(t, a, k + '_at');
     const state = t.textContent;
-    return `<div class="arow" data-key="${a.uid}"><b>${esc(a.name || a.uid)}</b><span>${state}</span><span>تعداد: ${a[AUTO[k].count] || 0}</span><span>${esc(k === 'fish' ? a.fish_msg || '' : a.meow_bal || '')}</span>
+    return `<div class="arow" data-key="${a.uid}"><b>${esc(a.name || a.uid)}</b><span>${state}</span><span>تعداد: ${a[AUTO[k].count] || 0}</span><span>${esc(k === 'fish' ? a.fish_msg || '' : a.meow_bal ? short(a.meow_bal) : '')}</span>
       <label><input type="checkbox" data-uid="${a.uid}" ${a[k+'_on'] === false ? '' : 'checked'}> روشن</label><button class="btn" data-now="${a.uid}">همین الان</button></div>`;
   }).join('') || '<p>هنوز اکانتی اضافه نشده.</p>');
   box.onchange = e => e.target.dataset.uid && autoSet({kind: k, uid: e.target.dataset.uid, on: e.target.checked});

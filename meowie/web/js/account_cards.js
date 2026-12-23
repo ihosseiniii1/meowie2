@@ -32,7 +32,7 @@ function timerText(el){
 function tick(){
   document.querySelectorAll('[data-ts]').forEach(el => { const t = timerText(el); if (el.textContent !== t) el.textContent = t; el.classList.toggle('rdy', t === 'در نوبت'); });
 }
-const hue = uid => { let h = 0; for (const c of String(uid)) h = (h * 31 + c.charCodeAt(0)) % 360; return h; };
+const hue = uid => { let h = 0; for (const c of String(uid)) h = (h * 31 + c.charCodeAt(0)) % 360; return 220 + h % 50; };   // blue-violet only: same family as --acc
 const isBad = a => a.status !== 'online' || !!a.need_level || !!a.gb_full;
 const isRun = a => a.running && a.status === 'online';
 
@@ -52,7 +52,7 @@ function accPill(a){
 function cardSkel(a){
   const h = hue(a.uid);
   return `<a class="acc" href="/accounts/${a.uid}">
-    <span class="avw"><span class="av" data-f="av" style="background:linear-gradient(135deg,hsl(${h} 62% 56%),hsl(${(h + 45) % 360} 62% 44%))"></span><i class="dot" data-f="dot"></i></span>
+    <span class="avw"><span class="av" data-f="av" style="background:linear-gradient(135deg,hsl(${h} 62% 58%),hsl(${h + 18} 58% 46%))"></span><i class="dot" data-f="dot"></i></span>
     <span class="who"><span class="nm" data-f="nm"></span><span class="id ltr">${a.uid}</span><span class="tel" data-f="tel"></span></span>
     <span class="gmark" data-f="gfull" title="جای گیفت‌ها پر است" hidden><svg class="ic"><use href="#i-nav-gift"/></svg></span>
     <span class="pill" data-f="pill"></span><i class="go"></i></a>`;

@@ -15,6 +15,21 @@ _JAIL_PAID: set = set()                         # the success message was seen (
 _JAIL_SEEN: Dict[int, collections.deque] = {}   # notices that already started / woke a release (edits don't count twice)
 
 
+_JAIL_TASKS: Dict[int, asyncio.Task] = {}       # uid -> running release (so «stop» can cancel it)
+
+
+def _jail_done(uid: int, task: "asyncio.Task") -> None:
+    if _JAIL_TASKS.get(uid) is task:
+        _JAIL_TASKS.pop(uid, None)
+        JAIL.discard(uid)
+
+
+def cancel_jail(uid: int) -> None:
+    t = _JAIL_TASKS.get(uid)
+    if t is not None and not t.done() and t is not asyncio.current_task():
+        t.cancel()
+
+
 def is_jail_text(text: str) -> bool:
     """An arrest notice, or the payment panel the bot shows for «زندان میویی» typed by hand."""
     t = squash(text)
@@ -73,7 +88,9 @@ async def jail_watch(uid: int, client: TelegramClient, m) -> bool:
         if not w.fut.done():
             w.fut.set_exception(Jailed("jailed"))
     panel = await _full(client, await m.get_chat(), m)
-    spawn(jail_release(uid, client, await m.get_chat(), panel, jail_term(text)), f"jail-{uid}")
+    chat = await m.get_chat()
+    t = _JAIL_TASKS[uid] = spawn(jail_release(uid, client, chat, panel, jail_term(text)), f"jail-{uid}")
+    t.add_done_callback(functools.partial(_jail_done, uid))
     return True
 
 

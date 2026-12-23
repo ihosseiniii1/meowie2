@@ -94,19 +94,19 @@ function renderGbLists(){
   $('#gbIcons').textContent = gbData.icons || '';
   const rank = [...gbData.gifts].sort((a, b) => (+b.value || 0) - (+a.value || 0) || (+a.at || 0) - (+b.at || 0));
   const medal = ['🥇', '🥈', '🥉'], sum = rank.reduce((t, g) => t + (+g.value || 0), 0);
-  $('#gbLeadSum').textContent = rank.length ? `${rank.length} گیفت · مجموع ارزش ${sum.toLocaleString('en-US')} · از با‌ارزش‌ترین تا کم‌ارزش‌ترین` : '';
-  setH($('#gbStats'), tile('folder', 'تعداد گیفت‌ها', rank.length) + tile('zap', 'مجموع ارزش', sum.toLocaleString('en-US'), 'gold')
-    + tile('target', 'باارزش‌ترین', (+(rank[0]?.value) || 0).toLocaleString('en-US'), 'ok') + tile('users', 'اکانت‌های دارای گیفت', new Set(rank.map(g => g.uid)).size));
+  $('#gbLeadSum').textContent = rank.length ? `${rank.length} گیفت · مجموع ارزش ${short(sum)} · از با‌ارزش‌ترین تا کم‌ارزش‌ترین` : '';
+  setH($('#gbStats'), tile('folder', 'تعداد گیفت‌ها', rank.length) + tile('zap', 'مجموع ارزش', short(sum), 'gold')
+    + tile('target', 'باارزش‌ترین', short(rank[0]?.value), 'ok') + tile('users', 'اکانت‌های دارای گیفت', new Set(rank.map(g => g.uid)).size));
   setH($('#gbLead'), rank.length ? rank.map((g, i) => `<div data-key="${esc([g.uid, g.gift, g.gift_id, g.at].join())}" class="rank ${i < 3 ? 'top3' : ''}" tabindex="0" role="button" data-gift="${gbData.gifts.indexOf(g)}"><span class="no">${medal[i] || i + 1}</span>
       ${gIcon(g)}<div class="mid"><b><bdi>${esc(g.gift)}</bdi> <span class="hint ltr">#${+g.gift_id}</span></b><small><bdi>${esc(g.box)}</bdi> · <bdi>${esc(g.name)}</bdi></small></div>
-      <span class="val">${(+g.value || 0).toLocaleString('en-US')}</span></div>`).join('') : '<div class="placeholder">هنوز گیفتی گرفته نشده.</div>');
+      <span class="val">${short(g.value)}</span></div>`).join('') : '<div class="placeholder">هنوز گیفتی گرفته نشده.</div>');
   const boxes = {};
   gbData.gifts.forEach(g => (boxes[g.box] = boxes[g.box] || []).push(g));
   const names = Object.keys(boxes);
   if (!boxes[gbSel]) gbSel = names[0] || '';
   setH($('#gbBoxes'), names.map(n => `<button type="button" class="btn ${n === gbSel ? 'pri' : ''}" style="flex:0 0 auto" data-box="${esc(n)}"><svg class="ic"><use href="#i-nav-gift"/></svg> <bdi>${esc(n)}</bdi> (${boxes[n].length})</button>`).join(''));
   setH($('#gbList'), gbSel ? boxes[gbSel].map(g => `<div data-key="${esc([g.uid, g.gift, g.gift_id, g.at].join())}" class="gift" tabindex="0" role="button" data-gift="${gbData.gifts.indexOf(g)}"><div class="g">${gIcon(g)}</div><b><bdi>${esc(g.gift)}</bdi></b><small class="ltr">#${+g.gift_id}</small>
-      <div class="val">${(+g.value || 0).toLocaleString('en-US')}</div><small>تو ${+g.mine} تا · در کل ${+g.total} تا</small><small><bdi>${esc(g.name)}</bdi></small></div>`).join('') : '<div class="placeholder">هنوز گیفتی گرفته نشده.</div>');
+      <div class="val">${short(g.value)}</div><small>تو ${+g.mine} تا · در کل ${+g.total} تا</small><small><bdi>${esc(g.name)}</bdi></small></div>`).join('') : '<div class="placeholder">هنوز گیفتی گرفته نشده.</div>');
 }
 /* Telegram-like viewer: the only place where a gift is animated; the player is destroyed on close */
 const gbView = document.body.appendChild(Object.assign(document.createElement('dialog'), {id: 'gbView'}));
@@ -124,7 +124,7 @@ async function openGift(g){
   const icon = g.emoji_kind === 'video' ? `<video class="em" src="${u}" autoplay loop muted playsinline></video>`
     : g.emoji_kind === 'image' ? `<img class="em" src="${u}" alt="">` : `<span class="em">${g.emoji_kind ? '' : '<svg class="ic"><use href="#i-nav-gift"/></svg>'}</span>`;
   gbView.innerHTML = `<div><div class="big">${icon}</div><b><bdi>${esc(g.gift)}</bdi> <span class="ltr">#${+g.gift_id}</span></b>
-    <small><bdi>${esc(g.box)}</bdi> · <bdi>${esc(g.name)}</bdi></small><small>ارزش: ${(+g.value || 0).toLocaleString('en-US')}</small>
+    <small><bdi>${esc(g.box)}</bdi> · <bdi>${esc(g.name)}</bdi></small><small>ارزش: <bdi>${short(g.value)}</bdi>${+g.value >= 1e6 ? ` <bdi>(${(+g.value).toLocaleString('en-US')})</bdi>` : ''}</small>
     <small>تو ${+g.mine} تا · در کل ${+g.total} تا</small><button type="button" class="btn pri" data-close style="margin-top:12px">بستن</button></div>`;
   gbView.showModal();
   if (g.emoji_kind !== 'lottie' || !window.lottie) return;

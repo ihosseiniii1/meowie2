@@ -3,7 +3,7 @@ function renderProfile(){
   if (page !== 'profile') return;
   const box = $('#pf'), a = accs.find(x => x.uid === profileUid);
   if (!a){ setH(box, `<div class="placeholder">${lastRef ? 'این اکانت پیدا نشد.' : 'در حال بارگذاری…'}</div>`); return; }
-  const live = a.status === 'online', pill = accPill(a), h = hue(a.uid), num = v => (+v || 0).toLocaleString('en-US');
+  const live = a.status === 'online', pill = accPill(a), h = hue(a.uid), num = short;
   const timer = key => { const why = jobWhy(a, key); return why ? `<b class="off">${esc(why)}</b>` : `<b class="ltr" data-ts="${+a[key] || 0}" data-retry="${(a.jobs || {})[key] === 'retry' ? '1' : ''}">${fmtLeft(a[key])}</b>`; };
   const sw = (act, on, label) => `<label class="sw"><input type="checkbox" data-act="${act}" ${on ? 'checked' : ''}>${label}</label>`;
   const job = (icon, title, value, note, ctl = '') => `<div class="job" data-key="${icon}"><div class="jh">${ic(icon)}<span>${title}</span></div><div class="jv">${value}</div>
@@ -17,7 +17,7 @@ function renderProfile(){
       a.need_level ? `<b class="off">قفل تا سطح ${+a.need_level}</b>` : a.cal_done ? '<b class="ok">تمام شد</b>' : timer('cal_at'), 'باز کردن روزانه‌ی تقویم',
       `<button type="button" class="btn sm" data-act="cal1">از روز ۱</button>${a.need_level ? '<button type="button" class="btn sm" data-act="unlock">رفع قفل</button>' : ''}`),
     job('target', 'گلوله برفی', timer('snow_at'), `پرتاب موفق ${num(a.throws_ok)} · ناموفق ${num(a.throws_fail)}`),
-    job('paw', 'میو', timer('meow_at'), everyone('meow') || `${num(a.meow_n)} بار${a.meow_bal ? ' · پوینت ' + esc(a.meow_bal) : ''}`, auto('meow')),
+    job('paw', 'میو', timer('meow_at'), everyone('meow') || `${num(a.meow_n)} بار${a.meow_bal ? ' · پوینت ' + short(a.meow_bal) : ''}`, auto('meow')),
     job('nav-fish', 'ماهی', timer('fish_at'), everyone('fish') || `${num(a.fish_n)} ماهی${a.fish_msg ? ' · ' + esc(a.fish_msg) : ''}`, auto('fish')),
     job('leaf', 'باغچه', gOn ? timer_(a.g_at) : '<b class="off">خاموش</b>', `کاشت ${num(a.g_plants)} · برداشت ${num(a.g_harvests)} · خرید بذر ${num(a.g_buys)}`, sw('garden-toggle', !!a.garden_on, 'روشن')),
     job('tree', 'درخت گروه', `<b>سطح ${+a.tree_level || '—'}</b>`, `آبنبات اهداشده ${num(a.tree_n)}${a.candy_msg ? ' · ' + esc(a.candy_msg) : ''}`)];
@@ -27,7 +27,7 @@ function renderProfile(){
 
   setH(box, `
   <div class="card phero">
-    <div class="avw"><div class="av" style="background:linear-gradient(135deg,hsl(${h} 62% 56%),hsl(${(h + 45) % 360} 62% 44%))">${esc((a.name || '?').trim().charAt(0).toUpperCase() || '?')}</div><i class="dot ${pill[1]}"></i></div>
+    <div class="avw"><div class="av" style="background:linear-gradient(135deg,hsl(${h} 62% 58%),hsl(${h + 18} 58% 46%))">${esc((a.name || '?').trim().charAt(0).toUpperCase() || '?')}</div><i class="dot ${pill[1]}"></i></div>
     <div class="who"><h1><bdi>${esc(a.name || '—')}</bdi></h1><div class=\"tel\">${telHtml(a.phone, a.cc)}</div>
       <div class="meta2"><span class="pill ${pill[1]}">${esc(pill[0])}</span><span>سطح <b>${esc(a.level || '?')}</b></span><button type="button" class="id ltr" data-act="copyid" title="کپی آیدی">${a.uid}</button></div></div>
     <div class="pacts">

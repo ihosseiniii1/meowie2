@@ -19,7 +19,7 @@ async def _gg_scan(uid: int) -> list:
     async for d in ACCOUNTS[uid].iter_dialogs():
         e = d.entity
         if (isinstance(e, Channel) and getattr(e, "megagroup", False) and not getattr(e, "left", False)
-                and str(getattr(e, "title", "")).strip().casefold().endswith("| garden")):
+                and gg_is_garden_title(getattr(e, "title", ""))):
             out.append(e)
     return out
 
@@ -74,7 +74,9 @@ async def gg_recover(force: bool = False) -> int:
                 s, seen = ust(u), scans.get(u)
                 if seen is None:
                     return
-                names = {f"{x} | garden".casefold() for x in (s.get("username"), u) if x}
+                names = gg_title_names(u)
+                if s.get("g_title"):                        # the username may have changed since the group was made
+                    names.add(str(s["g_title"]).strip().casefold())
                 cands = {g: e for d in scans.values() for g, e in d.items()
                          if str(e.title).strip().casefold() in names and g not in used}
                 best = None
@@ -103,7 +105,16 @@ async def gg_recover(force: bool = False) -> int:
                     except Exception as e:
                         evt(u, "GGSCAN", f"no invite link: {type(e).__name__}", logging.DEBUG)
                 ok_ = gid in seen and bots > 0 and (bots >= len(gg_bots()) or not creator)
-                s.update(g_gid=gid, g_creator=creator, g_title=ent.title, g_link=link, g_ok=ok_, g_small=0)
+                small = 0
+                if ok_:                                     # bots inside is not enough: a too small group stays paused
+                    try:
+                        cnt = await _gg_member_count(ACCOUNTS[actor], ent)
+                        if cnt < _gg_min():
+                            ok_, small = False, cnt
+                    except Exception:
+                        if int(s.get("g_gid") or 0) == gid and s.get("g_small"):
+                            ok_, small = False, s["g_small"]        # unknown -> keep what we knew
+                s.update(g_gid=gid, g_creator=creator, g_title=ent.title, g_link=link, g_ok=ok_, g_small=small)
                 _GG_ENT.pop(u, None)
                 ust_save(u)
                 found[0] += 1
