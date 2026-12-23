@@ -28,7 +28,7 @@ function renderProfile(){
   setH(box, `
   <div class="card phero">
     <div class="avw"><div class="av" style="background:linear-gradient(135deg,hsl(${h} 62% 56%),hsl(${(h + 45) % 360} 62% 44%))">${esc((a.name || '?').trim().charAt(0).toUpperCase() || '?')}</div><i class="dot ${pill[1]}"></i></div>
-    <div class="who"><h1><bdi>${esc(a.name || '—')}</bdi></h1>
+    <div class="who"><h1><bdi>${esc(a.name || '—')}</bdi></h1><div class=\"tel\">${telHtml(a.phone, a.cc)}</div>
       <div class="meta2"><span class="pill ${pill[1]}">${esc(pill[0])}</span><span>سطح <b>${esc(a.level || '?')}</b></span><button type="button" class="id ltr" data-act="copyid" title="کپی آیدی">${a.uid}</button></div></div>
     <div class="pacts">
       ${a.running ? `<button type="button" class="btn soft" data-act="stop">${ic('stop', 'sm')}توقف</button>` : `<button type="button" class="btn pri" data-act="start" ${live ? '' : 'disabled'}>${ic('play', 'sm')}شروع</button>`}

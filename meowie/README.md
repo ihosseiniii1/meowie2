@@ -218,3 +218,4 @@ the watchdog, flusher and garden loops. UI: `/cores` (`web/js/cores.js`).
 ## گروه بازی مشترک و آیکون‌ها
 - مالک پنل (`PANEL_OWNER_ID`، پیش‌فرض 338266658) در یک گروه `.activeALL` می‌نویسد: ماهی، میو و باغچه میویی همه‌ی اکانت‌ها آن‌جا اجرا می‌شود (`game_chat`). آبنبات‌ها همچنان به درخت گروه اصلی اهدا می‌شوند. `.stopALL` آن را لغو می‌کند.
 - آیکون‌ها در `web/index.html` (Solar از 480 Design، CC BY 4.0؛ Phosphor، MIT؛ و طرح‌های اختصاصی) و انیمیشن‌ها در `web/style.css` هستند.
+- کشور هر شماره: `src/base/phones.py` (کتابخانه‌ی `phonenumbers`)، مسیر `GET /api/phone?n=`.

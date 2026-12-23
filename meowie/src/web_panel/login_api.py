@@ -24,7 +24,7 @@ class Login:
         self.finished = 0.0
 
     def view(self) -> dict:
-        return {"id": self.id, "stage": self.stage, "phone": self.phone, "qr_img": self.qr_img,
+        return {"id": self.id, "stage": self.stage, "phone": self.phone, "cc": phone_country(self.phone), "qr_img": self.qr_img,
                 "qr_url": self.qr_url, "error": self.error, "warn": self.warn,
                 "uid": self.uid, "name": self.name}
 
@@ -165,6 +165,11 @@ def normalize_phone(raw: str) -> str:
     if not phone.startswith("+"):
         phone = ("+98" + phone[1:]) if phone.startswith("0") else ("+" + phone)
     return phone
+
+
+async def h_phone_country(request: web.Request) -> web.Response:
+    raw = str(request.query.get("n") or "")[:24]
+    return ok(cc=phone_country(normalize_phone(raw)) if raw.strip() else None)
 
 
 async def h_login_start(request: web.Request) -> web.Response:

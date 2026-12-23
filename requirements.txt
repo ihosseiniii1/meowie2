@@ -1,5 +1,6 @@
 telethon
 aiohttp
+phonenumbers
 qrcode
 pillow
 python-dotenv

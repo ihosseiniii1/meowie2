@@ -36,6 +36,13 @@ const hue = uid => { let h = 0; for (const c of String(uid)) h = (h * 31 + c.cha
 const isBad = a => a.status !== 'online' || !!a.need_level || !!a.gb_full;
 const isRun = a => a.running && a.status === 'online';
 
+/* «+1416…  🇨🇦 کانادا» */
+function telHtml(phone, cc){
+  if (!phone) return '';
+  const num = `<bdi dir="ltr">+${esc(String(phone).replace(/\D/g, ''))}</bdi>`;
+  return cc ? `${num} <span class="flag">${cc.flag}</span> ${esc(cc.name)}${cc.exact ? '' : ' (احتمالی)'}` : num;
+}
+
 /* The list shows only who the account is and how it is doing; everything else is on its own page (profile.js). */
 function accPill(a){
   if (a.status !== 'online') return STATUS[a.status] || [a.status, 'off'];
@@ -46,7 +53,7 @@ function cardSkel(a){
   const h = hue(a.uid);
   return `<a class="acc" href="/accounts/${a.uid}">
     <span class="avw"><span class="av" data-f="av" style="background:linear-gradient(135deg,hsl(${h} 62% 56%),hsl(${(h + 45) % 360} 62% 44%))"></span><i class="dot" data-f="dot"></i></span>
-    <span class="who"><span class="nm" data-f="nm"></span><span class="id ltr">${a.uid}</span></span>
+    <span class="who"><span class="nm" data-f="nm"></span><span class="id ltr">${a.uid}</span><span class="tel" data-f="tel"></span></span>
     <span class="gmark" data-f="gfull" title="جای گیفت‌ها پر است" hidden><svg class="ic"><use href="#i-nav-gift"/></svg></span>
     <span class="pill" data-f="pill"></span><i class="go"></i></a>`;
 }
@@ -62,6 +69,7 @@ function patchCard(c, a){
   setC(q.av.closest('.acc'), 'acc' + (a.gb_full || a.status !== 'online' ? ' warn' : ''));
   setT(q.av, (a.name || '?').trim().charAt(0).toUpperCase() || '?');
   setT(q.nm, a.name || '—');
+  setH(q.tel, telHtml(a.phone, a.cc));
   setC(q.pill, 'pill ' + pill[1]); setT(q.pill, pill[0]); setC(q.dot, 'dot ' + pill[1]);
   setHid(q.gfull, !a.gb_full);
 }
@@ -77,7 +85,7 @@ function render(){
       const q = {}; el.querySelectorAll('[data-f]').forEach(n => q[n.dataset.f] = n);
       c = {el, q, sig: ''}; cards.set(a.uid, c); grid.appendChild(el);
     }
-    const sig = JSON.stringify([a.name, a.status, a.running, a.need_level, a.gb_full]);
+    const sig = JSON.stringify([a.name, a.phone, a.status, a.running, a.need_level, a.gb_full]);
     if (c.sig !== sig){ c.sig = sig; patchCard(c, a); }
   });
   for (const [uid, c] of cards) if (!seen.has(uid)){ c.el.remove(); cards.delete(uid); }
@@ -97,7 +105,7 @@ function applyFilter(){
   let shown = 0;
   accs.forEach(a => {
     const okF = filter === 'all' || (filter === 'run' && isRun(a)) || (filter === 'stop' && !isRun(a)) || (filter === 'bad' && isBad(a));
-    const okQ = !q || [a.name, a.uid, a.chat].some(v => String(v ?? '').toLowerCase().includes(q));
+    const okQ = !q || [a.name, a.uid, a.chat, a.phone, a.cc && a.cc.name].some(v => String(v ?? '').toLowerCase().includes(q));
     const el = cards.get(a.uid)?.el; if (el) el.hidden = !(okF && okQ);
     if (okF && okQ) shown++;
   });

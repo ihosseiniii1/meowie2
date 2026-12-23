@@ -5,6 +5,7 @@
 # ===========================================================================
 DEFAULTS: Dict[str, Any] = {
     "name": "",          # first name of the logged-in account
+    "phone": "",         # its phone number (digits, from Telegram)
     "chat": "",          # target group (as typed by the owner)
     "running": False,    # automation on/off
     "cal_day": 1,        # next calendar day to press (the one that was locked)

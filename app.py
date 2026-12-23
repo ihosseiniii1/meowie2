@@ -10,6 +10,7 @@ sys.path.insert(0, str(_HOME))          # for sessions_io.py
 # Load order matters: a new file must be added to this list.
 _PARTS = """
 base/imports
+base/phones
 base/config_and_logs
 base/account_state
 base/timing

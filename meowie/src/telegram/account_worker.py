@@ -217,15 +217,55 @@ async def _cleanup_dead(uid: int, c: TelegramClient) -> None:
 # QR LOGIN
 # ===========================================================================
 def _render_qr_png(url: str) -> Optional[bytes]:
+    """Telegram-style QR: joined rounded modules, rounded «eyes», the MEOWIE logo in the middle."""
     if not HAS_QRCODE:
         return None
     try:
-        qr = qrcode.QRCode(version=None, error_correction=qrcode.constants.ERROR_CORRECT_H, box_size=10, border=2)
+        from PIL import Image, ImageDraw
+        # level H: the logo covers some modules and the code must still be readable
+        qr = qrcode.QRCode(version=None, error_correction=qrcode.constants.ERROR_CORRECT_H, border=3)
         qr.add_data(url)
         qr.make(fit=True)
-        img = qr.make_image(fill_color="black", back_color="white").convert("RGB")
+        m = qr.get_matrix()                                   # includes the quiet border
+        n, b, s, k = len(m), 3, 14, 4                         # size, border, px per module, anti-alias factor
+        u = s * k
+        img = Image.new("RGB", (n * u, n * u), "white")
+        d = ImageDraw.Draw(img)
+        mid, hole = n * u / 2, (n - 2 * b) * u * 0.115        # centre and radius of the logo area
+        eyes = [(b, b), (n - b - 7, b), (b, n - b - 7)]
+
+        def on(x, y):
+            if not (0 <= x < n and 0 <= y < n and m[y][x]):
+                return False
+            if any(ex <= x < ex + 7 and ey <= y < ey + 7 for ex, ey in eyes):
+                return False
+            return ((x + .5) * u - mid) ** 2 + ((y + .5) * u - mid) ** 2 > (hole + u * .7) ** 2
+
+        for y in range(n):
+            for x in range(n):
+                if not on(x, y):
+                    continue
+                up, down, left, right = on(x, y - 1), on(x, y + 1), on(x - 1, y), on(x + 1, y)
+                d.rounded_rectangle([x * u, y * u, (x + 1) * u - 1, (y + 1) * u - 1], radius=int(u * .45), fill="black",
+                                    corners=(not (up or left), not (up or right),        # round only free corners
+                                             not (down or right), not (down or left)))
+
+        def box(x, y, w, r, color):
+            d.rounded_rectangle([x * u, y * u, (x + w) * u - 1, (y + w) * u - 1], radius=int(r * u), fill=color)
+
+        for x, y in eyes:
+            box(x, y, 7, 1.9, "black")
+            box(x + 1, y + 1, 5, 1.2, "white")
+            box(x + 2, y + 2, 3, 0.9, "black")
+
+        # the MEOWIE logo (assets/qr_logo.png = logo.svg as a picture), cut to a circle
+        size = int(hole * 2)
+        logo = Image.open(_ROOT / "assets" / "qr_logo.png").convert("RGB").resize((size, size), Image.LANCZOS)
+        mask = Image.new("L", (size, size), 0)
+        ImageDraw.Draw(mask).ellipse([0, 0, size - 1, size - 1], fill=255)
+        img.paste(logo, (int(mid - hole), int(mid - hole)), mask)
         buf = io.BytesIO()
-        img.save(buf, format="PNG")
+        img.resize((n * s, n * s), Image.LANCZOS).save(buf, format="PNG")
         return buf.getvalue()
     except Exception as e:
         log.warning(f"QR render failed: {e}")
@@ -252,6 +292,7 @@ async def _finish_login(uid: int, client: TelegramClient) -> None:
     attach_account(uid, client)
     save_user_session(uid, client)
     ust(uid)["name"] = me.first_name or ""
+    ust(uid)["phone"] = me.phone or ""
     ust_save(uid)
     spawn(_warm_dialogs(client), f"warm-{uid}")
     evt(uid, "LOGIN", "account logged in")
@@ -312,6 +353,7 @@ async def _load_account(uid: int, sem: asyncio.Semaphore) -> None:
             ACCOUNTS[uid] = c
             attach_account(uid, c)
             ust(uid)["name"] = me.first_name or ""
+            ust(uid)["phone"] = me.phone or ""
             ust_save(uid)
             await _warm_dialogs(c)
             if ust(uid)["running"]:

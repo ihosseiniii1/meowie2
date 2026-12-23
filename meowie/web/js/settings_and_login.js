@@ -111,13 +111,13 @@ function renderAdd(){
   $$('#mAdd .tabs button').forEach(x => x.classList.toggle('on', x.dataset.tab === A.tab));
   $('#mAdd .tabs').hidden = !(A.stage === 'start');
   if (A.stage === 'start' && A.tab === 'phone'){
-    h = `<label for="fPhone">شماره تلفن</label><input id="fPhone" dir="ltr" placeholder="+989121234567 یا 0912…" inputmode="tel">${errh}
+    h = `<label for="fPhone">شماره تلفن</label><input id="fPhone" dir="ltr" placeholder="+989121234567 یا 0912…" inputmode="tel"><div class="tel" id="fCc"></div>${errh}
          <div class="row2"><button class="btn pri" id="fGo">ارسال کد</button></div>`;
   } else if (A.stage === 'start'){
     h = `<div class="hint">QR می‌سازیم؛ در تلگرام گوشی: <b>Settings › Devices › Link Desktop Device</b> و اسکن کن.</div>${errh}
          <div class="row2"><button class="btn pri" id="fGo">ساخت QR</button></div>`;
   } else if (A.stage === 'code'){
-    h = `<div class="hint">کد به <span class="ltr">${esc(d.phone)}</span> (داخل تلگرام) ارسال شد.</div>
+    h = `<div class="hint">کد به ${telHtml(d.phone, d.cc)} (داخل تلگرام) ارسال شد.</div>
          <label for="fCode">کد تأیید</label><input id="fCode" dir="ltr" inputmode="numeric" placeholder="1 2 3 4 5">${errh}
          <div class="row2"><button class="btn pri" id="fGo">ورود</button></div>`;
   } else if (A.stage === '2fa'){
@@ -170,3 +170,15 @@ async function addGo(){
   A.busy = false;
 }
 
+
+/* show the country while the number is being typed */
+let ccT = 0;
+document.addEventListener('input', e => {
+  if (e.target.id !== 'fPhone') return;
+  clearTimeout(ccT);
+  ccT = setTimeout(async () => {
+    const v = e.target.value, j = v.trim() ? await api('/api/phone?n=' + encodeURIComponent(v)).catch(() => null) : null;
+    const el = $('#fCc');
+    if (el && e.target.value === v) el.innerHTML = j && j.cc ? `<span class="flag">${j.cc.flag}</span> ${esc(j.cc.name)}` : '';
+  }, 250);
+});

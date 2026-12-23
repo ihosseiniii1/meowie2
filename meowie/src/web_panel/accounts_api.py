@@ -3,10 +3,10 @@
 # ===========================================================================
 # ACCOUNTS
 # ===========================================================================
-FIELDS = ("fish_at", "fish_n", "fish_on", "fish_msg", "meow_on", "name", "chat", "running", "cal_day", "cal_at", "cal_done", "cal_opened", "gb_cap_at", "gb_full", "gb_full_at", "snow_at", "meow_at", "meow_n",
+FIELDS = ("fish_at", "fish_n", "fish_on", "fish_msg", "meow_on", "name", "phone", "chat", "running", "cal_day", "cal_at", "cal_done", "cal_opened", "gb_cap_at", "gb_full", "gb_full_at", "snow_at", "meow_at", "meow_n",
           "level", "need_level", "meow_bal", "throws_ok", "throws_fail", "throws_since_tree",
           "tree_due", "tree_n", "tree_level", "candy_at", "candy_bought", "candy_spent", "candy_left", "candy_max", "candy_msg", "snow_bal", "garden_on", "g_ok", "g_small", "g_flood_until", "g_flood_kind", "g_link", "g_title", "g_at", "g_cycles", "g_buys", "g_plants", "g_harvests", "g_earn", "last")
-STATE_KEYS = tuple(k for k in FIELDS if k not in ("name", "last", "running", "chat")) + ("gifts",)   # فقط این‌ها از بکاپ برمی‌گردند
+STATE_KEYS = tuple(k for k in FIELDS if k not in ("name", "phone", "last", "running", "chat")) + ("gifts",)   # فقط این‌ها از بکاپ برمی‌گردند
 
 
 def known_uids() -> List[int]:
@@ -31,6 +31,7 @@ def account_view(uid: int, tg: Optional[Dict[int, dict]] = None) -> dict:
         status = "nosession"
     d = {k: s.get(k) for k in FIELDS}
     d["jobs"], d["xmas_ok"] = job_states(uid), xmas_ok(s)
+    d["cc"] = phone_country(s.get("phone"))
     d.update(uid=uid, status=status, tree_every=TREE_EVERY,
              g_join_n=len(_gg_have(uid, tg)), g_join_need=len(tg))
     return d

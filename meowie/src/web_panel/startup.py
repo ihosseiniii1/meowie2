@@ -47,6 +47,7 @@ def build_app() -> web.Application:
     r.add_post("/api/ggroups/{jid}/cancel", h_ggroups_cancel)
     r.add_post("/api/bulk", h_bulk)
     r.add_post("/api/candy", h_candy)
+    r.add_get("/api/phone", h_phone_country)
     r.add_get("/api/collection", h_collection)
     r.add_post("/api/giftbox", h_giftbox)
     r.add_post("/api/giftbox/cancel", h_giftbox_cancel)
