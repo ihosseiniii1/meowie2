@@ -2,8 +2,11 @@
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const ic = (n, c = '') => `<svg class="ic ${c}" aria-hidden="true"><use href="#i-${n}"/></svg>`;
+/* bidi-isolate a value: numbers + latin units (7 ms / 88 MiB / 512 GiB) never scramble inside RTL text;
+   pure-Persian values keep their RTL order because <bdi dir=auto> follows the first strong character */
+const bdi = v => `<bdi dir="auto">${esc(v)}</bdi>`;
 
-const tile = (icon, label, value, cls = '') => `<div class="stat ${cls}"><span>${ic(icon, 'lg')}</span><div><b>${value}</b><small>${label}</small></div></div>`;
+const tile = (icon, label, value, cls = '') => `<div class="stat ${cls}"><span>${ic(icon, 'lg')}</span><div><b>${bdi(value)}</b><small>${esc(label)}</small></div></div>`;
 
 /* ---------- update in place: only the nodes that really changed are touched (scroll, focus, images survive) ---------- */
 const morphHooks = {before: () => {}, after: () => {}};
@@ -49,12 +52,19 @@ function applyTheme(t){
 $$('.js-theme').forEach(b => b.onclick = () => applyTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'));
 applyTheme(document.documentElement.dataset.theme || 'dark');
 
-/* ---------- toast ---------- */
-let toastT;
-function toast(msg, bad){
-  const t = $('#toast'); t.innerHTML = ic(bad ? 'alert' : 'check', 'sm') + '<span>' + esc(msg) + '</span>';
-  t.className = 'show' + (bad ? ' bad' : '');
-  clearTimeout(toastT); toastT = setTimeout(() => t.className = '', 3400);
+/* ---------- toasts: a stack — several results can be on screen at once; click one to dismiss it ---------- */
+const toastBox = $('#toasts');
+function toast(msg, bad, ms){
+  if (!toastBox) return;
+  const t = document.createElement('div');
+  t.className = 'toast' + (bad ? ' bad' : '');
+  t.innerHTML = ic(bad ? 'alert' : 'check', 'sm') + '<span>' + esc(msg) + '</span>';
+  toastBox.appendChild(t);
+  requestAnimationFrame(() => t.classList.add('in'));
+  const kill = () => { if (!t.isConnected) return; t.classList.remove('in'); setTimeout(() => t.remove(), 250); };
+  t.onclick = kill;
+  while (toastBox.children.length > 4) toastBox.firstChild.remove();
+  setTimeout(kill, ms || 3600);
 }
 
 /* ---------- copy to clipboard: also works on plain HTTP (the panel is served from IP:port, where navigator.clipboard does not exist) ---------- */
@@ -74,12 +84,25 @@ async function copyText(text){
   return ok;
 }
 
-/* ---------- api ---------- */
+/* ---------- api: every request has its own timeout, one silent retry for transient drops
+   (half-open mobile / Wi-Fi / proxy), then a readable Persian error ---------- */
 const NO_SERVER = 'سرور پنل جواب نمی‌دهد. مطمئن شو برنامه در حال اجراست و صفحه را از آدرس سرور باز کرده‌ای (نه با دوبار کلیک روی index.html).';
+async function _fetchOnce(path, opts, ms){
+  const c = new AbortController();
+  const t = setTimeout(() => c.abort(new DOMException('timeout', 'TimeoutError')), ms);
+  try { return await fetch(path, {...opts, signal: c.signal}); }
+  finally { clearTimeout(t); }
+}
 async function api(path, method = 'GET', body, raw){
-  const r = await fetch(path, {method, credentials:'same-origin',
+  const opts = {method, credentials:'same-origin',
     headers: raw ? {'X-Panel':'1'} : {'X-Panel':'1','Content-Type':'application/json'},
-    body: raw ? body : (body ? JSON.stringify(body) : undefined)});
+    body: raw ? body : (body ? JSON.stringify(body) : undefined)};
+  let r;
+  try { r = await _fetchOnce(path, opts, 12000); }
+  catch(e){                                                    /* one retry: only network-level failures */
+    try { r = await _fetchOnce(path, opts, 20000); }
+    catch { throw new Error(NO_SERVER); }
+  }
   if (r.status === 401 && path !== '/api/auth/login'){ showLogin(); throw new Error('unauthorized'); }
   let j; try { j = await r.json(); } catch { j = {ok:false, error:NO_SERVER}; }
   if (!j.ok) throw new Error(j.error || 'خطا');
@@ -126,7 +149,7 @@ function route(){
   if (old || location.pathname !== path) history.replaceState(null, '', path);
   $$('.page').forEach(s => s.hidden = s.dataset.page !== page);
   $$('#nav a').forEach(a => a.classList.toggle('on', a.dataset.p === (page === 'profile' ? 'accounts' : page)));
-  closePop(); window.scrollTo(0, 0); document.querySelector('.mainwrap').scrollTop = 0;
+  closePop(); palClose(); window.scrollTo(0, 0); document.querySelector('.mainwrap').scrollTop = 0;
   if (page === 'cores') setTimeout(loadCores, 0);
   if (page === 'logs'){ logErr = 0; setNavErr(); box.scrollTop = box.scrollHeight; }
   if (page === 'settings') fillSettings();
@@ -146,10 +169,67 @@ $$('#nav a').forEach(a => {
 });
 window.addEventListener('popstate', route); window.addEventListener('hashchange', route);
 
+/* ---------- command palette (Ctrl+K / ⌘K): jump to any page or account without touching the mouse ---------- */
+const PAL_TITLES = {accounts:'اکانت‌ها', transfer:'انتقال پوینت', ggroups:'گروه‌های باغچه', tree:'درخت گروه',
+  gift:'گیفت باکس', collection:'کالکشن گیفت‌ها', fish:'ماهی', meow:'میو', admin:'ادمین (مشاهده‌گر)',
+  system:'منابع سرور', logs:'لاگ زنده', backup:'بکاپ و سشن', settings:'تنظیمات', cores:'هسته‌ها (COREs)'};
+const pal = document.createElement('div');
+pal.id = 'pal'; pal.hidden = true;
+pal.innerHTML = `<div class="palbox" role="dialog" aria-label="جستجوی سریع">
+  <div class="palin">${ic('search')}<input id="palQ" placeholder="برو به صفحه یا اکانت…  (نام، آیدی، شماره)" autocomplete="off" spellcheck="false"></div>
+  <div class="pallist" id="palList"></div>
+  <div class="palfoot"><span><b>↑↓</b> انتخاب</span><span><b>Enter</b> باز کردن</span><span><b>Esc</b> بستن</span></div></div>`;
+document.body.appendChild(pal);
+let palOpen_ = false, palSel = 0, palRows = [];
+function palClose(){ pal.hidden = true; palOpen_ = false; pal.classList.remove('in'); $('#palBtn')?.classList.remove('on'); pal.querySelector('#palQ').value = ''; }
+function palGo(row){
+  palClose();
+  if (row.kind === 'page') go(row.id);
+  else { go('accounts/' + row.id); }
+}
+function palRender(){
+  const q = pal.querySelector('#palQ').value.trim().toLowerCase();
+  const hit = s => !q || String(s ?? '').toLowerCase().includes(q);
+  palRows = [];
+  if (!isViewer()) for (const p of PAGES) if (hit(PAL_TITLES[p]) || hit(p)) palRows.push({kind:'page', id:p, t:PAL_TITLES[p] || p, icn:palIcon(p), tag:'صفحه'});
+  for (const a of accs) if (hit(a.name) || hit(a.uid) || hit(a.phone) || hit(a.chat))
+    palRows.push({kind:'acc', id:a.uid, t:a.name || ('اکانت ' + a.uid), icn:'users', tag:'اکانت', sub:String(a.uid)});
+  palRows = palRows.slice(0, 12);
+  palSel = Math.min(palSel, Math.max(0, palRows.length - 1));
+  pal.querySelector('#palList').innerHTML = palRows.map((r, i) =>
+    `<button type="button" class="${i === palSel ? 'on' : ''}" data-i="${i}">${ic(r.icn, 'sm')}<span class="t">${esc(r.t)}</span><small>${r.sub ? `<bdi class="ltr">${esc(r.sub)}</bdi> · ` : ''}${r.tag}</small>${ic('chev', 'sm go')}</button>`).join('')
+    || '<div class="palempty">چیزی پیدا نشد</div>';
+}
+const palIcon = p => ({accounts:'users', fish:'nav-fish', meow:'paw', transfer:'nav-transfer', logs:'nav-logs', backup:'nav-backup', settings:'nav-settings', system:'zap', cores:'refresh', tree:'tree', gift:'nav-gift', collection:'nav-gift', ggroups:'nav-ggroups', admin:'shield'})[p] || 'search';
+function palShow(){
+  if ($('#app').hidden) return;
+  pal.hidden = false; palOpen_ = true; palSel = 0;
+  requestAnimationFrame(() => pal.classList.add('in'));
+  $('#palBtn')?.classList.add('on');
+  palRender();
+  setTimeout(() => pal.querySelector('#palQ').focus(), 30);
+}
+pal.addEventListener('mousedown', e => { if (e.target === pal) palClose(); });
+pal.addEventListener('click', e => { const b = e.target.closest('button[data-i]'); if (b) palGo(palRows[+b.dataset.i]); });
+pal.addEventListener('input', () => { palSel = 0; palRender(); });
+pal.addEventListener('keydown', e => {
+  if (e.key === 'Escape'){ e.stopPropagation(); palClose(); }
+  else if (e.key === 'ArrowDown'){ e.preventDefault(); palSel = Math.min(palSel + 1, palRows.length - 1); palRender(); }
+  else if (e.key === 'ArrowUp'){ e.preventDefault(); palSel = Math.max(palSel - 1, 0); palRender(); }
+  else if (e.key === 'Enter' && palRows[palSel]){ e.preventDefault(); palGo(palRows[palSel]); }
+});
+if ($('#palBtn')) $('#palBtn').onclick = palShow;
+document.addEventListener('keydown', e => {
+  if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && (e.key === 'k' || e.key === 'K' || e.key === 'پ')){
+    e.preventDefault(); palOpen_ ? palClose() : palShow();
+  }
+});
+
 /* ---------- auth ---------- */
 let pollT = null, logT = null, tickT = null;
 function showLogin(){
   $('#app').hidden = true; $('#login').hidden = false;
+  palClose();
   stopLive(); stopSys();
   clearInterval(pollT); clearInterval(logT); clearInterval(tickT);
   $$('.modal').forEach(m => m.hidden = true);
@@ -170,11 +250,22 @@ function showApp(role){
   logT = setInterval(() => { if (!document.hidden && (!sseOn || Date.now() - lastPush > 8000)) pollLogs(); }, 2000);
   tickT = setInterval(tick, 250);
 }
+/* show / hide the admin password while typing it */
+$('#pwEye').onclick = () => {
+  const p = $('#pw'), show = p.type === 'password';
+  p.type = show ? 'text' : 'password';
+  $('#pwEye').classList.toggle('on', show);
+  p.focus();
+};
 $('#loginForm').addEventListener('submit', async e => {
   e.preventDefault();
   $('#loginErr').textContent = ''; $('#loginBtn').disabled = true;
   try { const r = await api('/api/auth/login', 'POST', {password: $('#pw').value}); $('#pw').value = ''; showApp(r.role); }
-  catch(err){ $('#loginErr').textContent = err.message; }
+  catch(err){
+    $('#loginErr').textContent = err.message;
+    const f = $('#loginForm');                       /* the card shakes so «wrong password» is felt, not only read */
+    f.classList.remove('shake'); void f.offsetWidth; f.classList.add('shake');
+  }
   $('#loginBtn').disabled = false;
 });
 $$('.js-out').forEach(b => b.onclick = async () => { try { await api('/api/auth/logout', 'POST'); } catch{} showLogin(); });

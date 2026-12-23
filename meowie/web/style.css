@@ -91,6 +91,11 @@ details.help>div{padding:0 13px 11px}
 .login .mark{width:64px;height:64px;border-radius:21px;margin:0 auto}.login .mark .ic{width:34px;height:34px}
 .login h1{margin:18px 0 4px;font-size:23px}.login .sub{color:var(--mut);margin-bottom:22px}
 .login input{text-align:center}.login .btn{margin-top:12px;min-height:46px}
+/* password with a show / hide eye; wrong password shakes the whole card */
+.login .pwrow{position:relative}.login .pwrow input{width:100%;padding-inline-end:46px}
+.login .pwrow .btn{position:absolute;inset-inline-end:6px;top:50%;transform:translateY(-50%);width:36px;height:36px;min-height:36px;padding:0}
+.login.shake{animation:shake .38s}
+@keyframes shake{20%,60%{transform:translateX(-9px)}40%,80%{transform:translateX(9px)}}
 .mark{width:40px;height:40px;border-radius:13px;background:linear-gradient(135deg,var(--acc2),#d15fb4);display:flex;align-items:center;justify-content:center;color:#fff;flex:none;box-shadow:0 8px 20px var(--glow)}
 .mark .ic{fill:#fff;stroke:none;width:22px;height:22px}
 
@@ -126,7 +131,7 @@ details.help>div{padding:0 13px 11px}
 .stat{display:flex;gap:13px;align-items:center;padding:14px 16px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--lift);min-width:0}
 .stat>span{width:44px;height:44px;border-radius:14px;display:flex;align-items:center;justify-content:center;background:var(--accbg);color:var(--acc);flex:none}
 .stat.ok>span{background:var(--okbg);color:var(--ok)}.stat.bad>span{background:var(--badbg);color:var(--bad)}.stat.gold>span{background:var(--warnbg);color:var(--gold)}
-.stat b{display:block;font-size:23px;line-height:1.25;font-weight:800;font-variant-numeric:tabular-nums}
+.stat b{display:block;font-size:23px;line-height:1.25;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .stat small{display:block;color:var(--mut);font-size:12.3px;white-space:nowrap}
 
 /* filters */
@@ -307,8 +312,12 @@ label.sw{display:flex;gap:8px;align-items:center;margin:0;cursor:pointer;min-hei
 #pop button{display:flex;gap:11px;align-items:center;width:100%;background:none;border:none;border-radius:10px;padding:9px 12px;cursor:pointer;text-align:start;font-size:13px}
 #pop button:hover{background:var(--surface3)}#pop button.danger{color:var(--bad)}
 #pop hr{border:none;border-top:1px solid var(--line);margin:5px 4px}
-#toast{position:fixed;bottom:24px;left:50%;transform:translate(-50%,16px);background:var(--surface3);border:1px solid var(--line2);padding:11px 19px;border-radius:15px;z-index:99;opacity:0;pointer-events:none;transition:.22s;box-shadow:var(--shadow);display:flex;gap:9px;align-items:center;max-width:92vw;width:max-content}
-#toast.show{opacity:1;transform:translate(-50%,0)}#toast.bad{border-color:var(--bad);color:var(--bad)}
+/* toasts: bottom stack, newest at the bottom; click dismisses; several results can be on screen at once */
+#toasts{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;gap:9px;z-index:99;align-items:center;pointer-events:none;max-width:92vw}
+.toast{pointer-events:auto;cursor:pointer;background:var(--surface3);border:1px solid var(--line2);padding:11px 19px;border-radius:15px;box-shadow:var(--shadow);display:flex;gap:9px;align-items:center;width:max-content;max-width:92vw;opacity:0;transform:translateY(14px) scale(.97);transition:.25s cubic-bezier(.2,.9,.3,1.2)}
+.toast.in{opacity:1;transform:translateY(0) scale(1)}
+.toast.bad{border-color:var(--bad);color:var(--bad)}
+.toast .ic{flex:none;color:var(--ok)}.toast.bad .ic{color:var(--bad)}
 
 @media (max-width:1100px){.cols,.stats.x{grid-template-columns:1fr}.settings .sgrid{columns:1}.settings{max-width:760px}}
 @media (max-width:1100px){.stats{grid-template-columns:1fr 1fr}}
@@ -324,7 +333,7 @@ label.sw{display:flex;gap:8px;align-items:center;margin:0;cursor:pointer;min-hei
   .mtop .brand{padding:0}
   .content{padding:18px 13px 104px}
   .ph .acts2{margin-inline-start:0;width:100%}.ph .acts2 .btn{flex:1}
-  #toast{bottom:84px}
+  #toasts{bottom:84px}
 }
 @media (max-width:560px){.grid{grid-template-columns:minmax(0,1fr)}.search{max-width:none;margin-inline-start:0}.ftabs{width:100%;overflow:auto}.ftabs button{padding-inline:10px}.sec{padding:18px 15px}.box{padding:17px}.stat{padding:11px;gap:10px}.stat>span{width:36px;height:36px}.stat b{font-size:19px}.stat small{white-space:normal;font-size:11.5px}.dl,.btns{grid-template-columns:1fr}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
@@ -405,7 +414,7 @@ body{background-image:none}
   .gift .g,.gift .g .em{width:48px;height:48px;font-size:34px;margin-inline:auto}
   .rank{gap:8px;padding-inline:8px}.rank .em{flex:none;width:36px;height:36px;font-size:26px;line-height:36px;text-align:center;overflow:hidden}
   .gift .g .em{line-height:48px;display:block}
-  #toast{bottom:76px}
+  #toasts{bottom:76px}
 }
 
 /* COREs */
@@ -581,3 +590,42 @@ body{background-image:none}
 @keyframes mi-trend{0%,100%{transform:translate(-1.5px,1.5px)}50%{transform:translate(1.5px,-1.5px)}}
 @keyframes mi-line{0%,100%{transform:none}40%{transform:scaleX(.35)}}
 @keyframes mi-disc{30%{transform:translateY(-2px)}60%{transform:none}}
+
+/* ---------- v2 UI upgrades ---------- */
+/* quick search palette (Ctrl+K): one field that finds pages and accounts */
+#pal{position:fixed;inset:0;z-index:120;background:color-mix(in srgb,var(--bg) 55%,transparent);backdrop-filter:blur(3px);display:flex;align-items:flex-start;justify-content:center;padding:12vh 16px 16px;opacity:0;transition:opacity .16s}
+#pal.in{opacity:1}
+.palbox{width:min(560px,100%);background:var(--surface);border:1px solid var(--line2);border-radius:20px;box-shadow:var(--shadow);overflow:hidden;transform:translateY(-8px) scale(.985);transition:transform .18s}
+#pal.in .palbox{transform:none}
+.palin{display:flex;gap:10px;align-items:center;padding:14px 18px;border-bottom:1px solid var(--line);color:var(--mut)}
+.palin input{flex:1;background:none;border:none;outline:none;color:var(--txt);font:inherit;font-size:15px}
+.pallist{max-height:44vh;overflow:auto;padding:7px}
+.pallist button{display:flex;gap:11px;align-items:center;width:100%;background:none;border:none;border-radius:12px;padding:10px 12px;cursor:pointer;text-align:start;font:inherit;color:var(--txt)}
+.pallist button .t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pallist button small{color:var(--mut);font-size:11.5px;flex:none}
+.pallist button .go{color:var(--mut2);opacity:0;transform:translateX(4px);transition:.15s}
+.pallist button.on{background:var(--accbg);color:var(--acc)}
+.pallist button.on .go{opacity:1;transform:none;color:var(--acc)}
+.pallist button.on small{color:var(--acc)}
+.palfoot{display:flex;gap:16px;padding:9px 16px;border-top:1px solid var(--line);color:var(--mut2);font-size:11.5px}
+.palfoot b{color:var(--mut);font-weight:700}
+.palempty{padding:22px;text-align:center;color:var(--mut);font-size:13px}
+/* the sidebar search button lights up when the palette is open */
+#palBtn.on{background:var(--accbg);color:var(--acc)}
+
+/* accounts: sort select sits next to the filter tabs */
+.sortsel{max-width:200px;background:var(--surface);border:1px solid var(--line2);border-radius:12px;padding:9px 12px;color:var(--txt);font:inherit;font-size:12.8px;cursor:pointer;outline:none}
+.sortsel:focus{border-color:var(--acc)}
+@media (max-width:560px){.sortsel{max-width:none;flex:1}}
+
+/* system page: trend chips + dashed limit line inside the sparklines + one-line health verdict */
+.trend{display:inline-flex;align-items:center;gap:1px;font-size:12px;font-weight:700;vertical-align:middle;margin-inline-start:8px;padding:2.5px 8px;border-radius:999px;background:var(--surface3);border:1px solid var(--line)}
+.trend .ic{width:11px;height:11px}
+.trend.up{color:var(--warn)}
+.trend.dn{color:var(--ok)}
+.trend.up .ic{transform:rotate(-45deg)}.trend.dn .ic{transform:rotate(225deg)}
+.spark .lim{fill:none;stroke:var(--mut2);stroke-width:1.2;stroke-dasharray:4 5;opacity:.75;vector-effect:non-scaling-stroke}
+#sysHealth{display:block;margin-top:12px}
+#sysHealth .ok{color:var(--ok)}
+#sysHealth .bad{color:var(--bad);font-weight:600}
+#sysHealth .ok, #sysHealth .bad{display:inline-flex;align-items:center;gap:7px;flex-wrap:wrap;line-height:2}

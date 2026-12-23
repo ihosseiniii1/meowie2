@@ -74,8 +74,17 @@ function patchCard(c, a){
   setHid(q.gfull, !a.gb_full);
 }
 
+/* sort order of the account cards (kept in localStorage): default / by name / online first, issues on top */
+let accSortKey = 'default';
+try { accSortKey = localStorage.getItem('meowie_sort') || 'default'; } catch {}
+const _cmpName = (x, y) => String(x.name || '').localeCompare(String(y.name || ''), 'fa');
+function sortAccs(list){
+  if (accSortKey === 'name') return [...list].sort(_cmpName);
+  if (accSortKey === 'status') return [...list].sort((x, y) => (isRun(y) - isRun(x)) || (isBad(y) - isBad(x)) || _cmpName(x, y));
+  return list;
+}
 function render(){
-  const grid = $('#grid'), seen = new Set();
+  const grid = $('#grid'), seen = new Set(), ordered = sortAccs(accs);
   accs.forEach(a => {
     seen.add(a.uid);
     let c = cards.get(a.uid);
@@ -89,7 +98,7 @@ function render(){
     if (c.sig !== sig){ c.sig = sig; patchCard(c, a); }
   });
   for (const [uid, c] of cards) if (!seen.has(uid)){ c.el.remove(); cards.delete(uid); }
-  const want = accs.map(a => cards.get(a.uid).el), cur = Array.from(grid.children);
+  const want = ordered.map(a => cards.get(a.uid).el), cur = Array.from(grid.children);
   if (want.length !== cur.length || want.some((el, i) => el !== cur[i])) want.forEach(el => grid.appendChild(el));
   applyFilter();
   renderProfile();
@@ -129,6 +138,10 @@ function renderCounts(){
 }
 $$('#ftabs button').forEach(b => b.onclick = () => { filter = b.dataset.f; applyFilter(); });
 $('#q').addEventListener('input', e => { query = e.target.value; applyFilter(); });
+if ($('#accSort')){
+  $('#accSort').value = accSortKey;
+  $('#accSort').onchange = () => { accSortKey = $('#accSort').value; try { localStorage.setItem('meowie_sort', accSortKey); } catch {} render(); };
+}
 document.addEventListener('keydown', e => {
   if (e.key === '/' && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) && !$('#app').hidden){ e.preventDefault(); go('accounts'); $('#q').focus(); }
 });

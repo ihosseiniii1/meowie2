@@ -2,13 +2,14 @@
 let coreFlow = null;
 const CORE_STATE = {ok: 'سالم', warn: 'نیاز به توجه', off: 'قطع'};
 function coreBody(c){
-  const rows = c.lines.map(l => { const i = l.indexOf(': '); return [l.slice(0, i), l.slice(i + 2)]; });
+  /* every line is «label: value»; a line without «: » still shows up as the headline value */
+  const rows = c.lines.map(l => { const i = l.indexOf(': '); return i < 0 ? [l, ''] : [l.slice(0, i), l.slice(i + 2)]; });
   const [label, value] = rows.shift();
-  const n = c.key === 'comm' ? value.match(/\d+/g) : null;   // "online از total"
-  return `<div class="cx-main"><small>${label}</small><strong>${value}</strong>`
-    + (n ? `<div class="cx-bar"><i style="width:${+n[1] ? n[0] / n[1] * 100 : 0}%"></i></div>` : '')
-    + `</div><dl>${rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>`
-    + `<small>نسخه <span class="ltr">${c.version}</span></small>`;
+  const n = c.key === 'comm' ? (value.match(/\d+/g) || []) : null;   // "online از total"
+  return `<div class="cx-main"><small>${esc(label)}</small><strong>${bdi(value)}</strong>`
+    + (n && n.length >= 2 ? `<div class="cx-bar"><i style="width:${+n[1] ? n[0] / n[1] * 100 : 0}%"></i></div>` : '')
+    + `</div><dl>${rows.filter(r => r[0] || r[1]).map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${bdi(v)}</dd></div>`).join('')}</dl>`
+    + `<small>نسخه <span class="ltr">${esc(c.version)}</span></small>`;
 }
 function coreSummary(state, title, note){
   const s = $('#cxSum');

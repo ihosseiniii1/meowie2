@@ -320,3 +320,8 @@ def attach_account(uid: int, client: TelegramClient) -> None:
     client.add_event_handler(_dispatch, events.NewMessage(incoming=True))
     client.add_event_handler(_dispatch, events.MessageEdited())
     client.add_event_handler(_ctrl, events.NewMessage(outgoing=True, pattern=r"(?i)^\s*\.(active|stop)\s*$"))
+
+    async def _out_tap(event):
+        fish_tap(uid, event.message)               # «ماهی» typed BY HAND -> the same worm handling as the automatic cast
+
+    client.add_event_handler(_out_tap, events.NewMessage(outgoing=True))

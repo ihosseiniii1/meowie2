@@ -89,12 +89,18 @@ function sparkPath(vals, max, close){
   if (close) d += ` L${W} ${H} L${((off) / (SPN - 1) * W).toFixed(1)} ${H} Z`;
   return d;
 }
-function drawSpark(id, a, maxA, b){
+function drawSpark(id, a, maxA, b, limAt){
   const el = $('#' + id); if (!el) return;
-  const max = maxA || Math.max(1, ...a, ...(b || []));
-  el.innerHTML = `<path class="a" d="${sparkPath(a, max, true)}"/>` + (b ? `<path class="b" d="${sparkPath(b, max, false)}"/>` : '');
+  const max = maxA || Math.max(1, ...a, ...(b || []), ...(limAt ? [limAt] : []));
+  let h = `<path class="a" d="${sparkPath(a, max, true)}"/>` + (b ? `<path class="b" d="${sparkPath(b, max, false)}"/>` : '');
+  if (limAt) h += `<path class="lim" d="M0 ${(84 - 3 - Math.min(1, limAt / max) * (84 - 14)).toFixed(1)} H300"/>`;
+  el.innerHTML = h;
 }
-const fmtUp = s => { const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60); return (d ? d + 'روز ' : '') + (h ? h + 'ساعت ' : '') + m + 'دقیقه'; };
+const fmtUp = s => { const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60);
+  /* compact: «3روز و 2ساعت» / «2ساعت و 5دقیقه» / «7دقیقه» — so the stat tile never wraps or overlaps */
+  if (d) return d + 'روز' + (h ? ' و ' + h + 'ساعت' : '');
+  if (h) return h + 'ساعت' + (m ? ' و ' + m + 'دقیقه' : '');
+  return Math.max(1, m) + 'دقیقه'; };
 const lvl = (p, w, b) => p >= b ? 'bad' : p >= w ? 'warn' : '';
 let sysT = null, sysBusy = false;
 function stopSys(){ clearInterval(sysT); sysT = null; }
@@ -104,19 +110,28 @@ async function loadSys(){
   sysBusy = true;
   try { renderSys(await api('/api/system')); } catch{} finally { sysBusy = false; }
 }
+/* delta over the whole visible history (≈5 minutes): «+2.4٪» / «−18 MiB» — small and honest */
+function trendOf(vals, fmt){
+  if (!vals || vals.length < 8) return '';
+  const d = vals[vals.length - 1] - vals[0];
+  if (Math.abs(d) < (fmt === 'pct' ? 0.5 : 1)) return '';
+  const s = (fmt === 'pct' ? (d > 0 ? '+' : '−') + Math.abs(d).toFixed(1) + '٪'
+    : (d > 0 ? '+' : '−') + fmtB(Math.abs(d)));
+  return `<i class="trend ${d > 0 ? 'up' : 'dn'}"><svg class="ic sm"><use href="#i-chev"/></svg>${bdi(s)}</i>`;
+}
 function renderSys(j){
   const h = j.hist || [], m = j.mem || {}, lim = j.cpu_limit || 0;
   const mp = m.limit ? m.used / m.limit * 100 : 0, cp = lim ? j.cpu / lim * 100 : j.cpu;
-  $('#sCpu').textContent = `${(+j.cpu).toFixed(2)}%` + (lim ? ` / ${lim}%` : '');
-  $('#sCpuS').textContent = lim ? 'سقف CPU سرور: ' + lim + '٪ یک هسته' : 'بدون سقف CPU';
+  setH($('#sCpu'), `${bdi((+j.cpu).toFixed(2) + '%')}${lim ? ' از ' + bdi(lim + '%') : ''}${trendOf(h.map(x => x.cpu), 'pct')}`);
+  $('#sCpuS').textContent = lim ? `سقف CPU سرور: ${lim}٪ یک هسته` : 'بدون سقف CPU';
   $('#cCpu').className = 'card syscard ' + lvl(cp, 80, 100);
-  $('#sMem').textContent = `${fmtB(m.used)} / ${fmtB(m.limit)}`;
-  $('#sMemS').textContent = `${mp.toFixed(0)}٪` + (m.limited ? ' از سقف رم' : ' از رم کل سیستم (سقفی تنظیم نشده)') + ` · پروسه‌ی پنل: ${fmtB(m.rss)}`;
+  setH($('#sMem'), `${bdi(fmtB(m.used))} از ${bdi(fmtB(m.limit))}${trendOf(h.map(x => x.mem))}`);
+  $('#sMemS').innerHTML = `${mp.toFixed(0)}٪ ${m.limited ? 'از سقف رم' : 'از رم کل سیستم (سقفی تنظیم نشده)'} · پروسه‌ی پنل: ${bdi(fmtB(m.rss))}`;
   $('#cMem').className = 'card syscard ' + lvl(mp, 80, 92);
-  $('#sNet').textContent = `${fmtB(j.rx_total)} / ${fmtB(j.tx_total)}`;
-  $('#sNetS').textContent = `↓ ${fmtB(j.rx_rate)}/s · ↑ ${fmtB(j.tx_rate)}/s (از شروع کانتینر)`;
-  drawSpark('spCpu', h.map(x => x.cpu), Math.max(lim || 0, ...h.map(x => x.cpu), 1));
-  drawSpark('spMem', h.map(x => x.mem), m.limit || 0);
+  setH($('#sNet'), `${bdi(fmtB(j.rx_total))} / ${bdi(fmtB(j.tx_total))}`);
+  $('#sNetS').innerHTML = `${bdi('↓ ' + fmtB(j.rx_rate) + '/s')} · ${bdi('↑ ' + fmtB(j.tx_rate) + '/s')} (از شروع کانتینر)`;
+  drawSpark('spCpu', h.map(x => x.cpu), Math.max(lim || 0, ...h.map(x => x.cpu), 1), null, lim || 0);
+  drawSpark('spMem', h.map(x => x.mem), m.limit || 0, null, m.limited ? m.limit : 0);
   drawSpark('spNet', h.map(x => x.rx), 0, h.map(x => x.tx));
   const pf = j.perf || {};
   setH($('#sysStats'), tile('clock', 'تأخیر حلقه‌ی برنامه', j.lag + ' ms', j.lag > 200 ? 'gold' : 'ok') + tile('users', 'اکانت آنلاین / کارگر', `${j.accounts} / ${j.workers}`)
@@ -124,7 +139,13 @@ function renderSys(j){
     + tile('target', 'سرعت جواب بات', pf.panel_lat ? pf.panel_lat + ' s' : '—') + tile('refresh', 'تایپ تکراری / کل', `${pf.cmd_retyped || 0} / ${pf.cmd_sent || 0}`) + tile('zap', 'گیفت باکس: رد بدون پیام (برف / سقف)', `${pf.gb_skip_snow || 0} / ${pf.gb_skip_cap || 0}`)
     + tile('clock', 'آپتایم پنل', fmtUp(j.uptime)));
   const lo = j.last_opt;
-  $('#sysOptR').textContent = lo ? `آخرین بهینه‌سازی (${lo.why === 'auto' ? 'خودکار' : 'دستی'}): پروسه ${fmtB(lo.rss_before)} ← ${fmtB(lo.rss_after)} · ${lo.objects} آبجکت · ${lo.ms}ms` : 'هنوز بهینه‌سازی انجام نشده.';
+  $('#sysOptR').innerHTML = lo ? `آخرین بهینه‌سازی (${lo.why === 'auto' ? 'خودکار' : 'دستی'}): پروسه ${bdi(fmtB(lo.rss_before))} ← ${bdi(fmtB(lo.rss_after))} · ${lo.objects} آبجکت · ${bdi(lo.ms + 'ms')}` : 'هنوز بهینه‌سازی انجام نشده.';
+  /* one honest line about the overall health of the panel */
+  const bad = j.lag > 500 ? `حلقه‌ی برنامه کند است (${j.lag} ms)`
+    : m.limited && mp >= 92 ? 'رم نزدیک سقف است — «بهینه‌سازی رم» را بزن یا بهینه‌سازی خودکار را روشن کن'
+    : lim && cp >= 100 ? 'CPU روی سقف است — سقف هاستینگ را بالا ببر یا بار را کم کن' : '';
+  $('#sysHealth').innerHTML = bad ? `<span class="bad">${ic('alert', 'sm')} ${esc(bad)}</span>`
+    : `<span class="ok">${ic('check', 'sm')} وضعیت خوب است — ${bdi((+j.cpu).toFixed(0) + '%')} CPU${lim ? ' از سقف ' + bdi(lim + '%') : ''} · ${bdi(mp.toFixed(0) + '%')} رم · تأخیر ${bdi(j.lag + ' ms')}</span>`;
   if (document.activeElement !== $('#sysPct')) $('#sysPct').value = j.auto.pct;
   if (document.activeElement !== $('#sysAuto')) $('#sysAuto').checked = !!j.auto.enabled;
 }

@@ -1,5 +1,6 @@
 # FISH («ماهی»): bot replies to our message -> next cast; «باید 28:19 صبر کنی» -> «استفاده از کرم BAIT» press and
 # the moment the panel changed the next cast goes out at once (no worm / no button -> the old timer).
+# A «ماهی» typed BY HAND (fish_tap) gets the exact same handling: worm + buttons + the loop continues.
 FISH_BUTTONS = {"sell": "فروشماهی", "feed": "پیشیبخوره", "fridge": "یخچال"}
 
 
@@ -107,30 +108,27 @@ async def fish_bait(uid: int, client: TelegramClient, chat, reply) -> bool:
     return True
 
 
-async def fish_job(uid: int, client: TelegramClient) -> None:
-    s = ust(uid)
-    chat, scope = await fish_chat(uid, client)
-    assert_may_send(uid, chat, scope)
-    sid = [0]
-
+def _fish_pred(box: list):
+    """The bot's answer to OUR «ماهی» (box[0] = the id of our cast, 0 = not sent yet)."""
     async def pred(m) -> bool:
-        return bool(sid[0]) and m.id != sid[0] and await own_reply(m, sid[0])
+        return bool(box[0]) and m.id != box[0] and await own_reply(m, box[0])
+    return pred
 
+
+def _fish_poll(client: TelegramClient, chat, box: list):
     async def poll():
-        async for m in client.iter_messages(chat, min_id=sid[0], limit=20):
-            if await pred(m):
+        if not box[0]:
+            return None
+        async for m in client.iter_messages(chat, min_id=box[0], limit=20):
+            if m.id != box[0] and await own_reply(m, box[0]):
                 return m
         return None
+    return poll
 
-    retry = max(10, int(CONFIG.get("fish_retry") or 60))
-    s["fish_at"] = time.time() + retry          # safety: never a tight loop, survives a restart
-    w = Waiter(uid, pred, _cid(chat))
-    try:
-        sent = await client.send_message(chat, CONFIG.get("fish_text") or "ماهی")
-        sid[0] = sent.id
-        reply = await w.wait(30, poll, guard=1.2, poll_every=4.0)
-    finally:
-        w.close()
+
+async def fish_handle(uid: int, client: TelegramClient, chat, reply, retry: int) -> None:
+    """The bot's answer to a «ماهی» (the automatic cast or one typed BY HAND) -> next cast + worm / buttons."""
+    s = ust(uid)
     kind, secs = fish_parse((getattr(reply, "raw_text", None) or "") if reply else "")
     if reply is None:
         s["fish_msg"] = "بات جواب نداد"
@@ -161,6 +159,100 @@ async def fish_job(uid: int, client: TelegramClient) -> None:
                 raise
             except Exception as e:              # a failed button never breaks the fishing schedule
                 evt(uid, "FISH", f"button: {type(e).__name__}: {e}", logging.WARNING)
+
+
+_FISH_MINE: Dict[int, Dict[int, float]] = {}   # uid -> «ماهی» casts the SCRIPT sent itself (msg id -> epoch)
+
+
+def _fish_cids(uid: int) -> set:
+    """Peer ids of the chats where a HAND-typed «ماهی» is taken seriously (this account's game chats)."""
+    out = set()
+    if game_cid() is not None:
+        out.add(game_cid())
+    c = _cid(_CHAT.get(uid))
+    if c is not None:
+        out.add(c)
+    raw = str(ust(uid).get("chat") or "").strip()
+    if re.fullmatch(r"-?\d+", raw):
+        out.add(int(raw))
+    p = _gg_peer(ust(uid).get("g_gid"))
+    if p is not None:
+        out.add(p)
+    return out
+
+
+def fish_tap(uid: int, m) -> None:
+    """Hook on EVERY outgoing message: a «ماهی» typed BY HAND (even from another Telegram session of the same
+    account, e.g. the phone) joins the automatic flow — the bot's answer is wormed and the loop continues."""
+    try:
+        if not CONFIG.get("fish_bait") or uid not in ACCOUNTS or m is None or not getattr(m, "out", False):
+            return
+        if squash(getattr(m, "raw_text", None) or "") != squash(CONFIG.get("fish_text") or "ماهی"):
+            return
+        mine = _FISH_MINE.get(uid)
+        if mine and mine.pop(m.id, None) is not None:    # our own automatic cast -> fish_job is already on it
+            return
+        cid = getattr(m, "chat_id", None)
+        if cid is not None and cid not in _fish_cids(uid):   # typed where the game of THIS account does not run
+            return
+        evt(uid, "FISH", "ماهی دستی: مثل کست خودکار بررسی می‌شود", logging.DEBUG)
+        spawn(fish_manual(uid, m), "fish-manual")
+    except Exception as e:
+        try:
+            evt(uid, "FISH", f"tap: {type(e).__name__}: {e}", logging.DEBUG)
+        except Exception:
+            pass
+
+
+async def fish_manual(uid: int, mine) -> None:
+    """A hand-typed «ماهی»: wait for the game bot's answer and treat it EXACTLY like the automatic one
+    (worm + catch buttons), so the automated worm loop takes over from there."""
+    client = ACCOUNTS.get(uid)
+    if client is None:
+        return
+    try:
+        chat = await mine.get_chat()
+    except asyncio.CancelledError:
+        raise
+    except DEAD_ERRORS:
+        raise
+    except Exception:
+        return
+    box = [getattr(mine, "id", 0)]
+    w = Waiter(uid, _fish_pred(box), _cid(chat))
+    try:
+        reply = await w.wait(30, _fish_poll(client, chat, box), guard=1.2, poll_every=4.0)
+    finally:
+        w.close()
+    try:
+        await fish_handle(uid, client, chat, reply, max(10, int(CONFIG.get("fish_retry") or 60)))
+    except asyncio.CancelledError:
+        raise
+    except DEAD_ERRORS:
+        raise
+    except Exception as e:
+        evt(uid, "FISH", f"manual: {type(e).__name__}: {e}", logging.WARNING)
+
+
+async def fish_job(uid: int, client: TelegramClient) -> None:
+    s = ust(uid)
+    chat, scope = await fish_chat(uid, client)
+    assert_may_send(uid, chat, scope)
+    box = [0]
+    retry = max(10, int(CONFIG.get("fish_retry") or 60))
+    s["fish_at"] = time.time() + retry          # safety: never a tight loop, survives a restart
+    w = Waiter(uid, _fish_pred(box), _cid(chat))
+    try:
+        sent = await client.send_message(chat, CONFIG.get("fish_text") or "ماهی")
+        box[0] = sent.id
+        mine = _FISH_MINE.setdefault(uid, {})   # the tap must never treat OUR OWN cast as a hand-typed one
+        mine[sent.id] = time.time()
+        if len(mine) > 40:
+            _FISH_MINE[uid] = {k: v for k, v in sorted(mine.items(), key=lambda kv: kv[1])[-10:]}
+        reply = await w.wait(30, _fish_poll(client, chat, box), guard=1.2, poll_every=4.0)
+    finally:
+        w.close()
+    await fish_handle(uid, client, chat, reply, retry)
 
 
 async def fish_loop(uid: int) -> None:
