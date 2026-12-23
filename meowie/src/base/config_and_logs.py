@@ -79,6 +79,8 @@ CONFIG: Dict[str, Any] = {
     "garden_where": "own",                                 # where the garden works by default: own (the account's garden group) | main
     "auto_optimize": False,                                # free RAM by itself when the server memory gets high
     "auto_opt_pct": 85,
+    "panel_owner_id": _env_str("PANEL_OWNER_ID", "338266658"),   # only this Telegram id may use .activeALL / .stopALL
+    "game_chat": "",   # set by .activeALL: ماهی + میو + باغچه میویی of ALL accounts run here (candy still goes to the main group)
 }
 
 if CONFIG_FILE.exists():

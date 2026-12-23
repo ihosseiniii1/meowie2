@@ -126,7 +126,7 @@ function renderAdd(){
          <div class="row2"><button class="btn pri" id="fGo">تأیید</button></div>`;
   } else if (A.stage === 'qr'){
     h = `<div class="qr">${d.qr_img ? `<img src="${esc(d.qr_img)}" alt="QR">` : `<div class="ltr hint" style="word-break:break-all">${esc(d.qr_url)}</div>`}
-         <div class="hint">با گوشی اسکن کن. QR خودکار تازه می‌شود.<br>⚠ این QR را برای کسی نفرست.</div></div>${errh}`;
+         <div class="hint">با گوشی اسکن کن. QR خودکار تازه می‌شود.<br><svg class="ic sm"><use href="#i-alert"/></svg> این QR را برای کسی نفرست.</div></div>${errh}`;
   } else if (A.stage === 'done'){
     h = `<div class="good" style="font-size:15px;margin:14px 0;display:flex;gap:8px;align-items:center">${ic('check')}<b>${esc(d.name || d.uid)}</b> اضافه شد.</div>
          ${d.warn ? `<div class="warnt">${esc(d.warn)}</div>` : ''}

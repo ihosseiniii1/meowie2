@@ -436,26 +436,27 @@ body{background-image:none}
 
 /* ===== Panel theme: neutral charcoal + mint, same language as COREs ===== */
 :root{--bg:#111217;--surface:#18191e;--surface2:#1e2027;--surface3:#282a33;--line:#2a2c35;--line2:#3d404c;
-  --txt:#eeeff3;--mut:#9fa1b0;--mut2:#70727f;--acc:#3ad6a0;--acc2:#3ad6a0;--accbg:rgba(58,214,160,.12);
+  --txt:#eeeff3;--mut:#9fa1b0;--mut2:#70727f;--acc:#818cf8;--acc2:#6366f1;--accbg:rgba(129,140,248,.15);
   --r:16px;--r2:11px;--glow:transparent;--lift:0 6px 20px rgba(0,0,0,.2)}
 :root[data-theme=light]{--bg:#f2f3f5;--surface:#fff;--surface2:#f6f7f9;--surface3:#eaecef;--line:#e0e2e7;--line2:#c9ccd4;
-  --txt:#17181d;--mut:#585b68;--mut2:#858894;--acc:#07875f;--acc2:#07875f;--accbg:rgba(7,135,95,.1);--glow:transparent;--lift:0 4px 14px rgba(20,25,35,.06)}
+  --txt:#17181d;--mut:#585b68;--mut2:#858894;--acc:#4f55e0;--acc2:#4f46e5;--accbg:rgba(99,102,241,.1);--glow:transparent;--lift:0 4px 14px rgba(20,25,35,.06)}
 body{background-image:none}
 .side{background:var(--surface)}
 .nav a.on{background:var(--accbg)}.nav a.on::before{inset-inline-start:0;top:10px;bottom:10px;width:3px}
 .ph h1{font-size:24px;line-height:1.4}.ph p{color:var(--mut)}
-.btn.pri{background:var(--acc2);color:#07251b;box-shadow:none}
+.btn.pri{background:var(--acc2);color:#fff;box-shadow:none}
 :root[data-theme=light] .btn.pri{color:#fff}
 .card{transition:border-color .15s}.card:hover{border-color:var(--line2)}
 .content{font-variant-numeric:tabular-nums}
 .sysi{border-radius:var(--r2)}
-.mark{background:var(--acc2);color:#07251b}
+.mark{background:var(--acc2);color:#fff}
 .prog i{background:var(--acc)}
 
 
 /* ===== icon set + animations ===== */
+:where([class*="mi-a-"]){animation-duration:1.8s;animation-iteration-count:infinite;animation-timing-function:ease-in-out;animation-play-state:var(--play,running)}
 .ic,.mark .ic,.empty .badge .ic,.irow .st .ic{fill:currentColor;stroke:none}
-.mi-toe,.mi-pad,.mi-fruit,.mi-w,.mi-core,.mi-rays,.mi-sway{animation-duration:1.8s;animation-iteration-count:infinite;animation-timing-function:ease-in-out;animation-play-state:var(--play,paused)}
+.mi-toe,.mi-pad,.mi-fruit,.mi-w,.mi-core,.mi-rays,.mi-sway{animation-duration:1.8s;animation-iteration-count:infinite;animation-timing-function:ease-in-out;animation-play-state:var(--play,running)}
 .mi-toe{animation-name:mi-pop}
 .mi-pad{animation-name:mi-beat;transform-origin:12px 16px}
 .mi-fruit{animation-name:mi-blink}
@@ -475,8 +476,8 @@ body{background-image:none}
 .mi-a-down{animation-name:mi-down}
 .mi-a-up{animation-name:mi-up}
 .mi-a-slide{animation-name:mi-slide}
-.mi-tile{animation:mi-tile 2s ease-in-out infinite;animation-play-state:var(--play,paused)}
-.mi-dot{animation:mi-dot 1s ease-in-out infinite;animation-play-state:var(--play,paused)}
+.mi-tile{animation:mi-tile 2s ease-in-out infinite;animation-play-state:var(--play,running)}
+.mi-dot{animation:mi-dot 1s ease-in-out infinite;animation-play-state:var(--play,running)}
 @keyframes mi-pop{15%{transform:scale(1.25)}35%{transform:scale(1)}}
 @keyframes mi-beat{50%{transform:scale(1.12)}}
 @keyframes mi-blink{50%{opacity:.25}}
@@ -490,10 +491,8 @@ body{background-image:none}
 @keyframes mi-slide{50%{transform:translateX(-4px)}}
 @keyframes mi-tile{20%{transform:scale(.65)}40%{transform:none}}
 @keyframes mi-dot{0%,60%,100%{transform:none}30%{transform:translateY(-6px)}}
-/* play on hover / active item; loader and logo always play */
-a:hover,button:not(:disabled):hover,.stat:hover,.job:hover,.card:hover>h2,.nav a.on,.mark,use[href="#i-loader"],.ic:has(use[href="#i-loader"]){--play:running}
 @media (prefers-reduced-motion:reduce){[class*="mi-"]{animation:none!important}}
-.mi-lid{animation:mi-lid 1.6s ease-in-out infinite;animation-play-state:var(--play,paused)}
+.mi-lid{animation:mi-lid 1.6s ease-in-out infinite;animation-play-state:var(--play,running)}
 @keyframes mi-lid{0%,100%{transform:none}35%,65%{transform:rotate(-15deg)}}
 @media (prefers-reduced-motion:reduce){.mi-lid{animation:none}}
 .ic:has(use[href="#i-trash"]){overflow:visible}
@@ -502,3 +501,8 @@ a:hover,button:not(:disabled):hover,.stat:hover,.job:hover,.card:hover>h2,.nav a
 /* site logo in login, sidebar and mobile header */
 .mark{background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2064%2064%27%3E%3Crect%20width%3D%2764%27%20height%3D%2764%27%20rx%3D%2715%27%20fill%3D%27%235b45e0%27/%3E%3Cpath%20d%3D%27M13%2027l2-14%2012%208a24%2024%200%200110%200l12-8%202%2014c3%204%204%208%204%2012%200%2011-10%2017-23%2017S9%2050%209%2039c0-4%201-8%204-12z%27%20fill%3D%27%23fff%27/%3E%3Cpath%20d%3D%27M17%2025C20%2010%2036%204%2049%2015l5%2010c-4%201-7-1-9-3l1%205z%27%20fill%3D%27%23e5384f%27/%3E%3Crect%20x%3D%2715%27%20y%3D%2722%27%20width%3D%2733%27%20height%3D%278%27%20rx%3D%274%27%20fill%3D%27%23fff%27%20stroke%3D%27%23e3e0f5%27%20stroke-width%3D%271.500%27/%3E%3Ccircle%20cx%3D%2753%27%20cy%3D%2727%27%20r%3D%276%27%20fill%3D%27%23fff%27%20stroke%3D%27%23e3e0f5%27%20stroke-width%3D%271.500%27/%3E%3Cellipse%20cx%3D%2723%27%20cy%3D%2739%27%20rx%3D%273.500%27%20ry%3D%274.500%27%20fill%3D%27%231d1b33%27/%3E%3Cellipse%20cx%3D%2741%27%20cy%3D%2739%27%20rx%3D%273.500%27%20ry%3D%274.500%27%20fill%3D%27%231d1b33%27/%3E%3Cpath%20d%3D%27M28.500%2046h7L32%2050z%27%20fill%3D%27%23ff7a95%27/%3E%3C/svg%3E") center/cover no-repeat}
 .mark .ic{display:none}
+
+.ic{overflow:visible}
+/* icons in accent colour, as in the set preview */
+.nav a .ic,.tabbar .ic,.sheet .ic,h2 .ic,.stat .ic,.job .ic,.jh .ic{color:var(--acc)}
+.nav a .ic{width:21px;height:21px}

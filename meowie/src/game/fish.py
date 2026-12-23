@@ -20,6 +20,8 @@ def fish_parse(text: str) -> Tuple[str, int]:
 
 
 async def fish_chat(uid: int, client: TelegramClient):
+    if game_cid() is not None:
+        return await game_ent(uid, client), "game"
     where = CONFIG.get("fish_where")
     if where == "own" or (where != "main" and _own_group(uid)):
         return await garden_chat(uid, client), "garden"

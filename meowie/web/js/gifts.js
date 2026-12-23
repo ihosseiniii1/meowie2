@@ -3,7 +3,7 @@
 const stills = new Map();
 let stillQ = Promise.resolve();
 const gIcon = g => {
-  if (!g.emoji_kind || !/^\d+$/.test(g.emoji_id)) return '<span class="em">🎁</span>';
+  if (!g.emoji_kind || !/^\d+$/.test(g.emoji_id)) return '<span class="em"><svg class="ic"><use href="#i-nav-gift"/></svg></span>';
   const u = '/api/emoji/' + g.emoji_id;
   if (g.emoji_kind === 'image') return `<img class="em" src="${u}" loading="lazy" decoding="async" alt="">`;
   return `<span class="em" data-still="${u}" data-kind="${g.emoji_kind}"></span>`;
@@ -52,7 +52,7 @@ const emSeen = new IntersectionObserver(list => list.forEach(async x => {
   const el = x.target; emSeen.unobserve(el);
   const png = await still(el.dataset.still, el.dataset.kind);
   if (!el.isConnected) return;
-  if (png) el.innerHTML = `<img src="${png}" alt="" style="width:100%;height:100%">`; else el.textContent = '🎁';
+  if (png) el.innerHTML = `<img src="${png}" alt="" style="width:100%;height:100%">`; else el.innerHTML = '<svg class="ic"><use href="#i-nav-gift"/></svg>';
 }));
 morphHooks.before = el => el.querySelectorAll('[data-still]').forEach(n => emSeen.unobserve(n));
 morphHooks.after = el => el.querySelectorAll('[data-still]').forEach(n => { if (!n.firstChild) emSeen.observe(n); });
@@ -104,7 +104,7 @@ function renderGbLists(){
   gbData.gifts.forEach(g => (boxes[g.box] = boxes[g.box] || []).push(g));
   const names = Object.keys(boxes);
   if (!boxes[gbSel]) gbSel = names[0] || '';
-  setH($('#gbBoxes'), names.map(n => `<button type="button" class="btn ${n === gbSel ? 'pri' : ''}" style="flex:0 0 auto" data-box="${esc(n)}">🎁 <bdi>${esc(n)}</bdi> (${boxes[n].length})</button>`).join(''));
+  setH($('#gbBoxes'), names.map(n => `<button type="button" class="btn ${n === gbSel ? 'pri' : ''}" style="flex:0 0 auto" data-box="${esc(n)}"><svg class="ic"><use href="#i-nav-gift"/></svg> <bdi>${esc(n)}</bdi> (${boxes[n].length})</button>`).join(''));
   setH($('#gbList'), gbSel ? boxes[gbSel].map(g => `<div data-key="${esc([g.uid, g.gift, g.gift_id, g.at].join())}" class="gift" tabindex="0" role="button" data-gift="${gbData.gifts.indexOf(g)}"><div class="g">${gIcon(g)}</div><b><bdi>${esc(g.gift)}</bdi></b><small class="ltr">#${+g.gift_id}</small>
       <div class="val">${(+g.value || 0).toLocaleString('en-US')}</div><small>تو ${+g.mine} تا · در کل ${+g.total} تا</small><small><bdi>${esc(g.name)}</bdi></small></div>`).join('') : '<div class="placeholder">هنوز گیفتی گرفته نشده.</div>');
 }
@@ -122,7 +122,7 @@ gbView.onclick = e => { if (e.target === gbView || e.target.closest('[data-close
 async function openGift(g){
   const u = '/api/emoji/' + g.emoji_id;
   const icon = g.emoji_kind === 'video' ? `<video class="em" src="${u}" autoplay loop muted playsinline></video>`
-    : g.emoji_kind === 'image' ? `<img class="em" src="${u}" alt="">` : `<span class="em">${g.emoji_kind ? '' : '🎁'}</span>`;
+    : g.emoji_kind === 'image' ? `<img class="em" src="${u}" alt="">` : `<span class="em">${g.emoji_kind ? '' : '<svg class="ic"><use href="#i-nav-gift"/></svg>'}</span>`;
   gbView.innerHTML = `<div><div class="big">${icon}</div><b><bdi>${esc(g.gift)}</bdi> <span class="ltr">#${+g.gift_id}</span></b>
     <small><bdi>${esc(g.box)}</bdi> · <bdi>${esc(g.name)}</bdi></small><small>ارزش: ${(+g.value || 0).toLocaleString('en-US')}</small>
     <small>تو ${+g.mine} تا · در کل ${+g.total} تا</small><button type="button" class="btn pri" data-close style="margin-top:12px">بستن</button></div>`;
@@ -134,7 +134,7 @@ async function openGift(g){
     if (!r.ok) throw 0;
     const data = await r.json();
     if (el.isConnected) gbAnim = lottie.loadAnimation({container: el, renderer: 'svg', loop: true, autoplay: true, animationData: data});
-  } catch { if (el.isConnected) el.textContent = '🎁'; }
+  } catch { if (el.isConnected) el.innerHTML = '<svg class="ic"><use href="#i-nav-gift"/></svg>'; }
 }
 ['#gbLead', '#gbList'].forEach(id => {
   const pick = e => { const t = e.target.closest('[data-gift]'); if (t && gbData.gifts[t.dataset.gift]){ e.preventDefault(); openGift(gbData.gifts[t.dataset.gift]); } };

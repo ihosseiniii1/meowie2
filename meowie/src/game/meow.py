@@ -42,7 +42,10 @@ async def probe_unlock(uid: int, client: TelegramClient, chat) -> None:
 
 async def meow_job(uid: int, client: TelegramClient, chat) -> None:
     s = ust(uid)
-    assert_may_send(uid, chat, "main")                  # «میو» only ever goes to the main group of the settings
+    scope = "main"                                      # «میو»: main group of the settings ...
+    if game_cid() is not None:                          # ... unless .activeALL chose another group
+        chat, scope = await game_ent(uid, client), "game"
+    assert_may_send(uid, chat, scope)
     sid = [0]
 
     async def pred(m) -> bool:

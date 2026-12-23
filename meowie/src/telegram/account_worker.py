@@ -43,7 +43,7 @@ async def _safe(uid: int, key: str, title: str, fn, *args) -> None:
         await notify(uid, f"🔒 «{esc(e.cmd)}» از سطح **{e.level}** باز میشه.\n🐾 فقط میو می‌کنم تا به سطح {e.level} برسم.")
     except GroupTooSmall as e:
         job_mark(uid, key, "retry")
-        if key == "g_at":                                  # the GARDEN group is too small -> pause it and repair the groups
+        if key == "g_at" and game_cid() is None:           # the GARDEN group is too small -> pause it and repair the groups
             _FAILS.pop(fk, None)
             s[key] = time.time() + 600
             _gg_mark_small(uid, e.need)

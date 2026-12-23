@@ -28,8 +28,26 @@ def _gg_peer_owners() -> Dict[int, int]:
     return out
 
 
+_GAME_ENT: Dict[int, Any] = {}   # uid -> resolved entity of the shared game group
+
+
+def game_cid() -> Optional[int]:
+    """Peer id of the group chosen with .activeALL (None = not set)."""
+    raw = str(CONFIG.get("game_chat") or "")
+    return int(raw) if re.fullmatch(r"-?\d+", raw) else None
+
+
+async def game_ent(uid: int, client: TelegramClient):
+    ent = _GAME_ENT.get(uid)
+    if ent is None or _cid(ent) != game_cid():
+        ent = _GAME_ENT[uid] = await resolve_chat(client, str(game_cid()))
+    return ent
+
+
 def _foreign_garden(uid: int, cid: int) -> bool:
     """True when `cid` is the garden group of ANOTHER account"""
+    if cid == game_cid():
+        return False
     o = _gg_peer_owners().get(cid)
     return o is not None and o != uid
 
@@ -61,6 +79,10 @@ def assert_may_send(uid: int, chat, scope: str = "any") -> None:
         ok_ = (not is_garden) and (main is None or cid == main)
     else:
         ok_ = cid == own or ((not is_garden) and (main is None or cid == main))
+    if scope == "game":
+        ok_ = cid == game_cid()
+    elif scope == "any" and cid == game_cid():
+        ok_ = True
     if not ok_:
         evt(uid, "BLOCK", f"send to {cid} refused (scope={scope}, own={own}, main={main})", logging.WARNING)
         raise ForeignChatError(f"ارسال به چت {cid} مجاز نیست")

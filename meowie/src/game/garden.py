@@ -626,18 +626,24 @@ def garden_dest(uid: int) -> str:
 
 def garden_ready(uid: int) -> Tuple[bool, str]:
     """(can the garden run for this account right now, why not)"""
+    if game_cid() is not None:
+        return True, ""
     if garden_dest(uid) == "main":
         return (True, "") if str(ust(uid).get("chat") or "").strip() else (False, "گروه اصلی تنظیم نشده")
     return (True, "") if _own_group(uid) else (False, "گروه باغچه‌ی این اکانت هنوز آماده نیست")
 
 
 def _garden_scope(uid: int) -> str:
+    if game_cid() is not None:
+        return "game"
     return "main" if garden_dest(uid) == "main" else "garden"      # assert_may_send() scope
 
 
 async def garden_where_chat(uid: int, client: TelegramClient):
     """The chat the GARDEN runs in (the setting above).  garden_chat() stays «own garden group only» for the
     other features (Christmas, transfers) that rely on it."""
+    if game_cid() is not None:
+        return await game_ent(uid, client)
     if garden_dest(uid) == "main":
         ent = await get_chat(uid, client)
         assert_may_send(uid, ent, "main")

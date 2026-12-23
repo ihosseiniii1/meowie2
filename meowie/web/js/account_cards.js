@@ -47,7 +47,7 @@ function cardSkel(a){
   return `<a class="acc" href="/accounts/${a.uid}">
     <span class="avw"><span class="av" data-f="av" style="background:linear-gradient(135deg,hsl(${h} 62% 56%),hsl(${(h + 45) % 360} 62% 44%))"></span><i class="dot" data-f="dot"></i></span>
     <span class="who"><span class="nm" data-f="nm"></span><span class="id ltr">${a.uid}</span></span>
-    <span class="gmark" data-f="gfull" title="جای گیفت‌ها پر است" hidden>🎁</span>
+    <span class="gmark" data-f="gfull" title="جای گیفت‌ها پر است" hidden><svg class="ic"><use href="#i-nav-gift"/></svg></span>
     <span class="pill" data-f="pill"></span><i class="go"></i></a>`;
 }
 

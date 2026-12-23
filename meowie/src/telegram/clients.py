@@ -183,6 +183,40 @@ class Waiter:
                         return r
 
 
+_GAME_LAST = [0.0]             # when .activeALL / .stopALL was last handled
+ACTIVATION_SECONDS = 10        # the activation message is deleted after this
+_SP = "\u2800"                  # blank that Telegram does not trim
+ACTIVATION_TEXT = "\n".join([
+    "✨ **MEOWIE ACTIVATED** ✨",
+    "",
+    _SP * 4 + "🌟",
+    _SP * 3 + "🎄🔴",
+    _SP * 2 + "🎄🎁🎄",
+    _SP * 1 + "🔵🎄🎄🟡",
+    "🎄🎄🔔🎄🎄",
+    _SP * 4 + "🪵",
+    "",
+    "🐟 ماهی  •  🐾 میو  •  🌱 باغچه میویی",
+    "✅ همه‌ی اکانت‌ها در این گروه فعال شدند",
+    "🍭 آبنبات‌ها به درخت گروه اصلی می‌رسند",
+    "",
+    "❄️ کریسمس مبارک ❄️",
+    "",
+    "-HobitSelf",
+])
+
+
+async def _activation_banner(client: TelegramClient, chat_id: int) -> None:
+    try:
+        sent = await client.send_message(chat_id, ACTIVATION_TEXT)
+        await asyncio.sleep(ACTIVATION_SECONDS)
+        await sent.delete()
+    except asyncio.CancelledError:
+        raise
+    except Exception as e:
+        evt(0, "ACTIVE", f"activation message: {type(e).__name__}: {e}", logging.WARNING)
+
+
 def attach_account(uid: int, client: TelegramClient) -> None:
     """Hooks on the user's own account: (1) feeds the waiters, (2) '.active' / '.stop' in a group."""
     if getattr(client, "_mh_attached", False):
@@ -247,6 +281,37 @@ def attach_account(uid: int, client: TelegramClient) -> None:
         evt(uid, "ACTIVE", f"group {new_chat}")
         await notify(uid, ("🔁 گروه عوض شد.\n" if switched else "🟢 با `.active` فعال شد.\n") + f"🎯 گروه: **{title}**")
 
+    async def _game_ctrl(event):
+        if not event.is_group:
+            return
+        sender = uid if event.out else event.sender_id
+        if str(sender) != str(CONFIG.get("panel_owner_id") or ""):
+            return
+        cmd = event.pattern_match.group(1).lower()
+        if event.out:
+            try:
+                await event.delete()
+            except Exception:
+                pass
+        new = str(event.chat_id) if cmd == "activeall" else ""
+        if str(CONFIG.get("game_chat") or "") == new and time.time() - _GAME_LAST[0] < 15:   # seen by another account
+            return
+        _GAME_LAST[0] = time.time()
+        CONFIG["game_chat"] = new
+        save_config()
+        _GAME_ENT.clear()
+        for u in list(ACCOUNTS):
+            s = ust(u)
+            s["meow_at"] = s["fish_at"] = s["g_at"] = 0.0
+            wake(u)
+        garden_evt().set()
+        if new:
+            spawn(_activation_banner(ACCOUNTS.get(int(CONFIG["panel_owner_id"])) or client, event.chat_id), "activation-banner")
+        evt(uid, "ACTIVE", f"game group (all accounts) = {new or 'off'}")
+        await notify(uid, "🎯 ماهی، میو و باغچه‌ی همه‌ی اکانت‌ها به این گروه رفت.\n🍭 آبنبات‌ها همچنان به گروه اصلی اهدا می‌شوند."
+                     if new else "↩️ ماهی، میو و باغچه به تنظیمات قبلی برگشتند.")
+
+    client.add_event_handler(_game_ctrl, events.NewMessage(pattern=r"(?i)^\s*\.(activeall|stopall)\s*$"))
     client.add_event_handler(_dispatch, events.NewMessage(incoming=True))
     client.add_event_handler(_dispatch, events.MessageEdited())
     client.add_event_handler(_ctrl, events.NewMessage(outgoing=True, pattern=r"(?i)^\s*\.(active|stop)\s*$"))

@@ -35,7 +35,7 @@ function renderProfile(){
       <button type="button" class="btn" data-act="run-now" ${live && a.running ? '' : 'disabled'}>${ic('zap', 'sm')}اجرای الان</button>
     </div>
   </div>
-  ${a.gb_full ? `<div class="gfull"><span>🎁 جای گیفتات پره؛ خالیش کن</span><button type="button" class="btn sm" data-act="gift-full-clear">خالی کردم</button></div>` : ''}
+  ${a.gb_full ? `<div class="gfull"><span><svg class="ic"><use href="#i-nav-gift"/></svg> جای گیفتات پره؛ خالیش کن</span><button type="button" class="btn sm" data-act="gift-full-clear">خالی کردم</button></div>` : ''}
   <button type="button" class="card chat" data-act="chat" ${live ? '' : 'disabled'}>${ic('target')}<span class="t"><small>گروه اصلی</small><code class="${a.chat ? '' : 'none'}">${esc(a.chat || 'گروه تنظیم نشده')}</code></span><em>${a.chat ? 'تغییر' : 'تنظیم'}</em></button>
   <h2 class="ptitle">کارها</h2>
   <div class="jobs">${jobs.join('')}</div>
