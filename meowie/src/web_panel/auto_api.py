@@ -4,7 +4,7 @@ AUTO_CHOICES = {"fish_where": ("auto", "main", "own"), "fish_catch": ("none", "s
 
 
 def auto_config() -> dict:
-    keys = ("fish_enabled", "fish_text", "meow_enabled", "meow_text", *AUTO_INTS, *AUTO_CHOICES)
+    keys = ("fish_enabled", "fish_text", "meow_enabled", "meow_text", "fish_bait", *AUTO_INTS, *AUTO_CHOICES)
     return {k: CONFIG.get(k) for k in keys}
 
 
@@ -34,7 +34,7 @@ async def h_auto_set(request: web.Request) -> web.Response:
             new[k] = str(d[k]).strip()[:100]
             if not new[k]:
                 return fail("متن دستور خالی است")
-    for k in ("fish_enabled", "meow_enabled"):
+    for k in ("fish_enabled", "meow_enabled", "fish_bait"):
         if k in d:
             new[k] = bool(d[k])
     kind = d.get("kind") if d.get("kind") in ("fish", "meow") else None

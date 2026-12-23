@@ -47,7 +47,7 @@ CONFIG: Dict[str, Any] = {
     "cmd_text": _env_str("CMD_TEXT", "کریسمس میویی"),
     "meow_text": _env_str("MEOW_TEXT", "میو"),
     "fish_enabled": False, "fish_text": "ماهی", "fish_after": 10, "fish_extra": 2, "fish_retry": 60,
-    "fish_where": "main", "fish_where_rev": 1, "fish_catch": "none", "meow_enabled": True,
+    "fish_where": "main", "fish_where_rev": 1, "fish_catch": "none", "fish_bait": True, "meow_enabled": True,
     "snow_fallback": _env_int("SNOW_FALLBACK", 3600),
     "garden_enabled": _env_bool("GARDEN_ENABLED", True),   # باغچه میویی: خرید بذر / کاشتن / برداشت
     "garden_text": _env_str("GARDEN_TEXT", "باغچه میویی"),
