@@ -86,7 +86,7 @@ async function copyText(text){
 
 /* ---------- api: every request has its own timeout, one silent retry for transient drops
    (half-open mobile / Wi-Fi / proxy), then a readable Persian error ---------- */
-const NO_SERVER = 'سرور پنل جواب نمی‌دهد. مطمئن شو برنامه در حال اجراست و صفحه را از آدرس سرور باز کرده‌ای (نه با دوبار کلیک روی index.html).';
+const NO_SERVER = () => t('no_server');
 async function _fetchOnce(path, opts, ms){
   const c = new AbortController();
   const t = setTimeout(() => c.abort(new DOMException('timeout', 'TimeoutError')), ms);
@@ -101,11 +101,11 @@ async function api(path, method = 'GET', body, raw){
   try { r = await _fetchOnce(path, opts, 12000); }
   catch(e){                                                    /* one retry: only network-level failures */
     try { r = await _fetchOnce(path, opts, 20000); }
-    catch { throw new Error(NO_SERVER); }
+    catch { throw new Error(NO_SERVER()); }
   }
   if (r.status === 401 && path !== '/api/auth/login'){ showLogin(); throw new Error('unauthorized'); }
-  let j; try { j = await r.json(); } catch { j = {ok:false, error:NO_SERVER}; }
-  if (!j.ok) throw new Error(j.error || 'خطا');
+  let j; try { j = await r.json(); } catch { j = {ok:false, error:NO_SERVER()}; }
+  if (!j.ok) throw new Error(j.error || t('api_err'));
   return j;
 }
 
@@ -134,8 +134,8 @@ function applyRole(role){
   PAGES = isViewer() ? ['collection'] : OWNER_PAGES;
   $$('.vw-only').forEach(e => e.hidden = !isViewer());
   if (isViewer()){
-    $('#gbTitle').textContent = 'گیفت‌ها';
-    $('#gbSub').textContent = 'لیدربرد ارزش گیفت‌ها و گیفت باکس میویی (فقط مشاهده). روی هر گیفت بزن تا ببینی.';
+    $('#gbTitle').textContent = t('viewer_title');
+    $('#gbSub').textContent = t('viewer_sub');
   }
 }
 function go(p){ if (location.pathname !== '/' + p) history.pushState(null, '', '/' + p); route(); }
@@ -170,15 +170,13 @@ $$('#nav a').forEach(a => {
 window.addEventListener('popstate', route); window.addEventListener('hashchange', route);
 
 /* ---------- command palette (Ctrl+K / ⌘K): jump to any page or account without touching the mouse ---------- */
-const PAL_TITLES = {accounts:'اکانت‌ها', transfer:'انتقال پوینت', ggroups:'گروه‌های باغچه', tree:'درخت گروه',
-  gift:'گیفت باکس', collection:'کالکشن گیفت‌ها', fish:'ماهی', meow:'میو', admin:'ادمین (مشاهده‌گر)',
-  system:'منابع سرور', logs:'لاگ زنده', backup:'بکاپ و سشن', settings:'تنظیمات', cores:'هسته‌ها (COREs)'};
+/* page titles come from the nav keys: one source for both the sidebar and the palette */
 const pal = document.createElement('div');
 pal.id = 'pal'; pal.hidden = true;
 pal.innerHTML = `<div class="palbox" role="dialog" aria-label="جستجوی سریع">
-  <div class="palin">${ic('search')}<input id="palQ" placeholder="برو به صفحه یا اکانت…  (نام، آیدی، شماره)" autocomplete="off" spellcheck="false"></div>
+  <div class="palin">${ic('search')}<input id="palQ" placeholder="برو به صفحه یا اکانت…  (نام، آیدی، شماره)" data-ip="pal_ph" autocomplete="off" spellcheck="false"></div>
   <div class="pallist" id="palList"></div>
-  <div class="palfoot"><span><b>↑↓</b> انتخاب</span><span><b>Enter</b> باز کردن</span><span><b>Esc</b> بستن</span></div></div>`;
+  <div class="palfoot"><span><b>↑↓</b> <span data-i="pal_key_sel">انتخاب</span></span><span><b>Enter</b> <span data-i="pal_key_open">باز کردن</span></span><span><b>Esc</b> <span data-i="pal_key_close">بستن</span></span></div></div>`;
 document.body.appendChild(pal);
 let palOpen_ = false, palSel = 0, palRows = [];
 function palClose(){ pal.hidden = true; palOpen_ = false; pal.classList.remove('in'); $('#palBtn')?.classList.remove('on'); pal.querySelector('#palQ').value = ''; }
@@ -191,14 +189,14 @@ function palRender(){
   const q = pal.querySelector('#palQ').value.trim().toLowerCase();
   const hit = s => !q || String(s ?? '').toLowerCase().includes(q);
   palRows = [];
-  if (!isViewer()) for (const p of PAGES) if (hit(PAL_TITLES[p]) || hit(p)) palRows.push({kind:'page', id:p, t:PAL_TITLES[p] || p, icn:palIcon(p), tag:'صفحه'});
+  if (!isViewer()) for (const p of PAGES){ const ttl = t('nav_' + p); if (hit(ttl) || hit(p)) palRows.push({kind:'page', id:p, t:ttl || p, icn:palIcon(p), tag:t('pal_page')}); }
   for (const a of accs) if (hit(a.name) || hit(a.uid) || hit(a.phone) || hit(a.chat))
-    palRows.push({kind:'acc', id:a.uid, t:a.name || ('اکانت ' + a.uid), icn:'users', tag:'اکانت', sub:String(a.uid)});
+    palRows.push({kind:'acc', id:a.uid, t:a.name || (t('pal_acc') + ' ' + a.uid), icn:'users', tag:t('pal_acc'), sub:String(a.uid)});
   palRows = palRows.slice(0, 12);
   palSel = Math.min(palSel, Math.max(0, palRows.length - 1));
   pal.querySelector('#palList').innerHTML = palRows.map((r, i) =>
     `<button type="button" class="${i === palSel ? 'on' : ''}" data-i="${i}">${ic(r.icn, 'sm')}<span class="t">${esc(r.t)}</span><small>${r.sub ? `<bdi class="ltr">${esc(r.sub)}</bdi> · ` : ''}${r.tag}</small>${ic('chev', 'sm go')}</button>`).join('')
-    || '<div class="palempty">چیزی پیدا نشد</div>';
+    || `<div class="palempty">${t('pal_empty')}</div>`;
 }
 const palIcon = p => ({accounts:'users', fish:'nav-fish', meow:'paw', transfer:'nav-transfer', logs:'nav-logs', backup:'nav-backup', settings:'nav-settings', system:'zap', cores:'refresh', tree:'tree', gift:'nav-gift', collection:'nav-gift', ggroups:'nav-ggroups', admin:'shield'})[p] || 'search';
 function palShow(){

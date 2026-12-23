@@ -29,13 +29,13 @@ function showMenu(btn, html, onPick){
 }
 
 async function doAct(uid, act, body = {}){
-  try { await api(`/api/accounts/${uid}/${act}`, 'POST', body); toast('انجام شد'); }
+  try { await api(`/api/accounts/${uid}/${act}`, 'POST', body); toast(t('done_msg')); }
   catch(err){ toast(err.message, true); }
   refresh();
 }
 async function deleteAcc(uid, acc){
-  const v = await ask({title:`حذف «${acc.name || uid}»؟`, text:'قبل از حذف می‌توانی از سشن بکاپ بگیری (منوی ⋯ › دانلود سشن).',
-    actions:[{label:'حذف و خروج کامل از تلگرام (Log out)', value:'term', cls:'bad'}, {label:'فقط حذف از پنل (سشن در تلگرام بماند)', value:'keep'}, {label:'انصراف', value:null, cls:'ghost'}]});
+  const v = await ask({title:tf('del_title', {name: acc.name || uid}), text:t('del_text'),
+    actions:[{label:t('del_term'), value:'term', cls:'bad'}, {label:t('del_keep'), value:'keep'}, {label:t('cancel'), value:null, cls:'ghost'}]});
   if (!v) return;
   await doAct(uid, 'delete', {terminate: v === 'term'});
   if (page === 'profile') go('accounts');
@@ -47,11 +47,11 @@ $('#grid').addEventListener('click', e => {
 
 /* ---------- bulk actions (one menu) ---------- */
 async function bulk(action, label, extra = {}){
-  if (!accs.length) return toast('اکانتی وجود ندارد', true);
+  if (!accs.length) return toast(t('no_accounts'), true);
   try {
     const j = await api('/api/bulk', 'POST', Object.assign({action}, extra));
     const bad = Object.keys(j.errors).length;
-    toast(bad ? `${label}: ${j.total - bad} موفق، ${bad} خطا` : `${label}: ${j.total} اکانت`, !!bad);
+    toast(bad ? tf('bulk_done', {lbl: label, ok: j.total - bad, bad}) : tf('bulk_done_all', {lbl: label, total: j.total}), !!bad);
     Object.entries(j.errors).forEach(([u, m]) => addLogLine({t: Date.now() / 1000, lvl:'E', uid:+u, msg: label + ': ' + m}));
     return j;
   } catch(e){ toast(e.message, true); }
@@ -61,15 +61,15 @@ $('#bBulk').onclick = e => {
   if (!pop.hidden) return closePop();
   const gOn = accs.some(a => a.garden_on);
   showMenu($('#bBulk'), `
-    <button data-m="start">${ic('play', 'sm')}شروع همه</button>
-    <button data-m="stop" class="danger">${ic('stop', 'sm')}توقف همه</button>
+    <button data-m="start">${ic('play', 'sm')}${t('bulk_start')}</button>
+    <button data-m="stop" class="danger">${ic('stop', 'sm')}${t('bulk_stop')}</button>
     <hr>
-    <button data-m="garden">${ic('leaf', 'sm')}${gOn ? 'خاموش کردن باغچه‌ی همه' : 'روشن کردن باغچه‌ی همه'}</button>
-    <button data-m="group">${ic('target', 'sm')}گروه و جوین برای همه…</button>`, async m => {
-    if (m === 'start') bulk('start', 'شروع');
-    else if (m === 'garden') bulk(gOn ? 'garden-off' : 'garden-on', 'باغچه');
+    <button data-m="garden">${ic('leaf', 'sm')}${gOn ? t('bulk_garden_off') : t('bulk_garden_on')}</button>
+    <button data-m="group">${ic('target', 'sm')}${t('bulk_group')}</button>`, async m => {
+    if (m === 'start') bulk('start', t('bulk_lbl_start'));
+    else if (m === 'garden') bulk(gOn ? 'garden-off' : 'garden-on', t('bulk_lbl_garden'));
     else if (m === 'group') go('settings');
-    else if (m === 'stop' && await ask({title:'توقف همه‌ی اکانت‌ها؟', text:'کار همه‌ی اکانت‌های در حال اجرا متوقف می‌شود.', actions:[{label:'بله، متوقف کن', value:true, cls:'bad'}, {label:'انصراف', value:null, cls:'ghost'}]})) bulk('stop', 'توقف');
+    else if (m === 'stop' && await ask({title:t('stop_all_title'), text:t('stop_all_text'), actions:[{label:t('stop_all_yes'), value:true, cls:'bad'}, {label:t('cancel'), value:null, cls:'ghost'}]})) bulk('stop', t('bulk_lbl_stop'));
   });
 };
 
@@ -84,16 +84,16 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape'){ closePop();
 let chatTarget = null;
 function openChat(uid, name){
   chatTarget = uid; $('#chatErr').textContent = '';
-  $('#chatTitle').innerHTML = ic('target') + `گروه — ${esc(name || uid)}`;
+  $('#chatTitle').innerHTML = ic('target') + esc(tf('chat_of', {name: name || uid}));
   $('#chatIn').value = ''; openM('#mChat'); setTimeout(() => $('#chatIn').focus(), 50);
 }
 $('#chatOk').onclick = async () => {
   const chat = $('#chatIn').value.trim(), start = $('#chatStart').checked;
-  if (!chat){ $('#chatErr').textContent = 'گروه را وارد کن'; return; }
+  if (!chat){ $('#chatErr').textContent = t('chat_required'); return; }
   $('#chatOk').disabled = true; $('#chatErr').textContent = '';
   try {
     const j = await api(`/api/accounts/${chatTarget}/chat`, 'POST', {chat, start});
-    toast('گروه تنظیم شد: ' + j.title);
+    toast(tf('chat_ok', {title: j.title}));
     closeM($('#mChat')); refresh();
   } catch(e){ $('#chatErr').textContent = e.message; }
   $('#chatOk').disabled = false;

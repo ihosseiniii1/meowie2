@@ -59,7 +59,7 @@ morphHooks.after = el => el.querySelectorAll('[data-still]').forEach(n => { if (
 
 /* ---------- page: collection (gift boxes) ---------- */
 let gbData = {gifts: [], job: null}, gbSel = '', gbTag = '', gbBusy = false;
-const GB_ST = {queued:'در صف', run:'در حال انجام…', done:'گرفته شد', skip:'رد شد', error:'خطا'};
+const GB_ST = () => ({queued:t('gb_st_queued'), run:t('gb_st_run'), done:t('gb_st_done'), skip:t('gb_st_skip'), error:t('gb_st_error')});
 async function loadCollection(){
   if (gbBusy) return;
   gbBusy = true;
@@ -79,34 +79,34 @@ function renderGbActions(){
   const sel = $('#gbAcc'), sig = accs.map(a => a.uid + ':' + a.name).join(',');
   if (sel.dataset.sig !== sig){
     const cur = sel.value; sel.dataset.sig = sig;
-    sel.innerHTML = '<option value="0">همه‌ی اکانت‌های آنلاین</option>' + accs.map(a => `<option value="${a.uid}">${esc(a.name || a.uid)}</option>`).join('');
+    sel.innerHTML = `<option value="0">${t('gift_all_online')}</option>` + accs.map(a => `<option value="${a.uid}">${esc(a.name || a.uid)}</option>`).join('');
     sel.value = [...sel.options].some(o => o.value === cur) ? cur : '0';
   }
   const job = gbData.job, busy = !!job && !job.done;
   $('#gbGo').disabled = busy; $('#gbCheck').disabled = busy; $('#gbCancel').hidden = !busy;
   const nc = +gbData.capped || 0;
   $('#gbCap').hidden = $('#gbCapReset').hidden = !nc;
-  $('#gbCap').textContent = `${nc} اکانت به سقف خرید رسیده‌اند و دیگر چک نمی‌شوند.`;
+  $('#gbCap').textContent = tf('gift_cap', {n: nc});
   const JOB_CLS = {done:'done', error:'error', run:'waiting'};
-  setH($('#gbJob'), (job ? job.items : []).map(i => `<div data-key="${i.uid}" class="trow ${JOB_CLS[i.status] || ''}"><span><b>${esc(i.name)}</b><div class="hint" style="margin:0">${esc(i.msg)}</div></span><span class="s">${GB_ST[i.status] || esc(i.status)}</span></div>`).join(''));
+  setH($('#gbJob'), (job ? job.items : []).map(i => `<div data-key="${i.uid}" class="trow ${JOB_CLS[i.status] || ''}"><span><b>${esc(i.name)}</b><div class="hint" style="margin:0">${esc(i.msg)}</div></span><span class="s">${GB_ST()[i.status] || esc(i.status)}</span></div>`).join(''));
 }
 function renderGbLists(){
   $('#gbIcons').textContent = gbData.icons || '';
   const rank = [...gbData.gifts].sort((a, b) => (+b.value || 0) - (+a.value || 0) || (+a.at || 0) - (+b.at || 0));
   const medal = ['🥇', '🥈', '🥉'], sum = rank.reduce((t, g) => t + (+g.value || 0), 0);
-  $('#gbLeadSum').textContent = rank.length ? `${rank.length} گیفت · مجموع ارزش ${short(sum)} · از با‌ارزش‌ترین تا کم‌ارزش‌ترین` : '';
-  setH($('#gbStats'), tile('folder', 'تعداد گیفت‌ها', rank.length) + tile('zap', 'مجموع ارزش', short(sum), 'gold')
-    + tile('target', 'باارزش‌ترین', short(rank[0]?.value), 'ok') + tile('users', 'اکانت‌های دارای گیفت', new Set(rank.map(g => g.uid)).size));
+  $('#gbLeadSum').textContent = rank.length ? tf('col_sum', {n: rank.length, sum: short(sum)}) : '';
+  setH($('#gbStats'), tile('folder', t('col_t_count'), rank.length) + tile('zap', t('col_t_value'), short(sum), 'gold')
+    + tile('target', t('col_t_best'), short(rank[0]?.value), 'ok') + tile('users', t('col_t_owners'), new Set(rank.map(g => g.uid)).size));
   setH($('#gbLead'), rank.length ? rank.map((g, i) => `<div data-key="${esc([g.uid, g.gift, g.gift_id, g.at].join())}" class="rank ${i < 3 ? 'top3' : ''}" tabindex="0" role="button" data-gift="${gbData.gifts.indexOf(g)}"><span class="no">${medal[i] || i + 1}</span>
       ${gIcon(g)}<div class="mid"><b><bdi>${esc(g.gift)}</bdi> <span class="hint ltr">#${+g.gift_id}</span></b><small><bdi>${esc(g.box)}</bdi> · <bdi>${esc(g.name)}</bdi></small></div>
-      <span class="val">${short(g.value)}</span></div>`).join('') : '<div class="placeholder">هنوز گیفتی گرفته نشده.</div>');
+      <span class="val">${short(g.value)}</span></div>`).join('') : `<div class="placeholder">${t('col_none')}</div>`);
   const boxes = {};
   gbData.gifts.forEach(g => (boxes[g.box] = boxes[g.box] || []).push(g));
   const names = Object.keys(boxes);
   if (!boxes[gbSel]) gbSel = names[0] || '';
   setH($('#gbBoxes'), names.map(n => `<button type="button" class="btn ${n === gbSel ? 'pri' : ''}" style="flex:0 0 auto" data-box="${esc(n)}"><svg class="ic"><use href="#i-nav-gift"/></svg> <bdi>${esc(n)}</bdi> (${boxes[n].length})</button>`).join(''));
   setH($('#gbList'), gbSel ? boxes[gbSel].map(g => `<div data-key="${esc([g.uid, g.gift, g.gift_id, g.at].join())}" class="gift" tabindex="0" role="button" data-gift="${gbData.gifts.indexOf(g)}"><div class="g">${gIcon(g)}</div><b><bdi>${esc(g.gift)}</bdi></b><small class="ltr">#${+g.gift_id}</small>
-      <div class="val">${short(g.value)}</div><small>تو ${+g.mine} تا · در کل ${+g.total} تا</small><small><bdi>${esc(g.name)}</bdi></small></div>`).join('') : '<div class="placeholder">هنوز گیفتی گرفته نشده.</div>');
+      <div class="val">${short(g.value)}</div><small>${tf('col_mine_total', {mine: +g.mine, total: +g.total})}</small><small><bdi>${esc(g.name)}</bdi></small></div>`).join('') : `<div class="placeholder">${t('col_none')}</div>`);
 }
 /* Telegram-like viewer: the only place where a gift is animated; the player is destroyed on close */
 const gbView = document.body.appendChild(Object.assign(document.createElement('dialog'), {id: 'gbView'}));
@@ -124,8 +124,8 @@ async function openGift(g){
   const icon = g.emoji_kind === 'video' ? `<video class="em" src="${u}" autoplay loop muted playsinline></video>`
     : g.emoji_kind === 'image' ? `<img class="em" src="${u}" alt="">` : `<span class="em">${g.emoji_kind ? '' : '<svg class="ic"><use href="#i-nav-gift"/></svg>'}</span>`;
   gbView.innerHTML = `<div><div class="big">${icon}</div><b><bdi>${esc(g.gift)}</bdi> <span class="ltr">#${+g.gift_id}</span></b>
-    <small><bdi>${esc(g.box)}</bdi> · <bdi>${esc(g.name)}</bdi></small><small>ارزش: <bdi>${short(g.value)}</bdi>${+g.value >= 1e6 ? ` <bdi>(${(+g.value).toLocaleString('en-US')})</bdi>` : ''}</small>
-    <small>تو ${+g.mine} تا · در کل ${+g.total} تا</small><button type="button" class="btn pri" data-close style="margin-top:12px">بستن</button></div>`;
+    <small><bdi>${esc(g.box)}</bdi> · <bdi>${esc(g.name)}</bdi></small><small>${t('gift_value')}<bdi>${short(g.value)}</bdi>${+g.value >= 1e6 ? ` <bdi>(${(+g.value).toLocaleString('en-US')})</bdi>` : ''}</small>
+    <small>${tf('col_mine_total', {mine: +g.mine, total: +g.total})}</small><button type="button" class="btn pri" data-close style="margin-top:12px">${t('close')}</button></div>`;
   gbView.showModal();
   if (g.emoji_kind !== 'lottie' || !window.lottie) return;
   const el = gbView.querySelector('span.em');
@@ -144,22 +144,22 @@ async function openGift(g){
 $('#gbBoxes').onclick = e => { const b = e.target.closest('[data-box]'); if (b){ gbSel = b.dataset.box; renderCollection(); } };
 $('#gbGo').onclick = async () => {
   $('#gbGo').disabled = true;
-  try { await api('/api/giftbox', 'POST', {uid: +$('#gbAcc').value, force: $('#gbForce').checked}); toast('شروع شد'); }
+  try { await api('/api/giftbox', 'POST', {uid: +$('#gbAcc').value, force: $('#gbForce').checked}); toast(t('gb_start')); }
   catch(e){ toast(e.message, true); $('#gbGo').disabled = false; }
   loadCollection();
 };
 $('#gbCheck').onclick = async () => {
   $('#gbGo').disabled = $('#gbCheck').disabled = true;
-  try { await api('/api/giftbox', 'POST', {uid: +$('#gbAcc').value, mode: 'check', full: $('#gbFull').checked}); toast('چک پیوی ربات‌ها شروع شد'); }
+  try { await api('/api/giftbox', 'POST', {uid: +$('#gbAcc').value, mode: 'check', full: $('#gbFull').checked}); toast(t('gb_check_start')); }
   catch(e){ toast(e.message, true); $('#gbGo').disabled = $('#gbCheck').disabled = false; }
   loadCollection();
 };
 $('#gbCapReset').onclick = async () => {
-  const sel = $('#gbAcc'), who = +sel.value ? `«${sel.selectedOptions[0].textContent}»` : 'همه‌ی اکانت‌ها';
-  if (!await ask({title:`پاک کردن سقف خرید ${who}؟`, text:'تا بررسی دوباره‌ی فروشگاه از لیست «درخت گروه» بیرون می‌روند. فقط وقتی سقف واقعاً تازه شده (مثلاً رویداد جدید) این کار را بکن.',
-    actions:[{label:'بله، پاک کن', value:true, cls:'bad'}, {label:'انصراف', value:null, cls:'ghost'}]})) return;
-  try { const r = await api('/api/giftbox/reset-cap', 'POST', {uid: +$('#gbAcc').value}); toast(`${r.reset} اکانت پاک شد`); loadCollection(); }
+  const sel = $('#gbAcc'), who = +sel.value ? `«${sel.selectedOptions[0].textContent}»` : t('capreset_all');
+  if (!await ask({title:tf('capreset_title', {who}), text:t('capreset_text'),
+    actions:[{label:t('capreset_yes'), value:true, cls:'bad'}, {label:t('cancel'), value:null, cls:'ghost'}]})) return;
+  try { const r = await api('/api/giftbox/reset-cap', 'POST', {uid: +$('#gbAcc').value}); toast(tf('capreset_done', {n: r.reset})); loadCollection(); }
   catch(e){ toast(e.message, true); }
 };
-$('#gbCancel').onclick = async () => { try { await api('/api/giftbox/cancel', 'POST'); toast('لغو شد'); } catch(e){ toast(e.message, true); } };
+$('#gbCancel').onclick = async () => { try { await api('/api/giftbox/cancel', 'POST'); toast(t('gb_cancel_ok')); } catch(e){ toast(e.message, true); } };
 

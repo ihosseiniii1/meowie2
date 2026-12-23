@@ -4,27 +4,27 @@ function renderTree(){
   $('#nTree').textContent = list.length;
   if (page !== 'tree') return;
   const total = k => list.reduce((t, a) => t + (+a[k] || 0), 0);
-  setH($('#trStats'), tile('users', 'اکانت‌های واجد شرایط', `${list.length} از ${accs.length}`) + tile('folder', 'آبنبات خریده‌شده', short(total('candy_bought')))
-    + tile('zap', 'برف خرج‌شده', short(total('candy_spent'))) + tile('target', 'آبنبات اهداشده', short(total('tree_n')), 'ok'));
+  setH($('#trStats'), tile('users', t('tree_t_eligible'), tf('tree_t_of', {a: list.length, b: accs.length})) + tile('folder', t('tree_t_candy'), short(total('candy_bought')))
+    + tile('zap', t('tree_t_spent'), short(total('candy_spent'))) + tile('target', t('tree_t_donated'), short(total('tree_n')), 'ok'));
   $('#cdOn').checked = on;
   $('#cdNow').disabled = !on || !list.length;
   setH($('#cdList'), list.length ? list.map(a => {
     const run = a.running && a.status === 'online';
-    const when = !on ? 'خاموش' : !run ? 'متوقف' : `<b class="ltr" data-ts="${+a.candy_at || 0}">${fmtLeft(a.candy_at)}</b>`;
-    return `<div class="trow ${run && on ? 'done' : ''}"><span><b>${esc(a.name || a.uid)}</b><div class="hint" style="margin:0">برف ${a.snow_bal ?? '—'} · مانده ${a.candy_left ?? '—'} از ${a.candy_max ?? '—'} · خریده ${+a.candy_bought || 0} · اهدا ${+a.tree_n || 0} · سطح درخت ${+a.tree_level || 0}${a.candy_msg ? '<br>' + esc(a.candy_msg) : ''}</div></span><span class="s">${when}</span></div>`;
-  }).join('') : '<div class="placeholder">هنوز اکانتی ۳ خرید گیفتش را تمام نکرده.</div>');
+    const when = !on ? t('off_switch') : !run ? t('stopped') : `<b class="ltr" data-ts="${+a.candy_at || 0}">${fmtLeft(a.candy_at)}</b>`;
+    return `<div class="trow ${run && on ? 'done' : ''}"><span><b>${esc(a.name || a.uid)}</b><div class="hint" style="margin:0">${tf('tree_row', {snow: a.snow_bal ?? '—', left: a.candy_left ?? '—', max: a.candy_max ?? '—', bought: +a.candy_bought || 0, donated: +a.tree_n || 0, level: +a.tree_level || 0})}${a.candy_msg ? '<br>' + esc(a.candy_msg) : ''}</div></span><span class="s">${when}</span></div>`;
+  }).join('') : `<div class="placeholder">${t('tree_none')}</div>`);
 }
-$('#cdOn').onchange = async () => { try { await api('/api/candy', 'POST', {enabled: $('#cdOn').checked}); toast('ذخیره شد'); } catch(e){ toast(e.message, true); } refresh(); };
-$('#cdNow').onclick = async () => { try { const r = await api('/api/candy', 'POST', {now: true}); toast(r.total ? `${r.total} اکانت در صف خرید` : 'اکانت شروع‌شده‌ای نیست', !r.total); } catch(e){ toast(e.message, true); } };
+$('#cdOn').onchange = async () => { try { await api('/api/candy', 'POST', {enabled: $('#cdOn').checked}); toast(t('saved')); } catch(e){ toast(e.message, true); } refresh(); };
+$('#cdNow').onclick = async () => { try { const r = await api('/api/candy', 'POST', {now: true}); toast(r.total ? tf('candy_queued', {n: r.total}) : t('candy_none'), !r.total); } catch(e){ toast(e.message, true); } };
 
 /* ---------- page: admin (limited viewer, owner only) ---------- */
 let admState = {};
-const fmtWhen = t => t ? new Date(t * 1000).toLocaleString('fa-IR') : '—';
+const fmtWhen = ts => ts ? new Date(ts * 1000).toLocaleString(t.loc()) : '—';
 function renderAdmin(){
   const a = admState;
   $('#admOn').checked = !!a.enabled;
-  $('#admInfo').textContent = (a.has_password ? 'رمز ادمین ثبت شده است.' : 'هنوز رمزی برای ادمین ثبت نشده.')
-    + ` · وضعیت: ${a.enabled ? 'فعال' : 'غیرفعال'} · نشست باز: ${a.sessions || 0} · آخرین ورود: ${fmtWhen(a.last)}${a.ip ? ' (' + a.ip + ')' : ''}`;
+  $('#admInfo').textContent = (a.has_password ? t('admin_has_pw') : t('admin_no_pw'))
+    + ' · ' + tf('admin_state', {st: a.enabled ? t('admin_en') : t('admin_dis')}) + ' · ' + tf('admin_sess', {n: a.sessions || 0}) + ' · ' + tf('admin_last', {when: fmtWhen(a.last)}) + (a.ip ? ' (' + a.ip + ')' : '');
 }
 async function loadAdmin(){
   $('#admErr').textContent = '';
@@ -34,7 +34,7 @@ $('#admSave').onclick = async () => {
   $('#admErr').textContent = '';
   const pw = $('#admPw').value, body = {enabled: $('#admOn').checked};
   if (pw) body.password = pw;
-  try { admState = await api('/api/admin', 'POST', body); renderAdmin(); toast('ذخیره شد'); if (pw) $('#admPw').type = 'password'; }
+  try { admState = await api('/api/admin', 'POST', body); renderAdmin(); toast(t('saved')); if (pw) $('#admPw').type = 'password'; }
   catch(e){ $('#admErr').textContent = e.message; }
 };
 $('#admGen').onclick = async () => {
@@ -42,36 +42,36 @@ $('#admGen').onclick = async () => {
   crypto.getRandomValues(v);
   $('#admPw').type = 'text'; $('#admPw').value = [...v].map(x => al[x % al.length]).join('');
   const k = await copyText($('#admPw').value);          /* copied by itself, nothing to select by hand */
-  toast(k ? 'رمز ساخته و کپی شد؛ برای اعمال «ذخیره» را بزن' : 'رمز ساخته شد؛ برای اعمال «ذخیره» را بزن (کپی خودکار ممکن نشد)', !k);
+  toast(k ? t('pw_gen_ok') : t('pw_gen_nocopy'), !k);
 };
 $('#admCopy').onclick = async () => {
-  const v = $('#admPw').value; if (!v){ toast('رمزی برای کپی نیست', true); return; }
-  if (await copyText(v)) toast('کپی شد');
-  else { $('#admPw').select(); toast('کپی ممکن نشد؛ متن انتخاب شد، Ctrl+C بزن', true); }
+  const v = $('#admPw').value; if (!v){ toast(t('pw_none'), true); return; }
+  if (await copyText(v)) toast(t('copied_generic'));
+  else { $('#admPw').select(); toast(t('pw_copy_ctrl'), true); }
 };
 $('#admKick').onclick = async () => {
-  try { admState = await api('/api/admin/revoke', 'POST'); renderAdmin(); toast('نشست‌های ادمین بسته شد'); }
+  try { admState = await api('/api/admin/revoke', 'POST'); renderAdmin(); toast(t('admin_kick_ok')); }
   catch(e){ $('#admErr').textContent = e.message; }
 };
 
 /* ---------- garden location (own group / main group) ---------- */
 let gwData = null;
-const GW_NAME = {own: 'گروه خود اکانت', main: 'گروه اصلی'};
+const GW_NAME = () => ({own: t('gw_name_own'), main: t('gw_name_main')});
 function renderGW(){
   const j = gwData; if (!j) return;
   $$('#gwGlobal button').forEach(b => b.classList.toggle('pri', b.dataset.w === j.global));
   const c = j.counts;
-  $('#gwCounts').textContent = `اکانت‌های روشن: ${c.own} در گروه خودشان · ${c.main} در گروه اصلی` + (c.wait ? ` · ${c.wait} آماده نیست (گروه ناقص)` : '');
-  setH($('#gwList'), j.rows.map(r => `<div class="trow ${r.on && !r.ready ? 'error' : ''}"><span>${esc(r.name)}${r.on ? '' : ' <small class="s">(باغچه خاموش)</small>'}</span>`
+  $('#gwCounts').textContent = tf('gw_counts', {own: c.own, main: c.main}) + (c.wait ? tf('gw_counts_wait', {n: c.wait}) : '');
+  setH($('#gwList'), j.rows.map(r => `<div class="trow ${r.on && !r.ready ? 'error' : ''}"><span>${esc(r.name)}${r.on ? '' : ` <small class="s">${t('gg_garden_off_s')}</small>`}</span>`
     + `<span class="s">${r.ready ? '' : esc(r.why) + ' · '}<select data-gw="${r.uid}" style="min-width:150px">`
-    + ['', 'own', 'main'].map(v => `<option value="${v}"${v === r.override ? ' selected' : ''}>${v ? GW_NAME[v] : 'پیش‌فرض (' + GW_NAME[j.global] + ')'}</option>`).join('') + '</select></span></div>').join(''));
+    + ['', 'own', 'main'].map(v => `<option value="${v}"${v === r.override ? ' selected' : ''}>${v ? GW_NAME()[v] : tf('gw_default', {v: GW_NAME()[j.global]})}</option>`).join('') + '</select></span></div>').join(''));
 }
 async function loadGW(){
   try { gwData = await api('/api/garden/where'); renderGW(); } catch(e){ $('#gwErr').textContent = e.message; }
 }
 async function setGW(body){
   $('#gwErr').textContent = '';
-  try { gwData = await api('/api/garden/where', 'POST', body); renderGW(); toast(gwData.changed ? 'محل باغچه ذخیره شد' : 'بدون تغییر'); }
+  try { gwData = await api('/api/garden/where', 'POST', body); renderGW(); toast(gwData.changed ? t('gw_saved') : t('gw_same')); }
   catch(e){ $('#gwErr').textContent = e.message; }
 }
 $$('#gwGlobal button').forEach(b => b.onclick = () => setGW({global: b.dataset.w}));
@@ -98,9 +98,9 @@ function drawSpark(id, a, maxA, b, limAt){
 }
 const fmtUp = s => { const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60);
   /* compact: «3روز و 2ساعت» / «2ساعت و 5دقیقه» / «7دقیقه» — so the stat tile never wraps or overlaps */
-  if (d) return d + 'روز' + (h ? ' و ' + h + 'ساعت' : '');
-  if (h) return h + 'ساعت' + (m ? ' و ' + m + 'دقیقه' : '');
-  return Math.max(1, m) + 'دقیقه'; };
+  if (d) return d + t('up_d') + (h ? t('up_and') + h + t('up_h') : '');
+  if (h) return h + t('up_h') + (m ? t('up_and') + m + t('up_m') : '');
+  return Math.max(1, m) + t('up_m'); };
 const lvl = (p, w, b) => p >= b ? 'bad' : p >= w ? 'warn' : '';
 let sysT = null, sysBusy = false;
 function stopSys(){ clearInterval(sysT); sysT = null; }
@@ -115,37 +115,37 @@ function trendOf(vals, fmt){
   if (!vals || vals.length < 8) return '';
   const d = vals[vals.length - 1] - vals[0];
   if (Math.abs(d) < (fmt === 'pct' ? 0.5 : 1)) return '';
-  const s = (fmt === 'pct' ? (d > 0 ? '+' : '−') + Math.abs(d).toFixed(1) + '٪'
+  const s = (fmt === 'pct' ? (d > 0 ? '+' : '−') + Math.abs(d).toFixed(1) + t('pct')
     : (d > 0 ? '+' : '−') + fmtB(Math.abs(d)));
   return `<i class="trend ${d > 0 ? 'up' : 'dn'}"><svg class="ic sm"><use href="#i-chev"/></svg>${bdi(s)}</i>`;
 }
 function renderSys(j){
   const h = j.hist || [], m = j.mem || {}, lim = j.cpu_limit || 0;
   const mp = m.limit ? m.used / m.limit * 100 : 0, cp = lim ? j.cpu / lim * 100 : j.cpu;
-  setH($('#sCpu'), `${bdi((+j.cpu).toFixed(2) + '%')}${lim ? ' از ' + bdi(lim + '%') : ''}${trendOf(h.map(x => x.cpu), 'pct')}`);
-  $('#sCpuS').textContent = lim ? `سقف CPU سرور: ${lim}٪ یک هسته` : 'بدون سقف CPU';
+  setH($('#sCpu'), `${bdi((+j.cpu).toFixed(2) + '%')}${lim ? t('of_value') + bdi(lim + '%') : ''}${trendOf(h.map(x => x.cpu), 'pct')}`);
+  $('#sCpuS').textContent = lim ? tf('sys_cpu_lim', {lim}) : t('sys_cpu_free');
   $('#cCpu').className = 'card syscard ' + lvl(cp, 80, 100);
-  setH($('#sMem'), `${bdi(fmtB(m.used))} از ${bdi(fmtB(m.limit))}${trendOf(h.map(x => x.mem))}`);
-  $('#sMemS').innerHTML = `${mp.toFixed(0)}٪ ${m.limited ? 'از سقف رم' : 'از رم کل سیستم (سقفی تنظیم نشده)'} · پروسه‌ی پنل: ${bdi(fmtB(m.rss))}`;
+  setH($('#sMem'), `${bdi(fmtB(m.used))}${t('of_value')}${bdi(fmtB(m.limit))}${trendOf(h.map(x => x.mem))}`);
+  $('#sMemS').innerHTML = `${mp.toFixed(0)}${t('pct')} ${m.limited ? t('sys_mem_lim') : t('sys_mem_all')} · ${tf('sys_panel_proc', {v: bdi(fmtB(m.rss))})}`;
   $('#cMem').className = 'card syscard ' + lvl(mp, 80, 92);
   setH($('#sNet'), `${bdi(fmtB(j.rx_total))} / ${bdi(fmtB(j.tx_total))}`);
-  $('#sNetS').innerHTML = `${bdi('↓ ' + fmtB(j.rx_rate) + '/s')} · ${bdi('↑ ' + fmtB(j.tx_rate) + '/s')} (از شروع کانتینر)`;
+  $('#sNetS').innerHTML = `${bdi('↓ ' + fmtB(j.rx_rate) + '/s')} · ${bdi('↑ ' + fmtB(j.tx_rate) + '/s')} ${t('sys_net_from')}`;
   drawSpark('spCpu', h.map(x => x.cpu), Math.max(lim || 0, ...h.map(x => x.cpu), 1), null, lim || 0);
   drawSpark('spMem', h.map(x => x.mem), m.limit || 0, null, m.limited ? m.limit : 0);
   drawSpark('spNet', h.map(x => x.rx), 0, h.map(x => x.tx));
   const pf = j.perf || {};
-  setH($('#sysStats'), tile('clock', 'تأخیر حلقه‌ی برنامه', j.lag + ' ms', j.lag > 200 ? 'gold' : 'ok') + tile('users', 'اکانت آنلاین / کارگر', `${j.accounts} / ${j.workers}`)
-    + tile('zap', 'تسک‌های فعال', j.tasks) + tile('term', 'ترد / فایل باز', `${j.threads} / ${j.fds}`)
-    + tile('target', 'سرعت جواب بات', pf.panel_lat ? pf.panel_lat + ' s' : '—') + tile('refresh', 'تایپ تکراری / کل', `${pf.cmd_retyped || 0} / ${pf.cmd_sent || 0}`) + tile('zap', 'گیفت باکس: رد بدون پیام (برف / سقف)', `${pf.gb_skip_snow || 0} / ${pf.gb_skip_cap || 0}`)
-    + tile('clock', 'آپتایم پنل', fmtUp(j.uptime)));
+  setH($('#sysStats'), tile('clock', t('sys_t_lag'), j.lag + ' ms', j.lag > 200 ? 'gold' : 'ok') + tile('users', t('sys_t_workers'), `${j.accounts} / ${j.workers}`)
+    + tile('zap', t('sys_t_tasks'), j.tasks) + tile('term', t('sys_t_threads'), `${j.threads} / ${j.fds}`)
+    + tile('target', t('sys_t_botlat'), pf.panel_lat ? pf.panel_lat + ' s' : '—') + tile('refresh', t('sys_t_retype'), `${pf.cmd_retyped || 0} / ${pf.cmd_sent || 0}`) + tile('zap', t('sys_t_gbskip'), `${pf.gb_skip_snow || 0} / ${pf.gb_skip_cap || 0}`)
+    + tile('clock', t('sys_t_uptime'), fmtUp(j.uptime)));
   const lo = j.last_opt;
-  $('#sysOptR').innerHTML = lo ? `آخرین بهینه‌سازی (${lo.why === 'auto' ? 'خودکار' : 'دستی'}): پروسه ${bdi(fmtB(lo.rss_before))} ← ${bdi(fmtB(lo.rss_after))} · ${lo.objects} آبجکت · ${bdi(lo.ms + 'ms')}` : 'هنوز بهینه‌سازی انجام نشده.';
+  $('#sysOptR').innerHTML = lo ? tf('opt_last', {why: lo.why === 'auto' ? t('opt_auto_why') : t('opt_manual_why'), before: bdi(fmtB(lo.rss_before)), after: bdi(fmtB(lo.rss_after)), objects: lo.objects, ms: bdi(lo.ms + 'ms')}) : t('opt_never');
   /* one honest line about the overall health of the panel */
-  const bad = j.lag > 500 ? `حلقه‌ی برنامه کند است (${j.lag} ms)`
-    : m.limited && mp >= 92 ? 'رم نزدیک سقف است — «بهینه‌سازی رم» را بزن یا بهینه‌سازی خودکار را روشن کن'
-    : lim && cp >= 100 ? 'CPU روی سقف است — سقف هاستینگ را بالا ببر یا بار را کم کن' : '';
+  const bad = j.lag > 500 ? tf('health_lag', {ms: j.lag})
+    : m.limited && mp >= 92 ? t('health_mem')
+    : lim && cp >= 100 ? t('health_cpu') : '';
   $('#sysHealth').innerHTML = bad ? `<span class="bad">${ic('alert', 'sm')} ${esc(bad)}</span>`
-    : `<span class="ok">${ic('check', 'sm')} وضعیت خوب است — ${bdi((+j.cpu).toFixed(0) + '%')} CPU${lim ? ' از سقف ' + bdi(lim + '%') : ''} · ${bdi(mp.toFixed(0) + '%')} رم · تأخیر ${bdi(j.lag + ' ms')}</span>`;
+    : `<span class="ok">${ic('check', 'sm')} ${tf('health_ok', {cpu: bdi((+j.cpu).toFixed(0) + '%'), cpulim: lim ? tf('health_ok_lim', {lim: bdi(lim + '%')}) : '', mem: bdi(mp.toFixed(0) + '%'), lag: bdi(j.lag + ' ms')})}</span>`;
   if (document.activeElement !== $('#sysPct')) $('#sysPct').value = j.auto.pct;
   if (document.activeElement !== $('#sysAuto')) $('#sysAuto').checked = !!j.auto.enabled;
 }
@@ -154,14 +154,14 @@ $('#sysOpt').onclick = async () => {
   try {
     const r = (await api('/api/system/optimize', 'POST')).result;
     const d = r.rss_before - r.rss_after;
-    toast(d > 0 ? `${fmtB(d)} رم آزاد شد` : 'انجام شد؛ چیزی برای آزادسازی نبود');
+    toast(d > 0 ? tf('opt_freed', {v: fmtB(d)}) : t('opt_nothing'));
     await loadSys();
   } catch(e){ $('#sysErr').textContent = e.message; }
   b.disabled = false;
 };
 $('#sysAutoSave').onclick = async () => {
   $('#sysErr').textContent = '';
-  try { await api('/api/system/auto', 'POST', {enabled: $('#sysAuto').checked, pct: +$('#sysPct').value}); toast('ذخیره شد'); }
+  try { await api('/api/system/auto', 'POST', {enabled: $('#sysAuto').checked, pct: +$('#sysPct').value}); toast(t('saved')); }
   catch(e){ $('#sysErr').textContent = e.message; }
 };
 document.addEventListener('visibilitychange', () => {

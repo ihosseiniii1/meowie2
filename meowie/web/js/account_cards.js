@@ -1,23 +1,21 @@
 /* ---------- status ---------- */
 let proxy = {}, skew = 0, accs = [], cards = new Map(), settings = {}, status_transfer = null, features = {}, filter = 'all', query = '';
-const STATUS = {
-  online:['آنلاین','on'], reconnecting:['اتصال مجدد…','wait'], offline:['آفلاین (سشن لود نشد)','bad'], nosession:['سشن حذف شده','bad']
-};
+const STATUS = () => ({online:[t('online'),'on'], reconnecting:[t('reconnecting'),'wait'], offline:[t('offline_long'),'bad'], nosession:[t('nosession'),'bad']});
 const nowS = () => Date.now() / 1000 + skew;
 function fmtLeft(ts){
   const d = Math.ceil((ts || 0) - nowS());
-  if (!ts || d <= 0) return 'آماده';
+  if (!ts || d <= 0) return t('ready');
   const h = Math.floor(d / 3600), m = Math.floor(d % 3600 / 60), s = d % 60, p = n => String(n).padStart(2, '0');
   return (h ? h + ':' : '') + p(m) + ':' + p(s);
 }
 /* one rule for every job timer (cards + fish / meow pages): why it is not counting, else the countdown */
 function jobWhy(a, key){
   const own = key.split('_')[0];
-  if (!a.running) return 'متوقف';
-  if (a.status !== 'online') return 'آفلاین';
-  if ((own === 'meow' || own === 'fish') && (settings[own + '_enabled'] === false || a[own + '_on'] === false)) return 'خاموش';
-  if (['cal_at','snow_at','tree_at'].includes(key) && a.xmas_ok === false) return 'در انتظار سطح';
-  return (a.jobs || {})[key] === 'run' ? 'در حال اجرا…' : '';
+  if (!a.running) return t('stopped');
+  if (a.status !== 'online') return t('offline_short');
+  if ((own === 'meow' || own === 'fish') && (settings[own + '_enabled'] === false || a[own + '_on'] === false)) return t('off_switch');
+  if (['cal_at','snow_at','tree_at'].includes(key) && a.xmas_ok === false) return t('waiting_level');
+  return (a.jobs || {})[key] === 'run' ? t('running_ellipsis') : '';
 }
 function setTimer(el, a, key){
   const why = jobWhy(a, key);
@@ -26,11 +24,11 @@ function setTimer(el, a, key){
   setAttr(el, 'data-ts', String(+a[key] || 0)); setT(el, timerText(el));
 }
 function timerText(el){
-  const t = fmtLeft(+el.dataset.ts);
-  return el.dataset.retry && t !== 'آماده' ? 'خطا، دوباره ' + t : t === 'آماده' ? 'در نوبت' : t;
+  const v = fmtLeft(+el.dataset.ts);
+  return el.dataset.retry && v !== t('ready') ? t('retry_pre') + v : v === t('ready') ? t('in_queue') : v;
 }
 function tick(){
-  document.querySelectorAll('[data-ts]').forEach(el => { const t = timerText(el); if (el.textContent !== t) el.textContent = t; el.classList.toggle('rdy', t === 'در نوبت'); });
+  document.querySelectorAll('[data-ts]').forEach(el => { const v = timerText(el); if (el.textContent !== v) el.textContent = v; el.classList.toggle('rdy', v === t('in_queue')); });
 }
 const hue = uid => { let h = 0; for (const c of String(uid)) h = (h * 31 + c.charCodeAt(0)) % 360; return 220 + h % 50; };   // blue-violet only: same family as --acc
 const isBad = a => a.status !== 'online' || !!a.need_level || !!a.gb_full;
@@ -40,21 +38,21 @@ const isRun = a => a.running && a.status === 'online';
 function telHtml(phone, cc){
   if (!phone) return '';
   const num = `<bdi dir="ltr">+${esc(String(phone).replace(/\D/g, ''))}</bdi>`;
-  return cc ? `${num} <span class="flag">${cc.flag}</span> ${esc(cc.name)}${cc.exact ? '' : ' (احتمالی)'}` : num;
+  return cc ? `${num} <span class="flag">${cc.flag}</span> ${esc(cc.name)}${cc.exact ? '' : ' ' + t('maybe_country')}` : num;
 }
 
 /* The list shows only who the account is and how it is doing; everything else is on its own page (profile.js). */
 function accPill(a){
-  if (a.status !== 'online') return STATUS[a.status] || [a.status, 'off'];
-  if (a.running && a.need_level) return ['قفل تا سطح ' + a.need_level, 'lock'];
-  return a.running ? ['در حال اجرا', 'on'] : ['متوقف', ''];
+  if (a.status !== 'online') return STATUS()[a.status] || [a.status, 'off'];
+  if (a.running && a.need_level) return [t('locked_level') + a.need_level, 'lock'];
+  return a.running ? [t('running_now'), 'on'] : [t('stopped_pill'), ''];
 }
 function cardSkel(a){
   const h = hue(a.uid);
   return `<a class="acc" href="/accounts/${a.uid}">
     <span class="avw"><span class="av" data-f="av" style="background:linear-gradient(135deg,hsl(${h} 62% 58%),hsl(${h + 18} 58% 46%))"></span><i class="dot" data-f="dot"></i></span>
     <span class="who"><span class="nm" data-f="nm"></span><span class="id ltr">${a.uid}</span><span class="tel" data-f="tel"></span></span>
-    <span class="gmark" data-f="gfull" title="جای گیفت‌ها پر است" hidden><svg class="ic"><use href="#i-nav-gift"/></svg></span>
+    <span class="gmark" data-f="gfull" title="${esc(t('gfull_title'))}" hidden><svg class="ic"><use href="#i-nav-gift"/></svg></span>
     <span class="pill" data-f="pill"></span><i class="go"></i></a>`;
 }
 
@@ -105,7 +103,7 @@ function render(){
   const sel = $('#logSel'), cur2 = sel.value, wantSel = ['0', ...accs.map(a => a.uid)].join(',');
   if (sel.dataset.sig !== wantSel){
     sel.dataset.sig = wantSel;
-    sel.innerHTML = '<option value="0">همه‌ی اکانت‌ها</option>' + accs.map(a => `<option value="${a.uid}">${esc(a.name) || a.uid}</option>`).join('');
+    sel.innerHTML = `<option value="0">${t('all_accounts')}</option>` + accs.map(a => `<option value="${a.uid}">${esc(a.name) || a.uid}</option>`).join('');
     sel.value = [...sel.options].some(o => o.value === cur2) ? cur2 : '0';
   }
 }
@@ -120,8 +118,8 @@ function applyFilter(){
   });
   const none = accs.length === 0, filtered = !none && shown === 0;
   $('#empty').hidden = !(none || filtered);
-  $('#emptyT').textContent = none ? 'هنوز اکانتی اضافه نشده' : 'نتیجه‌ای پیدا نشد';
-  $('#emptyP').textContent = none ? 'با شماره تلفن، QR یا فایل سشن، اولین اکانت را اضافه کن.' : 'فیلتر یا عبارت جستجو را تغییر بده.';
+  $('#emptyT').textContent = none ? t('empty_none_t') : t('empty_filt_t');
+  $('#emptyP').textContent = none ? t('empty_none_p') : t('empty_filt_p');
   $('#emptyAct').hidden = !none;
   $$('#ftabs button').forEach(b => b.classList.toggle('on', b.dataset.f === filter));
 }
@@ -132,9 +130,9 @@ function renderCounts(){
   $('#nAcc').textContent = accs.length;
   const on = accs.filter(a => a.status === 'online').length;
   $('#stats').hidden = !accs.length;
-  const tiles = tile('users', 'کل اکانت‌ها', accs.length) + tile('wifi', 'آنلاین', on, 'ok') + tile('play', 'در حال اجرا', run, 'gold') + tile('alert', 'نیازمند توجه', bad, bad ? 'bad' : 'ok');
+  const tiles = tile('users', t('st_total'), accs.length) + tile('wifi', t('st_online'), on, 'ok') + tile('play', t('st_running'), run, 'gold') + tile('alert', t('st_attention'), bad, bad ? 'bad' : 'ok');
   if ($('#stats').dataset.sig !== tiles){ $('#stats').dataset.sig = tiles; $('#stats').innerHTML = tiles; }
-  $('#accSub').textContent = accs.length ? `${accs.filter(a => a.status === 'online').length} آنلاین از ${accs.length} اکانت · ${run} در حال اجرا` : 'مدیریت و وضعیت لحظه‌ای همه‌ی اکانت‌ها';
+  $('#accSub').textContent = accs.length ? tf('acc_sub_line', {on: accs.filter(a => a.status === 'online').length, total: accs.length, run}) : t('accounts_sub');
 }
 $$('#ftabs button').forEach(b => b.onclick = () => { filter = b.dataset.f; applyFilter(); });
 $('#q').addEventListener('input', e => { query = e.target.value; applyFilter(); });
@@ -148,7 +146,7 @@ document.addEventListener('keydown', e => {
 
 function setLive(on){
   $('#live').classList.toggle('off', !on); $('#liveM').classList.toggle('off', !on);
-  $('#liveT').textContent = on ? 'متصل' : 'ارتباط قطع است';
+  $('#liveT').textContent = on ? t('connected') : t('conn_lost');
 }
 let refBusy = false, refAgain = false, lastRef = 0, lastCol = 0;
 async function refresh(){

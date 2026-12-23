@@ -2,7 +2,7 @@
 async function fetchBackup(fmt, uid){
   const r = await fetch('/api/backup?fmt=' + fmt + (uid ? '&uid=' + uid : ''), {credentials:'same-origin', headers:{'X-Panel':'1'}});
   if (r.status === 401){ showLogin(); throw new Error('unauthorized'); }
-  if (!r.ok){ let m = 'خطا در ساخت بکاپ'; try { m = (await r.json()).error || m; } catch {} throw new Error(m); }
+  if (!r.ok){ let m = t('bk_err'); try { m = (await r.json()).error || m; } catch {} throw new Error(m); }
   const blob = await r.blob();
   return {blob, text: fmt === 'telethon' || fmt === 'pyrogram' ? await blob.text() : '',
     name: (/filename="([^"]+)"/.exec(r.headers.get('Content-Disposition') || '') || [])[1] || 'meowie-backup',
@@ -12,13 +12,13 @@ async function downloadBackup(fmt, uid){
   const b = await fetchBackup(fmt, uid);
   const a = document.createElement('a'); a.href = URL.createObjectURL(b.blob); a.download = b.name;
   document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-  toast(b.skipped ? `${b.count} اکانت ذخیره شد · ${b.skipped} اکانت سشن نداشت` : `${b.count} اکانت ذخیره شد`, !!b.skipped);
+  toast(b.skipped ? tf('bk_saved_skip', {n: b.count, s: b.skipped}) : tf('bk_saved', {n: b.count}), !!b.skipped);
 }
 function fillBackup(){
   $('#bkErr').textContent = ''; $('#rsErr').textContent = '';
-  $('#tdataHint').textContent = features.tdata ? 'پشتیبانی از tdata (داخل ZIP) فعال است.' : 'برای وارد کردن tdata تلگرام دسکتاپ: pip install opentele';
+  $('#tdataHint').textContent = features.tdata ? t('tdata_on') : t('tdata_off');
   if (!$('#rsChat').value) $('#rsChat').value = localStorage.getItem('meowie_chat') || '';
-  $('#bkGoT').textContent = accs.length ? `دانلود بکاپ (${accs.length} اکانت)` : 'دانلود بکاپ';
+  $('#bkGoT').textContent = accs.length ? tf('bk_go_n', {n: accs.length}) : t('bk_go');
 }
 $('#eRestore').onclick = () => go('backup');
 $('#bkGo').onclick = async () => {
@@ -43,7 +43,7 @@ drop.addEventListener('drop', async e => {
   let files = [];
   if (items.length){ for (const en of items) await walkEntry(en, '', files); }
   else files = [...e.dataTransfer.files].map(f => ({file:f, path:f.name}));
-  if (files.length) startImport(files); else $('#rsErr').textContent = 'فایلی پیدا نشد';
+  if (files.length) startImport(files); else $('#rsErr').textContent = t('no_file');
 });
 async function walkEntry(en, base, out){
   if (out.length > 4000) return;
@@ -54,8 +54,10 @@ async function walkEntry(en, base, out){
   }
 }
 $('#pasteGo').onclick = () => {
-  const t = $('#pasteIn').value.trim(); if (!t) { $('#rsErr').textContent = 'اول سشن را پیست کن'; return; }
-  startImport([], t);
+  const tv = $('#pasteIn').value.trim(); if (!tv) { $('#rsErr').textContent = t('paste_first'); return; }
+  const tt = tv;
+  startImport([], tt);
+  // (moved above: paste text is read into tt)
 };
 async function startImport(files, text){
   $('#rsErr').textContent = '';
@@ -65,7 +67,7 @@ async function startImport(files, text){
   files.forEach(x => fd.append('files', x.file, encodeURIComponent(x.path)));
   if (text) fd.append('files', new Blob([text], {type:'text/plain'}), 'pasted.txt');
   $('#rsSetup').hidden = true; $('#rsProgress').hidden = false;
-  $('#rsList').innerHTML = `<div class="hint" style="text-align:center;padding:18px">${ic('loader')} در حال آپلود و تشخیص فرمت…</div>`;
+  $('#rsList').innerHTML = `<div class="hint" style="text-align:center;padding:18px">${ic('loader')} ${t('imp_upload')}</div>`;
   $('#rsSum').innerHTML = ''; $('#rsBar').style.width = '5%';
   $('#rsSum')._h = $('#rsList')._h = null;
   try {
@@ -83,12 +85,12 @@ const IST = {queued:['clock',''], checking:['loader',''], ok:['check',''], dup:[
 function renderImport(j){
   const c = j.counts, done = c.total - c.pending;
   $('#rsBar').style.width = Math.max(5, Math.round(done / Math.max(1, c.total) * 100)) + '%';
-  setH($('#rsSum'), `<span>${c.total} سشن پیدا شد</span>` + (c.ok ? `<span class="s-ok">${c.ok} موفق</span>` : '') + (c.dup ? `<span class="s-dup">${c.dup} تکراری</span>` : '')
-    + (c.error ? `<span class="s-bad">${c.error} ناموفق</span>` : '') + (c.pending ? `<span>${c.pending} در حال بررسی…</span>` : '')
-    + (j.settings_restored ? '<span class="s-ok">تنظیمات سراسری برگشت</span>' : ''));
+  setH($('#rsSum'), `<span>${tf('imp_found', {n: c.total})}</span>` + (c.ok ? `<span class="s-ok">${tf('imp_ok', {n: c.ok})}</span>` : '') + (c.dup ? `<span class="s-dup">${tf('imp_dup', {n: c.dup})}</span>` : '')
+    + (c.error ? `<span class="s-bad">${tf('imp_err', {n: c.error})}</span>` : '') + (c.pending ? `<span>${tf('imp_checking', {n: c.pending})}</span>` : '')
+    + (j.settings_restored ? `<span class="s-ok">${t('imp_cfg')}</span>` : ''));
   setH($('#rsList'), j.items.map(i => {
     const [icn, cl] = IST[i.status] || IST.error;
-    const title = i.uid ? `${esc(i.name) || 'بدون نام'}<span class="ltr" style="color:var(--mut);font-weight:400;margin-inline-start:8px">${i.uid}</span>` : (i.status === 'error' ? 'سشن نامعتبر' : 'در حال بررسی…');
+    const title = i.uid ? `${esc(i.name) || t('imp_noname')}<span class="ltr" style="color:var(--mut);font-weight:400;margin-inline-start:8px">${i.uid}</span>` : (i.status === 'error' ? t('imp_invalid') : t('imp_checking_one'));
     const src = decodeURIComponent(i.source.replace(/%(?![0-9A-Fa-f]{2})/g, '%25'));
     return `<div class="irow ${i.status}"><div class="st">${ic(icn, cl)}</div><div class="mid"><div class="t">${title}</div>
       <div class="s"><span class="src" title="${esc(src)}">${esc(src)}</span><span class="fb">${esc(i.fmt)}</span></div>${i.msg ? `<div class="m">${esc(i.msg)}</div>` : ''}</div></div>`;
@@ -125,5 +127,5 @@ async function pollLogs(){
 }
 $('#logSel').onchange = () => { box.innerHTML = ''; logLines = []; lastLog = 0; logFirst = true; pollLogs(); };
 $('#logClr').onclick = () => { box.innerHTML = ''; logLines = []; };
-$('#logCopy').onclick = async () => { const k = await copyText(logLines.join('\n')); toast(k ? 'لاگ کپی شد' : 'کپی ممکن نشد', !k); };
+$('#logCopy').onclick = async () => { const k = await copyText(logLines.join('\n')); toast(k ? t('logs_copied') : t('copy_fail'), !k); };
 

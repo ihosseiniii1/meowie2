@@ -7,7 +7,7 @@
 <title>MEOWIE Panel</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2064%2064%27%3E%3Crect%20width%3D%2764%27%20height%3D%2764%27%20rx%3D%2715%27%20fill%3D%27%235b45e0%27/%3E%3Cpath%20d%3D%27M13%2027l2-14%2012%208a24%2024%200%200110%200l12-8%202%2014c3%204%204%208%204%2012%200%2011-10%2017-23%2017S9%2050%209%2039c0-4%201-8%204-12z%27%20fill%3D%27%23fff%27/%3E%3Cpath%20d%3D%27M17%2025C20%2010%2036%204%2049%2015l5%2010c-4%201-7-1-9-3l1%205z%27%20fill%3D%27%23e5384f%27/%3E%3Crect%20x%3D%2715%27%20y%3D%2722%27%20width%3D%2733%27%20height%3D%278%27%20rx%3D%274%27%20fill%3D%27%23fff%27%20stroke%3D%27%23e3e0f5%27%20stroke-width%3D%271.500%27/%3E%3Ccircle%20cx%3D%2753%27%20cy%3D%2727%27%20r%3D%276%27%20fill%3D%27%23fff%27%20stroke%3D%27%23e3e0f5%27%20stroke-width%3D%271.500%27/%3E%3Cellipse%20cx%3D%2723%27%20cy%3D%2739%27%20rx%3D%273.500%27%20ry%3D%274.500%27%20fill%3D%27%231d1b33%27/%3E%3Cellipse%20cx%3D%2741%27%20cy%3D%2739%27%20rx%3D%273.500%27%20ry%3D%274.500%27%20fill%3D%27%231d1b33%27/%3E%3Cpath%20d%3D%27M28.500%2046h7L32%2050z%27%20fill%3D%27%23ff7a95%27/%3E%3C/svg%3E">
 <script>
-  try { var t = localStorage.getItem('meowie_theme') || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'); document.documentElement.dataset.theme = t; } catch (e) {}
+  try { var th = localStorage.getItem('meowie_theme') || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'); document.documentElement.dataset.theme = th; } catch (e) {}
 </script>
 <style>/*@@CSS@@*/</style>
 </head>
@@ -69,13 +69,13 @@
 
 <!-- ============ LOGIN ============ -->
 <div id="login" class="center" hidden>
-  <form class="card login" id="loginForm" autocomplete="on">
+  <form class="card login" id="loginForm" autocomplete="on"><button type="button" class="btn ghost sm js-lang langbtn"><span class="langtag">EN</span></button>
     <div class="mark" role="img" aria-label="لوگوی MEOWIE"><svg class="ic"><use href="#i-paw"/></svg></div>
     <h1>MEOWIE Panel</h1>
-    <div class="sub">برای ورود، پسورد ادمین را وارد کن.</div>
-    <div class="pwrow"><input type="password" id="pw" placeholder="پسورد ادمین" autocomplete="current-password" autofocus><button type="button" class="btn icon ghost" id="pwEye" aria-label="نمایش / پنهان کردن پسورد" tabindex="-1"><svg class="ic"><use href="#i-eye"/></svg></button></div>
+    <div class="sub" data-i="login_sub">برای ورود، پسورد ادمین را وارد کن.</div>
+    <div class="pwrow"><input type="password" id="pw" placeholder="پسورد ادمین" data-ip="login_pw_ph" autocomplete="current-password" autofocus><button type="button" class="btn icon ghost" id="pwEye" aria-label="نمایش / پنهان کردن پسورد" data-ia="login_eye" tabindex="-1"><svg class="ic"><use href="#i-eye"/></svg></button></div>
     <div class="err" id="loginErr" role="alert"></div>
-    <button class="btn pri block" id="loginBtn" type="submit">ورود</button>
+    <button class="btn pri block" id="loginBtn" type="submit" data-i="login_btn">ورود</button>
   </form>
 </div>
 
@@ -87,32 +87,36 @@
   <aside class="side">
     <div class="brand"><div class="mark" role="img" aria-label="لوگوی MEOWIE"><svg class="ic"><use href="#i-paw"/></svg></div>MEOWIE</div>
     <nav class="nav" id="nav">
-      <div class="navl owner-only">مدیریت</div>
-      <a class="tab owner-only" data-p="accounts"><svg class="ic"><use href="#i-nav-accounts"/></svg>اکانت‌ها<span class="n" id="nAcc">0</span></a>
-      <div class="navl owner-only">ابزارها</div>
-      <a class="owner-only" data-p="transfer"><svg class="ic"><use href="#i-nav-transfer"/></svg>انتقال پوینت</a>
-      <a class="tab owner-only" data-p="fish"><svg class="ic"><use href="#i-nav-fish"/></svg>ماهی</a>
-      <a class="owner-only" data-p="meow"><svg class="ic"><use href="#i-paw"/></svg>میو</a>
-      <a class="owner-only" data-p="ggroups"><svg class="ic"><use href="#i-nav-ggroups"/></svg>گروه‌های باغچه</a>
-      <a class="owner-only" data-p="tree"><svg class="ic"><use href="#i-tree"/></svg>درخت گروه<span class="n" id="nTree">0</span></a>
-      <a class="tab owner-only" data-p="gift"><svg class="ic"><use href="#i-nav-gift"/></svg>گیفت</a>
-      <div class="navl vw-only" hidden>گیفت‌ها</div>
-      <a class="tab" data-p="collection"><svg class="ic"><use href="#i-nav-collection"/></svg>کالکشن</a>
-      <div class="navl owner-only">سیستم</div>
-      <a class="owner-only" data-p="admin"><svg class="ic"><use href="#i-nav-admin"/></svg>ادمین</a>
-      <a class="owner-only" data-p="cores"><svg class="ic"><use href="#i-cores"/></svg>COREs</a>
-      <a class="owner-only" data-p="system"><svg class="ic"><use href="#i-nav-system"/></svg>منابع سرور</a>
-      <a class="owner-only" data-p="logs"><svg class="ic"><use href="#i-nav-logs"/></svg>لاگ زنده<span class="n alert" id="nLog" hidden>0</span></a>
-      <a class="owner-only" data-p="backup"><svg class="ic"><use href="#i-nav-backup"/></svg>بکاپ و سشن</a>
-      <a class="owner-only" data-p="settings"><svg class="ic"><use href="#i-nav-settings"/></svg>تنظیمات</a>
-      <button type="button" id="navMore" class="more-btn owner-only"><svg class="ic"><use href="#i-more"/></svg>بیشتر</button>
+      <div class="navl owner-only" data-i="nav_sec_main">مدیریت</div>
+      <a class="tab owner-only" data-p="accounts"><svg class="ic"><use href="#i-nav-accounts"/></svg><span data-i="nav_accounts">اکانت‌ها</span><span class="n" id="nAcc">0</span></a>
+      <div class="navl owner-only" data-i="nav_sec_auto">اتوماسیون</div>
+      <a class="tab owner-only" data-p="fish"><svg class="ic"><use href="#i-nav-fish"/></svg><span data-i="nav_fish">ماهی</span></a>
+      <a class="owner-only" data-p="meow"><svg class="ic"><use href="#i-paw"/></svg><span data-i="nav_meow">میو</span></a>
+      <a class="owner-only" data-p="tree"><svg class="ic"><use href="#i-tree"/></svg><span data-i="nav_tree">درخت گروه</span><span class="n" id="nTree">0</span></a>
+      <a class="owner-only" data-p="ggroups"><svg class="ic"><use href="#i-nav-ggroups"/></svg><span data-i="nav_ggroups">گروه‌های باغچه</span></a>
+      <div class="navl owner-only" data-i="nav_sec_gifts">گیفت‌ها</div>
+      <a class="tab owner-only" data-p="gift"><svg class="ic"><use href="#i-nav-gift"/></svg><span data-i="nav_gift">گیفت</span></a>
+      <a class="tab" data-p="collection"><svg class="ic"><use href="#i-nav-collection"/></svg><span data-i="nav_collection">کالکشن</span></a>
+      <div class="navl owner-only" data-i="nav_sec_tools">ابزارها</div>
+      <a class="owner-only" data-p="transfer"><svg class="ic"><use href="#i-nav-transfer"/></svg><span data-i="nav_transfer">انتقال پوینت</span></a>
+      <div class="navl owner-only" data-i="nav_sec_system">سیستم</div>
+      <a class="owner-only" data-p="admin"><svg class="ic"><use href="#i-nav-admin"/></svg><span data-i="nav_admin">ادمین</span></a>
+      <a class="owner-only" data-p="cores"><svg class="ic"><use href="#i-cores"/></svg><span data-i="nav_cores">COREs</span></a>
+      <a class="owner-only" data-p="system"><svg class="ic"><use href="#i-nav-system"/></svg><span data-i="nav_system">منابع سرور</span></a>
+      <a class="tab owner-only" data-p="logs"><svg class="ic"><use href="#i-nav-logs"/></svg><span data-i="nav_logs">لاگ زنده</span><span class="n alert" id="nLog" hidden>0</span></a>
+      <a class="owner-only" data-p="backup"><svg class="ic"><use href="#i-nav-backup"/></svg><span data-i="nav_backup">بکاپ و سشن</span></a>
+      <a class="owner-only" data-p="settings"><svg class="ic"><use href="#i-nav-settings"/></svg><span data-i="nav_settings">تنظیمات</span></a>
+      <button type="button" id="navMore" class="more-btn owner-only"><svg class="ic"><use href="#i-more"/></svg><span data-i="nav_more">بیشتر</span></button>
     </nav>
     <div class="side-foot">
       <div class="conn owner-only"><span class="live" id="live"></span><span id="liveT">متصل</span></div>
-      <button type="button" class="btn icon ghost" id="palBtn" title="جستجوی سریع (Ctrl+K)" aria-label="جستجوی سریع"><svg class="ic" aria-hidden="true"><use href="#i-search"/></svg></button>
-      <button type="button" class="btn icon ghost js-snow" title="افکت برف" aria-label="افکت برف"><svg class="ic" aria-hidden="true"><use href="#i-snow"/></svg></button>
-      <button class="btn icon ghost js-theme" title="تغییر تم" aria-label="تغییر تم"></button>
-      <button class="btn icon ghost js-out" title="خروج" aria-label="خروج"><svg class="ic"><use href="#i-logout"/></svg></button>
+      <div class="side-btns">
+        <button type="button" class="btn icon ghost" id="palBtn" title="جستجوی سریع (Ctrl+K)" data-it="search_tip" aria-label="جستجوی سریع" data-ia="search_tip"><svg class="ic" aria-hidden="true"><use href="#i-search"/></svg></button>
+        <button type="button" class="btn icon ghost js-snow" title="افکت برف" data-it="snow_tip" aria-label="افکت برف" data-ia="snow_tip"><svg class="ic" aria-hidden="true"><use href="#i-snow"/></svg></button>
+        <button type="button" class="btn icon ghost js-lang" title="زبان / Language" aria-label="Language"><span class="langtag">EN</span></button>
+        <button type="button" class="btn icon ghost js-theme" title="تغییر تم" data-it="theme_tip" aria-label="تغییر تم" data-ia="theme_tip"></button>
+        <button type="button" class="btn icon ghost js-out" title="خروج" data-it="out_tip" aria-label="خروج" data-ia="out_tip"><svg class="ic"><use href="#i-logout"/></svg></button>
+      </div>
     </div>
   </aside>
 
@@ -122,6 +126,7 @@
       <div class="grow"></div>
       <span class="live" id="liveM"></span>
       <button type="button" class="btn icon ghost js-snow" title="افکت برف" aria-label="افکت برف"><svg class="ic" aria-hidden="true"><use href="#i-snow"/></svg></button>
+      <button type="button" class="btn icon ghost js-lang" title="زبان / Language" aria-label="Language"><span class="langtag">EN</span></button>
       <button class="btn icon ghost js-theme" aria-label="تغییر تم"></button>
       <button class="btn icon ghost js-out" aria-label="خروج"><svg class="ic"><use href="#i-logout"/></svg></button>
     </div>
@@ -129,33 +134,33 @@
     <main class="content">
 
       <section class="page" data-page="cores" hidden>
-        <div class="ph"><div><h1>COREs</h1><p>وضعیت لحظه‌ای هسته‌ها و اتصالشان</p></div></div>
+        <div class="ph"><div><h1 data-i="pg_cores">COREs</h1><p data-i="cores_sub">وضعیت لحظه‌ای هسته‌ها و اتصالشان</p></div></div>
         <div class="cx">
           <div class="cx-sum" id="cxSum" data-s="wait" role="status"><i></i><div><b>در حال دریافت وضعیت</b><span></span></div></div>
-          <div class="cx-grid"><article class="cx-node" id="n-comm" data-s="wait"><header><svg class="ic lg" viewBox="0 0 24 24"><path d="M4 12a8 8 0 0 1 16 0M8 12a4 4 0 0 1 8 0M12 12v8"/></svg><h3>هسته‌ی ارتباط</h3><em>در حال بررسی</em></header><div class="cx-body"></div></article><article class="cx-node" id="n-manage" data-s="wait"><header><svg class="ic lg" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg><h3>هسته‌ی مدیریت</h3><em>در حال بررسی</em></header><div class="cx-body"></div></article><article class="cx-node" id="n-log" data-s="wait"><header><svg class="ic lg" viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6zM9 11h7M9 15h7"/></svg><h3>هسته‌ی لاگ</h3><em>در حال بررسی</em></header><div class="cx-body"></div></article></div>
-          <section class="cx-flow"><h2>مسیر داده‌ها</h2><ul><li id="w-cm" data-s="wait"><b>ارتباط</b><div class="cx-wire"><span>کلیک‌ها</span><i></i></div><b>مدیریت</b></li><li id="w-cl" data-s="wait"><b>ارتباط</b><div class="cx-wire"><span>رویداد اکانت</span><i></i></div><b>لاگ</b></li><li id="w-ml" data-s="wait"><b>مدیریت</b><div class="cx-wire"><span>رویداد سیستم</span><i></i></div><b>لاگ</b></li></ul></section>
+          <div class="cx-grid"><article class="cx-node" id="n-comm" data-s="wait"><header><svg class="ic lg" viewBox="0 0 24 24"><path d="M4 12a8 8 0 0 1 16 0M8 12a4 4 0 0 1 8 0M12 12v8"/></svg><h3 data-i="cx_core_comm">هسته‌ی ارتباط</h3><em>در حال بررسی</em></header><div class="cx-body"></div></article><article class="cx-node" id="n-manage" data-s="wait"><header><svg class="ic lg" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg><h3 data-i="cx_core_manage">هسته‌ی مدیریت</h3><em>در حال بررسی</em></header><div class="cx-body"></div></article><article class="cx-node" id="n-log" data-s="wait"><header><svg class="ic lg" viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6zM9 11h7M9 15h7"/></svg><h3 data-i="cx_core_log">هسته‌ی لاگ</h3><em>در حال بررسی</em></header><div class="cx-body"></div></article></div>
+          <section class="cx-flow"><h2 data-i="cx_flow">مسیر داده‌ها</h2><ul><li id="w-cm" data-s="wait"><b data-i="cx_short_comm">ارتباط</b><div class="cx-wire"><span data-i="cx_wire_clicks">کلیک‌ها</span><i></i></div><b data-i="cx_short_manage">مدیریت</b></li><li id="w-cl" data-s="wait"><b data-i="cx_short_comm">ارتباط</b><div class="cx-wire"><span data-i="cx_wire_acc">رویداد اکانت</span><i></i></div><b data-i="cx_short_log">لاگ</b></li><li id="w-ml" data-s="wait"><b data-i="cx_short_manage">مدیریت</b><div class="cx-wire"><span data-i="cx_wire_sys">رویداد سیستم</span><i></i></div><b data-i="cx_short_log">لاگ</b></li></ul></section>
         </div>
       </section>
 
       <!-- ========== PAGE: ACCOUNTS ========== -->
       <section class="page" data-page="accounts" hidden>
         <div class="ph">
-          <div><h1>اکانت‌ها</h1><p id="accSub">مدیریت و وضعیت لحظه‌ای همه‌ی اکانت‌ها</p></div>
+          <div><h1 data-i="pg_accounts">اکانت‌ها</h1><p id="accSub">مدیریت و وضعیت لحظه‌ای همه‌ی اکانت‌ها</p></div>
           <div class="acts2">
-            <button class="btn" id="bBulk"><svg class="ic sm"><use href="#i-sliders"/></svg>عملیات گروهی<svg class="ic sm"><use href="#i-chev"/></svg></button>
-            <button class="btn pri" id="bAdd"><svg class="ic sm"><use href="#i-plus"/></svg>افزودن اکانت</button>
+            <button class="btn" id="bBulk"><svg class="ic sm"><use href="#i-sliders"/></svg><span data-i="acc_bulk">عملیات گروهی</span><svg class="ic sm"><use href="#i-chev"/></svg></button>
+            <button class="btn pri" id="bAdd"><svg class="ic sm"><use href="#i-plus"/></svg><span data-i="acc_add">افزودن اکانت</span></button>
           </div>
         </div>
         <div class="stats" id="stats" hidden></div>
         <div class="tools">
           <div class="ftabs" id="ftabs">
-            <button data-f="all" class="on">همه <i id="cAll">0</i></button>
-            <button data-f="run">در حال اجرا <i id="cRun">0</i></button>
-            <button data-f="stop">متوقف <i id="cStop">0</i></button>
-            <button data-f="bad">نیازمند توجه <i id="cBad">0</i></button>
+            <button data-f="all" class="on"><span data-i="f_all">همه</span> <i id="cAll">0</i></button>
+            <button data-f="run"><span data-i="f_run">در حال اجرا</span> <i id="cRun">0</i></button>
+            <button data-f="stop"><span data-i="f_stop">متوقف</span> <i id="cStop">0</i></button>
+            <button data-f="bad"><span data-i="f_bad">نیازمند توجه</span> <i id="cBad">0</i></button>
           </div>
-          <select id="accSort" class="sortsel" aria-label="مرتب‌سازی اکانت‌ها"><option value="default">مرتب‌سازی: پیش‌فرض</option><option value="name">مرتب‌سازی: نام</option><option value="status">مرتب‌سازی: وضعیت</option></select>
-          <div class="search"><svg class="ic"><use href="#i-search"/></svg><input id="q" placeholder="جستجو: نام، آیدی یا گروه…   ( / )" autocomplete="off"></div>
+          <select id="accSort" class="sortsel" aria-label="مرتب‌سازی اکانت‌ها"><option value="default" data-i="sort_default">مرتب‌سازی: پیش‌فرض</option><option value="name" data-i="sort_name">مرتب‌سازی: نام</option><option value="status" data-i="sort_status">مرتب‌سازی: وضعیت</option></select>
+          <div class="search"><svg class="ic"><use href="#i-search"/></svg><input id="q" placeholder="جستجو: نام، آیدی یا گروه…   ( / )" data-ip="search_ph" autocomplete="off"></div>
         </div>
         <div class="grid" id="grid"></div>
         <div class="empty" id="empty" hidden>
@@ -164,75 +169,75 @@
           <p id="emptyP">با شماره تلفن، QR یا فایل سشن، اولین اکانت را اضافه کن.</p>
           <div class="row2" id="emptyAct">
             <button class="btn pri" id="eAdd"><svg class="ic sm"><use href="#i-plus"/></svg>افزودن اکانت</button>
-            <button class="btn" id="eRestore"><svg class="ic sm"><use href="#i-upload"/></svg>ورود با سشن</button>
+            <button class="btn" id="eRestore"><svg class="ic sm"><use href="#i-upload"/></svg><span data-i="m_alt_btn">ورود با سشن</span></button>
           </div>
         </div>
       </section>
 
       <!-- ========== PAGE: TRANSFER ========== -->
       <section class="page" data-page="transfer" hidden>
-        <div class="ph"><div><h1>انتقال میوپوینت</h1><p>اکانت owner به اکانت‌های دیگر پوینت می‌فرستد (جدا جدا یا با توزیع هوشمند)، یا برعکس: اکانت‌ها پوینت اضافه‌شان را به owner می‌فرستند؛ هر انتقال تأیید بات می‌گیرد.</p></div></div>
+        <div class="ph"><div><h1 data-i="pg_transfer">انتقال میوپوینت</h1><p data-i="transfer_sub">اکانت owner به اکانت‌های دیگر پوینت می‌فرستد (جدا جدا یا با توزیع هوشمند)، یا برعکس: اکانت‌ها پوینت اضافه‌شان را به owner می‌فرستند؛ هر انتقال تأیید بات می‌گیرد.</p></div></div>
         <div class="cols">
           <div class="card sec">
-            <h2><svg class="ic"><use href="#i-zap"/></svg>تنظیم انتقال</h2>
-            <div class="desc">owner باید یکی از اکانت‌های پنل و آنلاین باشد.</div>
+            <h2><svg class="ic"><use href="#i-zap"/></svg><span data-i="tr_setup">تنظیم انتقال</span></h2>
+            <div class="desc" data-i="tr_setup_desc">owner باید یکی از اکانت‌های پنل و آنلاین باشد.</div>
             <label for="trOwner" id="trOwnerL">آیدی عددی owner (فرستنده)</label><input id="trOwner" dir="ltr" inputmode="numeric" placeholder="7504745179">
-            <label for="trMode">روش انتقال</label>
-            <select id="trMode"><option value="each">owner به همه می‌فرستد (جدا جدا)</option><option value="smart">توزیع هوشمند (owner ← چند اکانت ← بقیه)</option><option value="topup">تکمیل موجودی (فقط زیر حداقل، دونه‌دونه)</option><option value="collect">جمع‌آوری به owner (اکانت‌ها ← owner)</option></select>
+            <label for="trMode" data-i="tr_mode_l">روش انتقال</label>
+            <select id="trMode"><option value="each" data-i="tr_mode_each">owner به همه می‌فرستد (جدا جدا)</option><option value="smart" data-i="tr_mode_smart">توزیع هوشمند (owner ← چند اکانت ← بقیه)</option><option value="topup" data-i="tr_mode_topup">تکمیل موجودی (فقط زیر حداقل، دونه‌دونه)</option><option value="collect" data-i="tr_mode_collect">جمع‌آوری به owner (اکانت‌ها ← owner)</option></select>
             <label for="trAmt" id="trAmtL">مبلغ برای هر اکانت (مثل 100k یا 1m)</label><input id="trAmt" dir="ltr" placeholder="100k">
-            <div id="trTimesBox"><label for="trTimes">تعداد انتقال به هر اکانت</label><input id="trTimes" type="number" min="1" max="50" value="1"></div>
-            <div id="trParBox" hidden><label for="trPar">چند اکانت هم‌زمان بفرستند</label><input id="trPar" type="number" min="1" max="20" value="5"></div>
-            <div id="trBudgetBox" hidden><label for="trBudget">کل مبلغ قابل پخش بین آن‌ها (اختیاری)</label><input id="trBudget" dir="ltr" placeholder="خالی = همه تا حداقل پر شوند · یا مثلاً 500k"></div>
-            <details class="help"><summary>این روش چطور کار می‌کند؟</summary><div><div class="hint" id="trHintEach">اگر بات بگوید «باید N ثانیه صبر کنی»، owner به اندازه‌ی N+1 ثانیه صبر می‌کند و همان انتقال را دوباره می‌فرستد.</div>
-            <div class="hint" id="trHintSmart" hidden>فقط بگو هر اکانت در پایان چقدر داشته باشد. مجموع (مبلغ × تعداد اکانت‌ها) را owner با انتقال‌های بزرگ (حداکثر 500k) به چند اکانت می‌دهد و آن‌ها هم‌زمان بین بقیه پخش می‌کنند؛ برنامه‌ی ارسال خودکار طوری چیده می‌شود که سریع‌ترین زمان ممکن باشد. اگر اکانتی خطا بدهد، فرستنده خودش سهم آن گروه را مستقیم می‌فرستد. owner باید موجودی کل را داشته باشد.</div>
-            <div class="hint" id="trHintTop" hidden>حداقل موجودی را بگو؛ فقط اکانت‌هایی که موجودی‌شان کمتر از آن است پول می‌گیرند، یکی‌یکی (به محض تمام شدن اولی، نوبت بعدی). اگر «کل مبلغ قابل پخش» بدهی، همان مبلغ بین آن‌ها پخش می‌شود (کم‌پول‌ترها اول بالا می‌آیند)؛ خالی باشد، هر کس تا حداقل پر می‌شود. موجودی هر اکانت از آخرین «میو» یا فروشگاه بذر خوانده می‌شود. انتقال‌های ناموفق در حافظه می‌مانند و آخر کار دوباره تلاش می‌شوند.</div>
-            <div class="hint" id="trHintCollect" hidden>owner همان گیرنده است. «مبلغ ماندنی» را بگو (مثلاً 100k)؛ هر اکانتی که موجودی‌اش بیشتر از آن است، مازادش را داخل گروه باغچه‌ی خودش به owner می‌فرستد (اگر گروه باغچه ندارد، داخل گروه اصلی). مبلغ‌های بزرگ در انتقال‌های حداکثر 500k تکه می‌شوند و چند اکانت هم‌زمان کار می‌کنند. موجودی هر اکانت از آخرین «میو» یا فروشگاه بذر خوانده می‌شود؛ اکانتی که موجودی‌اش هنوز خوانده نشده رد می‌شود. انتقال‌های ناموفق در حافظه می‌مانند و آخر کار فقط مقدارِ مانده دوباره فرستاده می‌شود.</div></div></details>
+            <div id="trTimesBox"><label for="trTimes" data-i="tr_times_l">تعداد انتقال به هر اکانت</label><input id="trTimes" type="number" min="1" max="50" value="1"></div>
+            <div id="trParBox" hidden><label for="trPar" data-i="tr_par_l">چند اکانت هم‌زمان بفرستند</label><input id="trPar" type="number" min="1" max="20" value="5"></div>
+            <div id="trBudgetBox" hidden><label for="trBudget" data-i="tr_budget_l">کل مبلغ قابل پخش بین آن‌ها (اختیاری)</label><input id="trBudget" dir="ltr" placeholder="خالی = همه تا حداقل پر شوند · یا مثلاً 500k" data-ip="tr_budget_ph"></div>
+            <details class="help"><summary data-i="tr_how">این روش چطور کار می‌کند؟</summary><div><div class="hint" id="trHintEach" data-ih="tr_hint_each">اگر بات بگوید «باید N ثانیه صبر کنی»، owner به اندازه‌ی N+1 ثانیه صبر می‌کند و همان انتقال را دوباره می‌فرستد.</div>
+            <div class="hint" id="trHintSmart" hidden data-ih="tr_hint_smart">فقط بگو هر اکانت در پایان چقدر داشته باشد. مجموع (مبلغ × تعداد اکانت‌ها) را owner با انتقال‌های بزرگ (حداکثر 500k) به چند اکانت می‌دهد و آن‌ها هم‌زمان بین بقیه پخش می‌کنند؛ برنامه‌ی ارسال خودکار طوری چیده می‌شود که سریع‌ترین زمان ممکن باشد. اگر اکانتی خطا بدهد، فرستنده خودش سهم آن گروه را مستقیم می‌فرستد. owner باید موجودی کل را داشته باشد.</div>
+            <div class="hint" id="trHintTop" hidden data-ih="tr_hint_top">حداقل موجودی را بگو؛ فقط اکانت‌هایی که موجودی‌شان کمتر از آن است پول می‌گیرند، یکی‌یکی (به محض تمام شدن اولی، نوبت بعدی). اگر «کل مبلغ قابل پخش» بدهی، همان مبلغ بین آن‌ها پخش می‌شود (کم‌پول‌ترها اول بالا می‌آیند)؛ خالی باشد، هر کس تا حداقل پر می‌شود. موجودی هر اکانت از آخرین «میو» یا فروشگاه بذر خوانده می‌شود. انتقال‌های ناموفق در حافظه می‌مانند و آخر کار دوباره تلاش می‌شوند.</div>
+            <div class="hint" id="trHintCollect" hidden data-ih="tr_hint_collect">owner همان گیرنده است. «مبلغ ماندنی» را بگو (مثلاً 100k)؛ هر اکانتی که موجودی‌اش بیشتر از آن است، مازادش را داخل گروه باغچه‌ی خودش به owner می‌فرستد (اگر گروه باغچه ندارد، داخل گروه اصلی). مبلغ‌های بزرگ در انتقال‌های حداکثر 500k تکه می‌شوند و چند اکانت هم‌زمان کار می‌کنند. موجودی هر اکانت از آخرین «میو» یا فروشگاه بذر خوانده می‌شود؛ اکانتی که موجودی‌اش هنوز خوانده نشده رد می‌شود. انتقال‌های ناموفق در حافظه می‌مانند و آخر کار فقط مقدارِ مانده دوباره فرستاده می‌شود.</div></div></details>
             <div class="err" id="trErr"></div>
-            <div class="row2"><button class="btn pri" id="trGo" type="button"><svg class="ic sm"><use href="#i-play"/></svg>شروع انتقال</button><button class="btn bad" id="trCancel" type="button" hidden>لغو</button></div>
+            <div class="row2"><button class="btn pri" id="trGo" type="button"><svg class="ic sm"><use href="#i-play"/></svg><span data-i="tr_go">شروع انتقال</span></button><button class="btn bad" id="trCancel" type="button" hidden data-i="tr_cancel">لغو</button></div>
           </div>
           <div class="card sec">
-            <h2><svg class="ic"><use href="#i-users"/></svg>پیشرفت</h2>
-            <div class="desc" id="trDesc">هنوز انتقالی شروع نشده.</div>
+            <h2><svg class="ic"><use href="#i-users"/></svg><span data-i="tr_progress">پیشرفت</span></h2>
+            <div class="desc" id="trDesc" data-i="tr_desc_idle">هنوز انتقالی شروع نشده.</div>
             <div class="prog"><i id="trBar"></i></div>
             <div class="sum" id="trSum"></div>
             <div class="hint" id="trLeft" hidden></div>
-            <div class="sep" id="trPlanSep" hidden>برنامه‌ی ارسال</div>
+            <div class="sep" id="trPlanSep" hidden data-i="tr_plan">برنامه‌ی ارسال</div>
             <div class="tlist" id="trPlan" hidden style="max-height:190px"></div>
-            <div class="tlist" id="trList"><div class="placeholder"><svg class="ic"><use href="#i-clock"/></svg><div>با «شروع انتقال» وضعیت هر اکانت اینجا نمایش داده می‌شود.</div></div></div>
+            <div class="tlist" id="trList"><div class="placeholder"><svg class="ic"><use href="#i-clock"/></svg><div data-i="tr_plan_ph">با «شروع انتقال» وضعیت هر اکانت اینجا نمایش داده می‌شود.</div></div></div>
           </div>
         </div>
       </section>
 
       <!-- ========== PAGE: GROUP TREE ========== -->
       <section class="page" data-page="tree" hidden>
-        <div class="ph"><div><h1>درخت گروه</h1><p>اکانت‌هایی که ۳ خرید گیفت باکسشان تمام شده، با دونه برف آبنبات عصایی می‌خرند و همان لحظه به درخت گروه اصلی اهدا می‌کنند.</p></div></div>
+        <div class="ph"><div><h1 data-i="pg_tree">درخت گروه</h1><p data-i="tree_sub">اکانت‌هایی که ۳ خرید گیفت باکسشان تمام شده، با دونه برف آبنبات عصایی می‌خرند و همان لحظه به درخت گروه اصلی اهدا می‌کنند.</p></div></div>
         <div class="stats" id="trStats"></div>
         <div class="card sec">
-          <h2><svg class="ic"><use href="#i-tree"/></svg>خرید و اهدای خودکار</h2>
-          <label class="chk"><input type="checkbox" id="cdOn">فعال باشد</label>
-          <div class="row2"><button class="btn pri" id="cdNow" type="button" style="flex:none"><svg class="ic sm"><use href="#i-play"/></svg>همین الان برای همه</button></div>
-          <div class="hint">فقط اکانت‌های «شروع‌شده» کار می‌کنند. زمان خرید بعدی = تایمر «شارژ دوباره»‌ی فروشگاه + ۲ ثانیه.</div>
+          <h2><svg class="ic"><use href="#i-tree"/></svg><span data-i="tree_card">خرید و اهدای خودکار</span></h2>
+          <label class="chk"><input type="checkbox" id="cdOn"><span data-i="tree_on">فعال باشد</span></label>
+          <div class="row2"><button class="btn pri" id="cdNow" type="button" style="flex:none"><svg class="ic sm"><use href="#i-play"/></svg><span data-i="tree_now">همین الان برای همه</span></button></div>
+          <div class="hint" data-i="tree_hint">فقط اکانت‌های «شروع‌شده» کار می‌کنند. زمان خرید بعدی = تایمر «شارژ دوباره»‌ی فروشگاه + ۲ ثانیه.</div>
           <div class="tlist" id="cdList" style="max-height:560px"></div>
         </div>
       </section>
 
       <section class="page" data-page="profile" hidden>
-        <button type="button" class="btn ghost back" id="pfBack"><svg class="ic sm"><use href="#i-chev"/></svg>اکانت‌ها</button>
+        <button type="button" class="btn ghost back" id="pfBack"><svg class="ic sm"><use href="#i-chev"/></svg><span data-i="pf_back">اکانت‌ها</span></button>
         <div id="pf"></div>
       </section>
 
       <!-- ========== PAGE: GIFT (tool) ========== -->
       <section class="page" data-page="gift" hidden>
-        <div class="ph"><div><h1>گیفت</h1><p>گرفتن گیفت باکس و چک کردن پیوی ربات‌ها. گیفت‌های گرفته‌شده در «کالکشن» دیده می‌شوند.</p></div></div>
+        <div class="ph"><div><h1 data-i="pg_gift">گیفت</h1><p data-i="gift_sub">گرفتن گیفت باکس و چک کردن پیوی ربات‌ها. گیفت‌های گرفته‌شده در «کالکشن» دیده می‌شوند.</p></div></div>
         <div class="card sec owner-only" id="gbAction" style="margin-bottom:18px">
-          <h2><svg class="ic"><use href="#i-play"/></svg>گرفتن گیفت باکس میویی</h2>
-          <details class="help"><summary>مراحل گرفتن گیفت</summary><div><div class="hint">هر اکانت: استارت ربات ← «کریسمس میویی» در گروه باغچه (یا گروه اصلی) ← فروشگاه ← گیفت باکس کریسمس ← خرید 1 ← «بازش کن» در پیوی. اگر توکن نداشته باشد، اول درهای بازشده‌ی تقویم را می‌گیرد.</div></div></details>
-          <label for="gbAcc">اکانت</label><select id="gbAcc"></select>
-          <label class="chk"><input type="checkbox" id="gbForce">برف را دوباره از بات بخوان (برف ذخیره‌شده را نادیده بگیر)</label>
-          <label class="chk"><input type="checkbox" id="gbFull">چک پیوی: کل تاریخچه را دوباره بخوان (کندتر)</label>
-          <div class="row2"><button class="btn pri" id="gbGo" type="button">گرفتن گیفت باکس</button><button class="btn" id="gbCheck" type="button">چک کردن پیوی میویی</button><button class="btn bad" id="gbCancel" type="button" hidden>لغو</button></div>
+          <h2><svg class="ic"><use href="#i-play"/></svg><span data-i="gift_action">گرفتن گیفت باکس میویی</span></h2>
+          <details class="help"><summary data-i="gift_help_t">مراحل گرفتن گیفت</summary><div><div class="hint" data-i="gift_help">هر اکانت: استارت ربات ← «کریسمس میویی» در گروه باغچه (یا گروه اصلی) ← فروشگاه ← گیفت باکس کریسمس ← خرید 1 ← «بازش کن» در پیوی. اگر توکن نداشته باشد، اول درهای بازشده‌ی تقویم را می‌گیرد.</div></div></details>
+          <label for="gbAcc" data-i="gift_acc_l">اکانت</label><select id="gbAcc"></select>
+          <label class="chk"><input type="checkbox" id="gbForce"><span data-i="gift_force">برف را دوباره از بات بخوان (برف ذخیره‌شده را نادیده بگیر)</span></label>
+          <label class="chk"><input type="checkbox" id="gbFull"><span data-i="gift_full">چک پیوی: کل تاریخچه را دوباره بخوان (کندتر)</span></label>
+          <div class="row2"><button class="btn pri" id="gbGo" type="button" data-i="gift_go">گرفتن گیفت باکس</button><button class="btn" id="gbCheck" type="button" data-i="gift_check">چک کردن پیوی میویی</button><button class="btn bad" id="gbCancel" type="button" hidden data-i="tr_cancel">لغو</button></div>
           <div class="hint" id="gbCap" hidden></div>
-          <div class="row2"><button class="btn" id="gbCapReset" type="button" hidden>پاک کردن سقف خرید</button></div>
+          <div class="row2"><button class="btn" id="gbCapReset" type="button" hidden data-i="gift_cap_reset">پاک کردن سقف خرید</button></div>
           <div class="tlist" id="gbJob" style="max-height:240px"></div>
         </div>
       </section>
@@ -242,13 +247,13 @@
         <div class="ph"><div><h1 id="gbTitle">کالکشن</h1><p id="gbSub">گیفت باکس میویی: روی عنوان هر باکس بزن تا گیفت‌هایی که از آن گرفته شده را ببینی.</p></div></div>
         <div class="stats" id="gbStats"></div>
         <div class="card sec" style="margin-bottom:16px">
-          <h2><svg class="ic"><use href="#i-folder"/></svg>لیدربرد ارزش گیفت‌ها</h2>
+          <h2><svg class="ic"><use href="#i-folder"/></svg><span data-i="col_lead">لیدربرد ارزش گیفت‌ها</span></h2>
           <div class="hint" id="gbLeadSum"></div>
           <div class="hint warnt" id="gbIcons"></div>
           <div class="tlist" id="gbLead" style="max-height:520px;margin-top:10px"></div>
         </div>
         <div class="card sec">
-          <h2><svg class="ic"><use href="#i-folder"/></svg>گیفت باکس میویی</h2>
+          <h2><svg class="ic"><use href="#i-folder"/></svg><span data-i="col_box_card">گیفت باکس میویی</span></h2>
           <div class="seg" id="gbBoxes"></div>
           <div class="gifts" id="gbList"></div>
         </div>
@@ -256,41 +261,41 @@
 
       <!-- ========== PAGE: ADMIN (limited viewer) ========== -->
       <section class="page" data-page="admin" hidden>
-        <div class="ph"><div><h1>ادمین</h1><p>یک کاربر فقط‌مشاهده: فقط «لیدربرد ارزش گیفت‌ها» و «گیفت باکس میویی» را می‌بیند. به هیچ بخش دیگری دسترسی ندارد.</p></div></div>
+        <div class="ph"><div><h1 data-i="pg_admin">ادمین</h1><p data-i="admin_sub">یک کاربر فقط‌مشاهده: فقط «لیدربرد ارزش گیفت‌ها» و «گیفت باکس میویی» را می‌بیند. به هیچ بخش دیگری دسترسی ندارد.</p></div></div>
         <div class="card sec">
-          <h2><svg class="ic"><use href="#i-users"/></svg>دسترسی ادمین</h2>
-          <div class="desc">ادمین از همین صفحه‌ی ورود پنل وارد می‌شود و فقط رمز خودش را می‌زند. هیچ دکمه‌ی اجرایی (گرفتن گیفت باکس، انتقال، تنظیمات، لاگ، بکاپ، سشن‌ها) ندارد و سرور هم درخواست‌های غیرمجاز را رد می‌کند.</div>
-          <label class="chk"><input type="checkbox" id="admOn">ادمین فعال باشد</label>
-          <label for="admPw">رمز جدید ادمین (حداقل ۸ کاراکتر؛ خالی = بدون تغییر)</label>
+          <h2><svg class="ic"><use href="#i-users"/></svg><span data-i="admin_access">دسترسی ادمین</span></h2>
+          <div class="desc" data-i="admin_desc">ادمین از همین صفحه‌ی ورود پنل وارد می‌شود و فقط رمز خودش را می‌زند. هیچ دکمه‌ی اجرایی (گرفتن گیفت باکس، انتقال، تنظیمات، لاگ، بکاپ، سشن‌ها) ندارد و سرور هم درخواست‌های غیرمجاز را رد می‌کند.</div>
+          <label class="chk"><input type="checkbox" id="admOn"><span data-i="admin_on">ادمین فعال باشد</span></label>
+          <label for="admPw" data-i="admin_pw_l">رمز جدید ادمین (حداقل ۸ کاراکتر؛ خالی = بدون تغییر)</label>
           <input id="admPw" dir="ltr" type="text" autocomplete="off" spellcheck="false" placeholder="••••••••">
           <div class="err" id="admErr"></div>
           <div class="row2">
-            <button class="btn pri" id="admSave" type="button" style="flex:none">ذخیره</button>
-            <button class="btn" id="admGen" type="button" style="flex:none"><svg class="ic sm"><use href="#i-key"/></svg>ساخت رمز تصادفی</button>
-            <button class="btn" id="admCopy" type="button" style="flex:none"><svg class="ic sm"><use href="#i-copy"/></svg>کپی رمز</button>
+            <button class="btn pri" id="admSave" type="button" style="flex:none" data-i="admin_save">ذخیره</button>
+            <button class="btn" id="admGen" type="button" style="flex:none"><svg class="ic sm"><use href="#i-key"/></svg><span data-i="admin_gen">ساخت رمز تصادفی</span></button>
+            <button class="btn" id="admCopy" type="button" style="flex:none"><svg class="ic sm"><use href="#i-copy"/></svg><span data-i="admin_copy">کپی رمز</span></button>
           </div>
           <div class="hint" id="admInfo" style="margin-top:14px"></div>
-          <div class="row2"><button class="btn bad" id="admKick" type="button" style="flex:none">بستن همه‌ی نشست‌های ادمین</button></div>
+          <div class="row2"><button class="btn bad" id="admKick" type="button" style="flex:none" data-i="admin_kick">بستن همه‌ی نشست‌های ادمین</button></div>
         </div>
       </section>
 
       <!-- ========== PAGE: SYSTEM (server resources) ========== -->
       <section class="page" data-page="system" hidden>
-        <div class="ph"><div><h1>منابع سرور</h1><p>مصرف لحظه‌ای CPU، رم و شبکه‌ی همین پنل؛ هر ۲ ثانیه تازه می‌شود (فقط وقتی این صفحه باز است).</p></div></div>
+        <div class="ph"><div><h1 data-i="pg_system">منابع سرور</h1><p data-i="system_sub">مصرف لحظه‌ای CPU، رم و شبکه‌ی همین پنل؛ هر ۲ ثانیه تازه می‌شود (فقط وقتی این صفحه باز است).</p></div></div>
         <div class="sysgrid">
-          <div class="card syscard" id="cCpu"><div class="sysh"><div><small>مصرف CPU</small><b id="sCpu">—</b><em id="sCpuS"></em></div><span class="sysi"><svg class="ic"><use href="#i-zap"/></svg></span></div><svg class="spark" id="spCpu" viewBox="0 0 300 84" preserveAspectRatio="none"></svg></div>
-          <div class="card syscard" id="cMem"><div class="sysh"><div><small>مصرف رم</small><b id="sMem">—</b><em id="sMemS"></em></div><span class="sysi"><svg class="ic"><use href="#i-file"/></svg></span></div><svg class="spark" id="spMem" viewBox="0 0 300 84" preserveAspectRatio="none"></svg></div>
-          <div class="card syscard"><div class="sysh"><div><small>دریافتی / ارسالی</small><b id="sNet">—</b><em id="sNetS"></em></div><span class="sysi"><svg class="ic"><use href="#i-wifi"/></svg></span></div><svg class="spark" id="spNet" viewBox="0 0 300 84" preserveAspectRatio="none"></svg></div>
+          <div class="card syscard" id="cCpu"><div class="sysh"><div><small data-i="sys_cpu">مصرف CPU</small><b id="sCpu">—</b><em id="sCpuS"></em></div><span class="sysi"><svg class="ic"><use href="#i-zap"/></svg></span></div><svg class="spark" id="spCpu" viewBox="0 0 300 84" preserveAspectRatio="none"></svg></div>
+          <div class="card syscard" id="cMem"><div class="sysh"><div><small data-i="sys_mem">مصرف رم</small><b id="sMem">—</b><em id="sMemS"></em></div><span class="sysi"><svg class="ic"><use href="#i-file"/></svg></span></div><svg class="spark" id="spMem" viewBox="0 0 300 84" preserveAspectRatio="none"></svg></div>
+          <div class="card syscard"><div class="sysh"><div><small data-i="sys_net">دریافتی / ارسالی</small><b id="sNet">—</b><em id="sNetS"></em></div><span class="sysi"><svg class="ic"><use href="#i-wifi"/></svg></span></div><svg class="spark" id="spNet" viewBox="0 0 300 84" preserveAspectRatio="none"></svg></div>
         </div>
         <div class="hint" id="sysHealth" style="margin-top:12px"></div>
         <div class="stats" id="sysStats"></div>
         <div class="card sec">
-          <h2><svg class="ic"><use href="#i-refresh"/></svg>بهینه‌سازی رم</h2>
-          <div class="desc">آبجکت‌های بی‌مصرف پایتون پاک می‌شود، تاریخچه‌ی لاگ پنل کوتاه می‌شود و حافظه‌ی آزاد به سیستم‌عامل برمی‌گردد. به اکانت‌ها، سشن‌ها و کارها دست نمی‌زند و کار را قطع نمی‌کند.</div>
-          <div class="row2"><button class="btn pri" id="sysOpt" type="button" style="flex:none"><svg class="ic sm"><use href="#i-refresh"/></svg>بهینه‌سازی رم</button></div>
+          <h2><svg class="ic"><use href="#i-refresh"/></svg><span data-i="opt_card">بهینه‌سازی رم</span></h2>
+          <div class="desc" data-i="opt_desc">آبجکت‌های بی‌مصرف پایتون پاک می‌شود، تاریخچه‌ی لاگ پنل کوتاه می‌شود و حافظه‌ی آزاد به سیستم‌عامل برمی‌گردد. به اکانت‌ها، سشن‌ها و کارها دست نمی‌زند و کار را قطع نمی‌کند.</div>
+          <div class="row2"><button class="btn pri" id="sysOpt" type="button" style="flex:none"><svg class="ic sm"><use href="#i-refresh"/></svg><span data-i="opt_btn">بهینه‌سازی رم</span></button></div>
           <div class="hint" id="sysOptR" style="margin-top:12px"></div>
-          <label class="chk"><input type="checkbox" id="sysAuto">وقتی رم سرور از این درصد بالاتر رفت خودکار بهینه شود</label>
-          <div class="fields"><div><label for="sysPct">درصد (۵۰ تا ۹۵)</label><input type="number" id="sysPct" min="50" max="95" dir="ltr"></div><button class="btn" id="sysAutoSave" type="button">ذخیره</button></div>
+          <label class="chk"><input type="checkbox" id="sysAuto"><span data-i="opt_auto">وقتی رم سرور از این درصد بالاتر رفت خودکار بهینه شود</span></label>
+          <div class="fields"><div><label for="sysPct" data-i="opt_pct_l">درصد (۵۰ تا ۹۵)</label><input type="number" id="sysPct" min="50" max="95" dir="ltr"></div><button class="btn" id="sysAutoSave" type="button" data-i="admin_save">ذخیره</button></div>
           <div class="err" id="sysErr"></div>
         </div>
       </section>
@@ -298,58 +303,58 @@
       <!-- ========== PAGE: LOGS ========== -->
       <!-- ========== PAGE: GARDEN GROUPS ========== -->
       <section class="page" data-page="ggroups" hidden>
-        <div class="ph"><div><h1>گروه‌های باغچه</h1><p>برای هر اکانت یک گروه باغچه ساخته و ربات‌ها ادمین می‌شوند.</p></div></div>
+        <div class="ph"><div><h1 data-i="pg_ggroups">گروه‌های باغچه</h1><p data-i="gg_sub">برای هر اکانت یک گروه باغچه ساخته و ربات‌ها ادمین می‌شوند.</p></div></div>
         <div class="card sec" id="gwCard" style="margin-bottom:18px">
-          <h2><svg class="ic"><use href="#i-leaf"/></svg>محل فعالیت باغچه‌ی میویی</h2>
-          <div class="desc">باغچه کجا کار کند؟ «گروه باغچه‌ی خود اکانت»: هر اکانت در گروه خودش و همه هم‌زمان. «گروه اصلی»: همه در گروه اصلی تنظیمات، هم‌زمان و هر کدام سر وقت خودش. این مقدار پیش‌فرض همه است و برای هر اکانت هم می‌توان جدا تعیین کرد.</div>
-          <div class="seg" id="gwGlobal"><button class="btn" data-w="own" type="button">گروه باغچه‌ی خود اکانت</button><button class="btn" data-w="main" type="button">گروه اصلی</button></div>
+          <h2><svg class="ic"><use href="#i-leaf"/></svg><span data-i="gw_card">محل فعالیت باغچه‌ی میویی</span></h2>
+          <div class="desc" data-i="gw_desc">باغچه کجا کار کند؟ «گروه باغچه‌ی خود اکانت»: هر اکانت در گروه خودش و همه هم‌زمان. «گروه اصلی»: همه در گروه اصلی تنظیمات، هم‌زمان و هر کدام سر وقت خودش. این مقدار پیش‌فرض همه است و برای هر اکانت هم می‌توان جدا تعیین کرد.</div>
+          <div class="seg" id="gwGlobal"><button class="btn" data-w="own" type="button" data-i="gw_own">گروه باغچه‌ی خود اکانت</button><button class="btn" data-w="main" type="button" data-i="gw_main">گروه اصلی</button></div>
           <div class="hint" id="gwCounts" style="margin-top:12px"></div>
           <div class="err" id="gwErr"></div>
-          <details class="help"><summary>تنظیم جداگانه برای هر اکانت</summary><div>
-            <div class="fields"><div><label for="gwBulk">همه‌ی اکانت‌ها را بگذار روی</label><select id="gwBulk"><option value="">پیش‌فرض بالا</option><option value="own">گروه باغچه‌ی خود اکانت</option><option value="main">گروه اصلی</option></select></div><button class="btn" id="gwBulkGo" type="button">اعمال روی همه</button></div>
+          <details class="help"><summary data-i="gw_per_acc">تنظیم جداگانه برای هر اکانت</summary><div>
+            <div class="fields"><div><label for="gwBulk" data-i="gw_bulk_l">همه‌ی اکانت‌ها را بگذار روی</label><select id="gwBulk"><option value="" data-i="gw_bulk_def">پیش‌فرض بالا</option><option value="own" data-i="gw_own">گروه باغچه‌ی خود اکانت</option><option value="main" data-i="gw_main">گروه اصلی</option></select></div><button class="btn" id="gwBulkGo" type="button" data-i="gw_apply">اعمال روی همه</button></div>
             <div class="tlist" id="gwList"></div>
           </div></details>
         </div>
         <div class="cols">
           <div class="card sec">
-            <h2><svg class="ic"><use href="#i-leaf"/></svg>ساخت و راه‌اندازی</h2>
-            <details class="help"><summary>راهنمای ساخت گروه‌ها</summary><div><div class="hint">اکانت‌هایی که می‌توانند گروه بسازند (اول owner) همه‌ی گروه‌ها را هم‌زمان می‌سازند؛ اکانتی که نتواند (محدودیت/اسپم/سقف گروه) گروهش را اکانت دیگری می‌سازد و با لینک جوین می‌شود. سازنده‌ی هر گروه ربات‌ها را اضافه و با تگ MEOWIE 1، MEOWIE 2، … ادمین می‌کند. اجرای دوباره فقط گروه‌های ناقص یا ناموجود را کامل می‌کند. ترتیب کار: اول همه‌ی گروه‌ها ساخته می‌شوند، بعد «جوین همگانی» انجام می‌شود و فقط بعد از آن ربات‌ها اضافه و ادمین می‌شوند. جوین همگانی: همه‌ی اکانت‌ها هم‌زمان (و داخل هر اکانت چند جوین کنترل‌شده با مکث تصادفی) با لینک دعوت عضو همه‌ی گروه‌ها می‌شوند؛ عضویت فقط حضور است و هیچ پیامی در گروه‌های دیگران ارسال نمی‌شود. FloodWait کوتاه صبر می‌شود، فلود بلند در حافظه می‌ماند و بعد از پایان فلود ادامه پیدا می‌کند، جوین‌های ناموفق ۳ دور تکرار می‌شوند و خطای دائمی (لینک منقضی، بن) با دلیل گزارش می‌شود. «تکمیل جوین‌ها» فقط جوین‌های باقی‌مانده را دوباره اجرا می‌کند (بعد از ری‌استارت هم ادامه می‌دهد).</div><div class="hint">ربات‌ها فقط در گروهی کار می‌کنند که حداقل ۲۵ عضو داشته باشد، پس به گروه‌های کوچک‌تر ربات اضافه نمی‌شود. «رفع مشکل گروه‌ها» لینک‌های منقضی را با لینک تازه عوض می‌کند، جوین‌های جاافتاده را با سرعت کامل انجام می‌دهد، اعضا را می‌شمارد و فقط به گروه‌های ۲۵ نفره به بالا ربات اضافه می‌کند. اگر ربات بگوید «گروهتون خیلی کوچیکه»، همین کار خودکار اجرا می‌شود.</div></div></details>
-            <details class="help"><summary>گروه‌ها چطور استفاده می‌شوند؟</summary><div><div class="hint">برای هر اکانت یک گروه «یوزرنیم | GARDEN» ساخته می‌شود و ربات‌ها ادمین می‌شوند. همه‌ی اکانت‌ها در همه‌ی گروه‌ها عضو می‌شوند ولی هر کدام فقط در گروه خودش پیام می‌دهد؛ باغچه‌ی همه هم‌زمان انجام می‌شود. «میو» و «کریسمس میویی» فقط در گروه اصلی تنظیمات اجرا می‌شوند.</div></div></details>
+            <h2><svg class="ic"><use href="#i-leaf"/></svg><span data-i="gg_build">ساخت و راه‌اندازی</span></h2>
+            <details class="help"><summary data-i="gg_help1_t">راهنمای ساخت گروه‌ها</summary><div><div class="hint">اکانت‌هایی که می‌توانند گروه بسازند (اول owner) همه‌ی گروه‌ها را هم‌زمان می‌سازند؛ اکانتی که نتواند (محدودیت/اسپم/سقف گروه) گروهش را اکانت دیگری می‌سازد و با لینک جوین می‌شود. سازنده‌ی هر گروه ربات‌ها را اضافه و با تگ MEOWIE 1، MEOWIE 2، … ادمین می‌کند. اجرای دوباره فقط گروه‌های ناقص یا ناموجود را کامل می‌کند. ترتیب کار: اول همه‌ی گروه‌ها ساخته می‌شوند، بعد «جوین همگانی» انجام می‌شود و فقط بعد از آن ربات‌ها اضافه و ادمین می‌شوند. جوین همگانی: همه‌ی اکانت‌ها هم‌زمان (و داخل هر اکانت چند جوین کنترل‌شده با مکث تصادفی) با لینک دعوت عضو همه‌ی گروه‌ها می‌شوند؛ عضویت فقط حضور است و هیچ پیامی در گروه‌های دیگران ارسال نمی‌شود. FloodWait کوتاه صبر می‌شود، فلود بلند در حافظه می‌ماند و بعد از پایان فلود ادامه پیدا می‌کند، جوین‌های ناموفق ۳ دور تکرار می‌شوند و خطای دائمی (لینک منقضی، بن) با دلیل گزارش می‌شود. «تکمیل جوین‌ها» فقط جوین‌های باقی‌مانده را دوباره اجرا می‌کند (بعد از ری‌استارت هم ادامه می‌دهد).</div><div class="hint">ربات‌ها فقط در گروهی کار می‌کنند که حداقل ۲۵ عضو داشته باشد، پس به گروه‌های کوچک‌تر ربات اضافه نمی‌شود. «رفع مشکل گروه‌ها» لینک‌های منقضی را با لینک تازه عوض می‌کند، جوین‌های جاافتاده را با سرعت کامل انجام می‌دهد، اعضا را می‌شمارد و فقط به گروه‌های ۲۵ نفره به بالا ربات اضافه می‌کند. اگر ربات بگوید «گروهتون خیلی کوچیکه»، همین کار خودکار اجرا می‌شود.</div></div></details>
+            <details class="help"><summary data-i="gg_help2_t">گروه‌ها چطور استفاده می‌شوند؟</summary><div><div class="hint">برای هر اکانت یک گروه «یوزرنیم | GARDEN» ساخته می‌شود و ربات‌ها ادمین می‌شوند. همه‌ی اکانت‌ها در همه‌ی گروه‌ها عضو می‌شوند ولی هر کدام فقط در گروه خودش پیام می‌دهد؛ باغچه‌ی همه هم‌زمان انجام می‌شود. «میو» و «کریسمس میویی» فقط در گروه اصلی تنظیمات اجرا می‌شوند.</div></div></details>
             <div class="err" id="ggErr"></div>
-            <div class="btns"><button class="btn pri" id="ggGo" type="button"><svg class="ic sm"><use href="#i-play"/></svg>ساخت گروه‌ها</button><button class="btn" id="ggJoins" type="button"><svg class="ic sm"><use href="#i-users"/></svg>تکمیل جوین‌ها</button><button class="btn" id="ggFix" type="button"><svg class="ic sm"><use href="#i-leaf"/></svg>رفع مشکل گروه‌ها</button><button class="btn bad" id="ggCancel" type="button" hidden>لغو</button><button class="btn" id="ggCopy" type="button"><svg class="ic sm"><use href="#i-copy"/></svg>کپی لینک‌ها</button></div>
+            <div class="btns"><button class="btn pri" id="ggGo" type="button"><svg class="ic sm"><use href="#i-play"/></svg><span data-i="gg_go">ساخت گروه‌ها</span></button><button class="btn" id="ggJoins" type="button"><svg class="ic sm"><use href="#i-users"/></svg><span data-i="gg_joins">تکمیل جوین‌ها</span></button><button class="btn" id="ggFix" type="button"><svg class="ic sm"><use href="#i-leaf"/></svg><span data-i="gg_fix">رفع مشکل گروه‌ها</span></button><button class="btn bad" id="ggCancel" type="button" hidden data-i="tr_cancel">لغو</button><button class="btn" id="ggCopy" type="button"><svg class="ic sm"><use href="#i-copy"/></svg><span data-i="gg_copy">کپی لینک‌ها</span></button></div>
             
-            <div class="fields"><div><label for="ggPar">اکانت هم‌زمان در هر گروه</label><input type="number" id="ggPar" min="1" max="500" dir="ltr"></div><div><label for="ggAcc">گروه هم‌زمان برای هر اکانت</label><input type="number" id="ggAcc" min="1" max="200" dir="ltr"></div><div><label for="ggCr">ساخت هم‌زمان هر سازنده</label><input type="number" id="ggCr" min="1" max="20" dir="ltr"></div><div><label for="ggMin">حداقل عضو برای افزودن ربات</label><input type="number" id="ggMin" min="1" max="200" dir="ltr"></div><button class="btn" id="ggCfg" type="button">ذخیره</button></div>
+            <div class="fields"><div><label for="ggPar" data-i="gg_par_l">اکانت هم‌زمان در هر گروه</label><input type="number" id="ggPar" min="1" max="500" dir="ltr"></div><div><label for="ggAcc" data-i="gg_acc_l">گروه هم‌زمان برای هر اکانت</label><input type="number" id="ggAcc" min="1" max="200" dir="ltr"></div><div><label for="ggCr" data-i="gg_cr_l">ساخت هم‌زمان هر سازنده</label><input type="number" id="ggCr" min="1" max="20" dir="ltr"></div><div><label for="ggMin" data-i="gg_min_l">حداقل عضو برای افزودن ربات</label><input type="number" id="ggMin" min="1" max="200" dir="ltr"></div><button class="btn" id="ggCfg" type="button" data-i="admin_save">ذخیره</button></div>
             <div class="desc" id="ggDesc">هنوز اجرا نشده.</div>
             <div class="prog"><i id="ggBar"></i></div>
             <div class="sum" id="ggSum"></div>
             <div class="hint" id="ggBad" hidden></div>
           </div>
           <div class="card sec">
-            <h2><svg class="ic"><use href="#i-users"/></svg>گروه‌ها و لینک‌ها</h2>
+            <h2><svg class="ic"><use href="#i-users"/></svg><span data-i="gg_links">گروه‌ها و لینک‌ها</span></h2>
             <div class="tlist" id="ggList" style="max-height:560px"></div>
           </div>
         </div>
       </section>
 
       <section class="page" data-page="fish" hidden>
-        <div class="ph"><div><h1>ماهی</h1><p>ماهیگیری خودکار با تایمر بات</p></div></div>
+        <div class="ph"><div><h1 data-i="pg_fish">ماهی</h1><p data-i="fish_sub">ماهیگیری خودکار با تایمر بات</p></div></div>
         <form class="card aform" id="fishForm"></form>
         <div class="card" id="fishRows"></div>
       </section>
       <section class="page" data-page="meow" hidden>
-        <div class="ph"><div><h1>میو</h1><p>میو میو خودکار و زمان نوبت بعدی</p></div></div>
+        <div class="ph"><div><h1 data-i="pg_meow">میو</h1><p data-i="meow_sub">میو میو خودکار و زمان نوبت بعدی</p></div></div>
         <form class="card aform" id="meowForm"></form>
         <div class="card" id="meowRows"></div>
       </section>
       <section class="page" data-page="logs" hidden>
-        <div class="ph"><div><h1>لاگ زنده</h1><p>رویدادهای همه‌ی اکانت‌ها، لحظه‌ای</p></div></div>
+        <div class="ph"><div><h1 data-i="pg_logs">لاگ زنده</h1><p data-i="logs_sub">رویدادهای همه‌ی اکانت‌ها، لحظه‌ای</p></div></div>
         <div class="card logs">
           <div class="hd">
             <select id="logSel"><option value="0">همه‌ی اکانت‌ها</option></select>
             <div class="grow"></div>
-            <label class="chk" style="margin:0;font-size:12.5px;color:var(--mut)"><input type="checkbox" id="logAuto" checked>اسکرول خودکار</label>
-            <button class="btn sm" id="logCopy"><svg class="ic sm"><use href="#i-copy"/></svg>کپی</button>
-            <button class="btn sm" id="logClr"><svg class="ic sm"><use href="#i-trash"/></svg>پاک کردن</button>
+            <label class="chk" style="margin:0;font-size:12.5px;color:var(--mut)"><input type="checkbox" id="logAuto" checked><span data-i="logs_auto">اسکرول خودکار</span></label>
+            <button class="btn sm" id="logCopy"><svg class="ic sm"><use href="#i-copy"/></svg><span data-i="logs_copy">کپی</span></button>
+            <button class="btn sm" id="logClr"><svg class="ic sm"><use href="#i-trash"/></svg><span data-i="logs_clear">پاک کردن</span></button>
           </div>
           <div id="logbox"></div>
         </div>
@@ -357,43 +362,43 @@
 
       <!-- ========== PAGE: BACKUP ========== -->
       <section class="page" data-page="backup" hidden>
-        <div class="ph"><div><h1>بکاپ و سشن</h1><p>خروجی گرفتن از اکانت‌ها یا وارد کردن اکانت از فایل و متن سشن</p></div></div>
+        <div class="ph"><div><h1 data-i="pg_backup">بکاپ و سشن</h1><p data-i="backup_sub">خروجی گرفتن از اکانت‌ها یا وارد کردن اکانت از فایل و متن سشن</p></div></div>
         <div class="cols">
           <div class="card sec">
-            <h2><svg class="ic"><use href="#i-download"/></svg>بکاپ‌گیری</h2>
-            <div class="desc">یک فرمت انتخاب کن و فایل را دانلود کن.</div>
-            <div class="warnbox"><svg class="ic sm"><use href="#i-alert"/></svg><div>فایل بکاپ <b>دسترسی کامل به اکانت‌ها</b> می‌دهد. جای امن نگه دار و برای کسی نفرست.</div></div>
+            <h2><svg class="ic"><use href="#i-download"/></svg><span data-i="bk_card">بکاپ‌گیری</span></h2>
+            <div class="desc" data-i="bk_desc">یک فرمت انتخاب کن و فایل را دانلود کن.</div>
+            <div class="warnbox"><svg class="ic sm"><use href="#i-alert"/></svg><div data-ih="bk_warn">فایل بکاپ <b>دسترسی کامل به اکانت‌ها</b> می‌دهد. جای امن نگه دار و برای کسی نفرست.</div></div>
             <div class="fmts" id="fmts">
-              <label class="fmt"><input type="radio" name="fmt" value="full" checked><div><b>بکاپ کامل پنل (ZIP)</b><small>سشن‌ها + تنظیمات اکانت‌ها + تنظیمات سراسری</small></div><span class="tag">پیشنهادی</span></label>
-              <label class="fmt"><input type="radio" name="fmt" value="telethon"><div><b>Telethon String (TXT)</b><small>هر خط یک سشن</small></div></label>
-              <label class="fmt"><input type="radio" name="fmt" value="pyrogram"><div><b>Pyrogram String (TXT)</b><small>فرمت Pyrogram / Kurigram</small></div></label>
-              <label class="fmt"><input type="radio" name="fmt" value="sessions"><div><b>فایل‌های <span class="ltr">.session</span> (ZIP)</b><small>برای هر اکانت یک فایل SQLite استاندارد Telethon</small></div></label>
+              <label class="fmt"><input type="radio" name="fmt" value="full" checked><div><b data-i="bk_fmt_full">بکاپ کامل پنل (ZIP)</b><small data-i="bk_fmt_full_s">سشن‌ها + تنظیمات اکانت‌ها + تنظیمات سراسری</small></div><span class="tag" data-i="bk_tag_rec">پیشنهادی</span></label>
+              <label class="fmt"><input type="radio" name="fmt" value="telethon"><div><b data-i="bk_fmt_tel">Telethon String (TXT)</b><small data-i="bk_fmt_tel_s">هر خط یک سشن</small></div></label>
+              <label class="fmt"><input type="radio" name="fmt" value="pyrogram"><div><b data-i="bk_fmt_pyr">Pyrogram String (TXT)</b><small data-i="bk_fmt_pyr_s">فرمت Pyrogram / Kurigram</small></div></label>
+              <label class="fmt"><input type="radio" name="fmt" value="sessions"><div><b data-i="bk_fmt_sess">فایل‌های <span class="ltr">.session</span> (ZIP)</b><small data-i="bk_fmt_sess_s">برای هر اکانت یک فایل SQLite استاندارد Telethon</small></div></label>
             </div>
             <div class="row2"><button class="btn pri" id="bkGo"><svg class="ic sm"><use href="#i-download"/></svg><span id="bkGoT">دانلود بکاپ</span></button></div>
             <div class="err" id="bkErr"></div>
           </div>
 
           <div class="card sec" id="restoreCard">
-            <h2><svg class="ic"><use href="#i-upload"/></svg>ورود با سشن / بازیابی</h2>
-            <div class="desc">فرمت خودکار تشخیص داده می‌شود.</div>
+            <h2><svg class="ic"><use href="#i-upload"/></svg><span data-i="rs_card">ورود با سشن / بازیابی</span></h2>
+            <div class="desc" data-i="rs_desc">فرمت خودکار تشخیص داده می‌شود.</div>
             <div id="rsSetup">
               <div class="drop" id="drop" tabindex="0" role="button" aria-label="انتخاب فایل سشن">
                 <svg class="ic"><use href="#i-upload"/></svg>
-                <b>فایل‌ها را اینجا رها کن یا کلیک کن</b>
-                <small>چند فایل، پوشه و ZIP هم قبول است</small>
+                <b data-i="drop_t">فایل‌ها را اینجا رها کن یا کلیک کن</b>
+                <small data-i="drop_s">چند فایل، پوشه و ZIP هم قبول است</small>
                 <div class="chips"><span class="chip">Telethon string</span><span class="chip">.session</span><span class="chip">Pyrogram</span><span class="chip">GramJS</span><span class="chip">JSON</span><span class="chip">TXT</span><span class="chip">ZIP</span><span class="chip">tdata</span><span class="chip">MEOWIE backup</span></div>
               </div>
               <input type="file" id="fileIn" multiple hidden>
               <input type="file" id="dirIn" webkitdirectory hidden>
-              <div class="row2" style="margin-top:10px"><button class="btn sm" id="pickDir"><svg class="ic sm"><use href="#i-folder"/></svg>انتخاب پوشه</button></div>
-              <div class="sep">یا سشن را پیست کن</div>
-              <textarea id="pasteIn" placeholder="یک یا چند سشن (هر فرمتی؛ هر کدام در یک خط)، یا محتوای JSON"></textarea>
-              <div class="row2" style="margin-top:8px"><button class="btn" id="pasteGo"><svg class="ic sm"><use href="#i-plus"/></svg>افزودن از متن</button></div>
-              <div class="sep">گزینه‌های ورود</div>
-              <label for="rsChat" style="margin-top:2px">گروه (اختیاری؛ برای همه‌ی اکانت‌های واردشده)</label>
-              <input id="rsChat" dir="ltr" placeholder="@username یا لینک گروه — خالی = از بکاپ">
-              <label class="chk"><input type="checkbox" id="rsStart" checked>بعد از ورود، خودکار شروع شود</label>
-              <label class="chk"><input type="checkbox" id="rsCfg" checked>تنظیمات سراسری داخل بکاپ هم برگردد</label>
+              <div class="row2" style="margin-top:10px"><button class="btn sm" id="pickDir"><svg class="ic sm"><use href="#i-folder"/></svg><span data-i="pick_dir">انتخاب پوشه</span></button></div>
+              <div class="sep" data-i="paste_sep">یا سشن را پیست کن</div>
+              <textarea id="pasteIn" placeholder="یک یا چند سشن (هر فرمتی؛ هر کدام در یک خط)، یا محتوای JSON" data-ip="paste_ph"></textarea>
+              <div class="row2" style="margin-top:8px"><button class="btn" id="pasteGo"><svg class="ic sm"><use href="#i-plus"/></svg><span data-i="paste_go">افزودن از متن</span></button></div>
+              <div class="sep" data-i="opts_sep">گزینه‌های ورود</div>
+              <label for="rsChat" style="margin-top:2px" data-i="rs_chat_l">گروه (اختیاری؛ برای همه‌ی اکانت‌های واردشده)</label>
+              <input id="rsChat" dir="ltr" placeholder="@username یا لینک گروه — خالی = از بکاپ" data-ip="rs_chat_ph">
+              <label class="chk"><input type="checkbox" id="rsStart" checked><span data-i="rs_start">بعد از ورود، خودکار شروع شود</span></label>
+              <label class="chk"><input type="checkbox" id="rsCfg" checked><span data-i="rs_cfg">تنظیمات سراسری داخل بکاپ هم برگردد</span></label>
               <div class="hint" id="tdataHint"></div>
               <div class="err" id="rsErr"></div>
             </div>
@@ -401,7 +406,7 @@
               <div class="prog"><i id="rsBar"></i></div>
               <div class="sum" id="rsSum"></div>
               <div class="ilist" id="rsList"></div>
-              <div class="row2"><button class="btn pri" id="rsMore"><svg class="ic sm"><use href="#i-upload"/></svg>ورود سشن‌های بیشتر</button></div>
+              <div class="row2"><button class="btn pri" id="rsMore"><svg class="ic sm"><use href="#i-upload"/></svg><span data-i="imp_more">ورود سشن‌های بیشتر</span></button></div>
             </div>
           </div>
         </div>
@@ -409,70 +414,70 @@
 
       <!-- ========== PAGE: SETTINGS ========== -->
       <section class="page settings" data-page="settings" hidden>
-        <div class="ph"><div><h1>تنظیمات</h1><p>هر بخش جداگانه ذخیره می‌شود و روی همه‌ی اکانت‌ها اعمال می‌شود.</p></div></div>
+        <div class="ph"><div><h1 data-i="pg_settings">تنظیمات</h1><p data-i="settings_sub">هر بخش جداگانه ذخیره می‌شود و روی همه‌ی اکانت‌ها اعمال می‌شود.</p></div></div>
 
         <div class="sgrid">
         <div class="card sec">
-          <h2><svg class="ic"><use href="#i-key"/></svg>اتصال به تلگرام</h2>
-          <div class="desc">از <span dir="ltr">my.telegram.org → API development tools</span> بگیر. بدون این دو، اکانت‌ها وصل نمی‌شوند. هش ذخیره‌شده دوباره نمایش داده نمی‌شود.</div>
+          <h2><svg class="ic"><use href="#i-key"/></svg><span data-i="set_api">اتصال به تلگرام</span></h2>
+          <div class="desc" data-ih="set_api_desc">از <span dir="ltr">my.telegram.org → API development tools</span> بگیر. بدون این دو، اکانت‌ها وصل نمی‌شوند. هش ذخیره‌شده دوباره نمایش داده نمی‌شود.</div>
           <label for="setApiId">API ID</label><input id="setApiId" dir="ltr" inputmode="numeric" placeholder="1234567" autocomplete="off">
           <label for="setApiHash">API HASH</label><input id="setApiHash" dir="ltr" type="password" autocomplete="off" spellcheck="false">
           <div class="err" id="errApi"></div>
-          <div class="row2"><button class="btn pri" id="saveApi" style="flex:none">ذخیره</button></div>
+          <div class="row2"><button class="btn pri" id="saveApi" style="flex:none" data-i="admin_save">ذخیره</button></div>
         </div>
 
         <div class="card sec">
-          <h2><svg class="ic"><use href="#i-term"/></svg>دستورها و تایمر</h2>
-          <div class="desc">متن‌هایی که اکانت‌ها در گروه می‌نویسند.</div>
-          <label for="setCmd">متن دستور پنل</label><input id="setCmd">
-          <label for="setMeow">متن میو</label><input id="setMeow">
-          <label for="setSnow">تایمر پیش‌فرض گلوله برفی (ثانیه — وقتی تایمر خوانده نشد)</label><input type="number" id="setSnow" min="60" max="86400">
+          <h2><svg class="ic"><use href="#i-term"/></svg><span data-i="set_cmd">دستورها و تایمر</span></h2>
+          <div class="desc" data-i="set_cmd_desc">متن‌هایی که اکانت‌ها در گروه می‌نویسند.</div>
+          <label for="setCmd" data-i="set_cmd_l">متن دستور پنل</label><input id="setCmd">
+          <label for="setMeow" data-i="set_meow_l">متن میو</label><input id="setMeow">
+          <label for="setSnow" data-i="set_snow_l">تایمر پیش‌فرض گلوله برفی (ثانیه — وقتی تایمر خوانده نشد)</label><input type="number" id="setSnow" min="60" max="86400">
           <div class="err" id="errCmd"></div>
-          <div class="row2"><button class="btn pri" id="saveCmd" style="flex:none">ذخیره</button></div>
+          <div class="row2"><button class="btn pri" id="saveCmd" style="flex:none" data-i="admin_save">ذخیره</button></div>
         </div>
 
         <div class="card sec">
-          <h2><svg class="ic"><use href="#i-target"/></svg>گروه بازی</h2>
-          <div class="desc">یک گروه یا لینک دعوت برای همه‌ی اکانت‌ها. گروه هر اکانت را جداگانه هم می‌شود از کارت خودش عوض کرد.</div>
-          <label for="setInvite">@username، لینک دعوت یا آیدی عددی گروه</label>
+          <h2><svg class="ic"><use href="#i-target"/></svg><span data-i="set_grp">گروه بازی</span></h2>
+          <div class="desc" data-i="set_grp_desc">یک گروه یا لینک دعوت برای همه‌ی اکانت‌ها. گروه هر اکانت را جداگانه هم می‌شود از کارت خودش عوض کرد.</div>
+          <label for="setInvite" data-i="set_invite_l">@username، لینک دعوت یا آیدی عددی گروه</label>
           <input id="setInvite" dir="ltr" placeholder="https://t.me/+xxxxxxxx  یا  @username">
-          <label class="chk"><input type="checkbox" id="joinSet" checked>بعد از جوین، همین گروه برای اکانت‌ها تنظیم شود</label>
-          <label class="chk"><input type="checkbox" id="joinStart">بعد از اعمال، اتوماسیون هم شروع شود</label>
+          <label class="chk"><input type="checkbox" id="joinSet" checked><span data-i="join_set">بعد از جوین، همین گروه برای اکانت‌ها تنظیم شود</span></label>
+          <label class="chk"><input type="checkbox" id="joinStart"><span data-i="join_start">بعد از اعمال، اتوماسیون هم شروع شود</span></label>
           <div class="row2">
-            <button class="btn" id="chatAll" type="button"><svg class="ic sm"><use href="#i-target"/></svg>فقط تنظیم گروه برای همه</button>
-            <button class="btn pri" id="joinAll" type="button"><svg class="ic sm"><use href="#i-users"/></svg>جوین همه‌ی اکانت‌های آنلاین</button>
+            <button class="btn" id="chatAll" type="button"><svg class="ic sm"><use href="#i-target"/></svg><span data-i="join_set_all">فقط تنظیم گروه برای همه</span></button>
+            <button class="btn pri" id="joinAll" type="button"><svg class="ic sm"><use href="#i-users"/></svg><span data-i="join_go">جوین همه‌ی اکانت‌های آنلاین</span></button>
           </div>
-          <div class="hint">اکانت‌هایی که از قبل عضو گروه هستند رد می‌شوند.</div>
+          <div class="hint" data-i="join_hint">اکانت‌هایی که از قبل عضو گروه هستند رد می‌شوند.</div>
           <div class="sum" id="joinSum"></div>
           <div id="joinErrs" class="hint" style="margin:0"></div>
           <div class="err" id="errGrp"></div>
         </div>
 
         <div class="card sec">
-          <h2><svg class="ic"><use href="#i-wifi"/></svg>پروکسی (Xray)</h2>
-          <div class="desc">کانفیگ را بچسبان: <span dir="ltr">vless:// · vmess:// · trojan:// · ss://</span> یا JSON کامل. همه‌ی ترافیک اکانت‌ها از همین هسته رد می‌شود؛ اگر xray قطع باشد اتصال مستقیم برقرار نمی‌شود.</div>
+          <h2><svg class="ic"><use href="#i-wifi"/></svg><span data-i="set_proxy">پروکسی (Xray)</span></h2>
+          <div class="desc" data-ih="set_proxy_desc">کانفیگ را بچسبان: <span dir="ltr">vless:// · vmess:// · trojan:// · ss://</span> یا JSON کامل. همه‌ی ترافیک اکانت‌ها از همین هسته رد می‌شود؛ اگر xray قطع باشد اتصال مستقیم برقرار نمی‌شود.</div>
           <textarea id="pxCfg" dir="ltr" rows="3" spellcheck="false" placeholder="vless://uuid@host:443?security=reality&amp;..."></textarea>
-          <label class="chk"><input type="checkbox" id="pxOn">پروکسی فعال باشد</label>
+          <label class="chk"><input type="checkbox" id="pxOn"><span data-i="px_on">پروکسی فعال باشد</span></label>
           <div class="sum" id="pxSt"></div>
           <div class="err" id="pxErr"></div>
-          <div class="row2"><button class="btn pri" id="pxSave" type="button">ذخیره و اتصال</button><button class="btn" id="pxTest" type="button">تست اتصال</button></div>
+          <div class="row2"><button class="btn pri" id="pxSave" type="button" data-i="px_save">ذخیره و اتصال</button><button class="btn" id="pxTest" type="button" data-i="px_test">تست اتصال</button></div>
         </div>
         <div class="card sec" id="lookCard" style="grid-column:1/-1">
-          <h2><svg class="ic"><use href="#i-users"/></svg>ظاهر گروه‌ها</h2>
-          <div class="desc">عکس و اسم همه‌ی گروه‌ها. تغییرها خودکار و یکی‌یکی (با کمی فاصله، تا تلگرام محدود نکند) روی همه اعمال می‌شود.</div>
+          <h2><svg class="ic"><use href="#i-users"/></svg><span data-i="look_card">ظاهر گروه‌ها</span></h2>
+          <div class="desc" data-i="look_desc">عکس و اسم همه‌ی گروه‌ها. تغییرها خودکار و یکی‌یکی (با کمی فاصله، تا تلگرام محدود نکند) روی همه اعمال می‌شود.</div>
           <div class="look-grid">
-            <div class="look"><img id="lookImg_main" alt="عکس گروه اصلی"><b>گروه اصلی</b><label class="btn sm">انتخاب عکس<input type="file" accept="image/*" data-look="main" hidden></label></div>
-            <div class="look"><img id="lookImg_garden" alt="عکس بقیه‌ی گروه‌ها"><b>بقیه‌ی گروه‌ها</b><label class="btn sm">انتخاب عکس<input type="file" accept="image/*" data-look="garden" hidden></label></div>
+            <div class="look"><img id="lookImg_main" alt="عکس گروه اصلی"><b data-i="look_main">گروه اصلی</b><label class="btn sm"><span data-i="look_pick">انتخاب عکس</span><input type="file" accept="image/*" data-look="main" hidden></label></div>
+            <div class="look"><img id="lookImg_garden" alt="عکس بقیه‌ی گروه‌ها"><b data-i="look_garden">بقیه‌ی گروه‌ها</b><label class="btn sm"><span data-i="look_pick">انتخاب عکس</span><input type="file" accept="image/*" data-look="garden" hidden></label></div>
           </div>
-          <label for="lookMain">اسم جدید گروه اصلی (خالی = بدون تغییر)</label><input id="lookMain" maxlength="128">
-          <label for="lookTpl">ترکیب اسم بقیه‌ی گروه‌ها (خالی = بدون تغییر)</label><input id="lookTpl" dir="auto" maxlength="100" placeholder="{user} | GARDEN">
+          <label for="lookMain" data-i="look_main_l">اسم جدید گروه اصلی (خالی = بدون تغییر)</label><input id="lookMain" maxlength="128">
+          <label for="lookTpl" data-i="look_tpl_l">ترکیب اسم بقیه‌ی گروه‌ها (خالی = بدون تغییر)</label><input id="lookTpl" dir="auto" maxlength="100" placeholder="{user} | GARDEN">
           <div class="hint"><bdi dir="ltr">{user}</bdi> یوزرنیم (یا آیدی) · <bdi dir="ltr">{id}</bdi> آیدی عددی · <bdi dir="ltr">{name}</bdi> اسم اکانت. حداقل <bdi dir="ltr">{user}</bdi> یا <bdi dir="ltr">{id}</bdi> لازم است.</div>
           <div class="sum" id="lookSum"></div>
           <div class="err" id="errLook"></div>
           <div class="row2">
-            <button class="btn pri" id="lookSave" type="button">اعمال اسم‌ها</button>
-            <button class="btn" id="lookRestore" type="button">برگرداندن عکس‌ها</button>
-            <button class="btn" id="lookRemove" type="button" style="color:var(--bad)">حذف عکس همه‌ی گروه‌ها</button>
+            <button class="btn pri" id="lookSave" type="button" data-i="look_save">اعمال اسم‌ها</button>
+            <button class="btn" id="lookRestore" type="button" data-i="look_restore">برگرداندن عکس‌ها</button>
+            <button class="btn" id="lookRemove" type="button" style="color:var(--bad)" data-i="look_remove">حذف عکس همه‌ی گروه‌ها</button>
           </div>
         </div>
         </div>
@@ -484,29 +489,29 @@
 
 <!-- ============ MODAL: ADD ACCOUNT ============ -->
 <div class="modal" id="mAdd" hidden><div class="box">
-  <div class="mh"><b><svg class="ic"><use href="#i-plus"/></svg>افزودن اکانت</b><button class="btn ghost sm icon" data-close aria-label="بستن"><svg class="ic sm"><use href="#i-x"/></svg></button></div>
+  <div class="mh"><b><svg class="ic"><use href="#i-plus"/></svg><span data-i="m_add">افزودن اکانت</span></b><button class="btn ghost sm icon" data-close data-ia="m_close_x" aria-label="بستن"><svg class="ic sm"><use href="#i-x"/></svg></button></div>
   <div class="tabs">
-    <button data-tab="phone" class="on"><svg class="ic sm"><use href="#i-phone"/></svg>شماره تلفن</button>
-    <button data-tab="qr"><svg class="ic sm"><use href="#i-qr"/></svg>QR</button>
+    <button data-tab="phone" class="on"><svg class="ic sm"><use href="#i-phone"/></svg><span data-i="m_tab_phone">شماره تلفن</span></button>
+    <button data-tab="qr"><svg class="ic sm"><use href="#i-qr"/></svg><span data-i="m_tab_qr">QR</span></button>
   </div>
   <div id="addOpts">
-    <label for="addChat">گروه (اختیاری — بعداً هم می‌شود)</label>
-    <input id="addChat" dir="ltr" placeholder="@username یا لینک گروه یا -100123…">
-    <label class="chk"><input type="checkbox" id="addStart" checked>بعد از ورود، خودکار شروع شود</label>
+    <label for="addChat" data-i="m_chat_l">گروه (اختیاری — بعداً هم می‌شود)</label>
+    <input id="addChat" dir="ltr" placeholder="@username یا لینک گروه یا -100123…" data-ip="m_chat_ph">
+    <label class="chk"><input type="checkbox" id="addStart" checked><span data-i="m_start">بعد از ورود، خودکار شروع شود</span></label>
   </div>
   <div id="addBody"></div>
-  <div class="hint" style="margin-top:14px" id="addAlt">فایل یا متن سشن داری؟ <button class="linkbtn" id="addToSession" type="button">ورود با سشن</button></div>
+  <div class="hint" style="margin-top:14px" id="addAlt"><span data-i="m_alt">فایل یا متن سشن داری؟ </span><button class="linkbtn" id="addToSession" type="button" data-i="m_alt_btn">ورود با سشن</button></div>
 </div></div>
 
 <!-- ============ MODAL: GROUP OF ONE ACCOUNT ============ -->
 <div class="modal" id="mChat" hidden><div class="box">
-  <div class="mh"><b id="chatTitle"><svg class="ic"><use href="#i-target"/></svg>تنظیم گروه</b><button class="btn ghost sm icon" data-close aria-label="بستن"><svg class="ic sm"><use href="#i-x"/></svg></button></div>
-  <div class="hint" style="margin:0 0 10px">گروهی که پنل «کریسمس میویی» داخلش کار می‌کند. اکانت باید عضو گروه باشد.</div>
-  <label for="chatIn">@username / لینک / آیدی عددی</label>
+  <div class="mh"><b id="chatTitle"><svg class="ic"><use href="#i-target"/></svg>تنظیم گروه</b><button class="btn ghost sm icon" data-close data-ia="m_close_x" aria-label="بستن"><svg class="ic sm"><use href="#i-x"/></svg></button></div>
+  <div class="hint" style="margin:0 0 10px" data-i="m_chat_hint">گروهی که پنل «کریسمس میویی» داخلش کار می‌کند. اکانت باید عضو گروه باشد.</div>
+  <label for="chatIn" data-i="m_chat_label">@username / لینک / آیدی عددی</label>
   <input id="chatIn" dir="ltr" placeholder="@mygroup">
-  <label class="chk"><input type="checkbox" id="chatStart" checked>بعد از تنظیم، شروع شود</label>
+  <label class="chk"><input type="checkbox" id="chatStart" checked><span data-i="m_chat_start">بعد از تنظیم، شروع شود</span></label>
   <div class="err" id="chatErr"></div>
-  <div class="row2"><button class="btn pri" id="chatOk">ذخیره</button><button class="btn" data-close>انصراف</button></div>
+  <div class="row2"><button class="btn pri" id="chatOk" data-i="admin_save">ذخیره</button><button class="btn" data-close data-i="cancel">انصراف</button></div>
 </div></div>
 
 <!-- ============ MODAL: CONFIRM ============ -->

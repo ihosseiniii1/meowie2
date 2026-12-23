@@ -629,3 +629,130 @@ body{background-image:none}
 #sysHealth .ok{color:var(--ok)}
 #sysHealth .bad{color:var(--bad);font-weight:600}
 #sysHealth .ok, #sysHealth .bad{display:inline-flex;align-items:center;gap:7px;flex-wrap:wrap;line-height:2}
+
+/* ==================================================================
+   v3 — UI/UX overhaul: organized sidebar, language toggle, polish.
+   Appended last on purpose: it refines (not replaces) everything above.
+   ================================================================== */
+
+/* ---------- refined tokens ---------- */
+:root{
+  --side:270px;
+  --lift:0 1px 0 rgba(255,255,255,.03) inset,0 4px 16px rgba(0,0,0,.18);
+  --lift2:0 10px 30px rgba(0,0,0,.28);
+  --ring:0 0 0 4px var(--accbg);
+}
+:root[data-theme=light]{--lift2:0 10px 30px rgba(30,25,70,.1)}
+
+/* ---------- language toggle ---------- */
+.langtag{font-size:11px;font-weight:800;letter-spacing:.8px;line-height:1;color:var(--acc);font-family:ui-monospace,Menlo,Consolas,monospace}
+.js-lang{font-weight:700}
+.js-lang:hover{border-color:var(--acc);color:var(--acc)}
+.langbtn{position:absolute;top:14px;inset-inline-end:14px}
+.login{position:relative}
+
+/* ---------- sidebar: brand, grouped nav, footer ---------- */
+.brand{padding:0 8px 16px;align-items:center}
+.brand .mark{width:44px;height:44px;border-radius:14px;box-shadow:0 6px 18px var(--glow)}
+.side{gap:0}
+.nav{padding-inline:2px}
+.navl{display:flex;align-items:center;gap:8px;font-size:10.5px;color:var(--mut2);font-weight:700;letter-spacing:1.2px;padding:16px 12px 6px;text-transform:uppercase}
+.navl::after{content:"";flex:1;height:1px;background:var(--line);opacity:.7}
+.nav a{padding:8px 12px;margin-inline:2px;transition:background .15s,color .15s,transform .15s}
+.nav a:hover{background:var(--surface3);transform:translateX(0)}
+[dir=ltr] .nav a:hover{transform:translateX(2px)}
+[dir=rtl] .nav a:hover{transform:translateX(-2px)}
+.nav a.on{background:linear-gradient(135deg,var(--accbg),transparent 140%);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--acc) 25%,transparent)}
+.nav a.on::before{display:none}
+.nav a.on::after{content:"";position:absolute;inset-inline-start:0;top:8px;bottom:8px;width:3px;border-radius:3px;background:var(--acc);box-shadow:0 0 10px var(--acc)}
+.nav a .ic{transition:transform .2s}
+.nav a:hover .ic{transform:scale(1.12)}
+.nav .n{font-variant-numeric:tabular-nums;min-width:22px;padding:1px 7px;font-weight:700}
+.side-foot{flex-direction:column;align-items:stretch;gap:10px;padding-top:14px}
+.side-foot .conn{flex:1;padding-inline-start:2px}
+.side-btns{display:flex;gap:4px;justify-content:space-between}
+.side-btns .btn{flex:1}
+
+/* ---------- page headers ---------- */
+.ph h1{position:relative;padding-inline-start:14px}
+.ph h1::before{content:"";position:absolute;inset-inline-start:0;top:50%;transform:translateY(-50%);width:5px;height:62%;border-radius:4px;background:linear-gradient(180deg,var(--acc),color-mix(in srgb,var(--acc) 40%,transparent));box-shadow:0 0 12px var(--glow)}
+.ph p{font-size:13.5px;line-height:1.9}
+
+/* ---------- controls polish ---------- */
+.btn{border-radius:11px;transition:background .15s,border-color .15s,color .15s,transform .12s,box-shadow .15s,filter .15s}
+.btn.pri{background:linear-gradient(135deg,var(--acc2),color-mix(in srgb,var(--acc2) 72%,#a855f7));box-shadow:0 4px 14px var(--glow)}
+.btn.pri:hover{box-shadow:0 6px 22px var(--glow);transform:translateY(-1px)}
+.btn.pri:active{transform:translateY(0) scale(.97)}
+.btn:not(.pri):hover{transform:translateY(-1px)}
+.btn:focus-visible{box-shadow:var(--ring)}
+input:focus,textarea:focus,select:focus{box-shadow:var(--ring)}
+input,select,textarea{border-radius:11px}
+label.chk{transition:opacity .15s}
+.ftabs,.tabs{border-radius:13px;padding:3px}
+.ftabs button,.tabs button{border-radius:9px}
+
+/* ---------- cards ---------- */
+.card{transition:border-color .15s,box-shadow .2s,transform .2s}
+.stat:hover,.sec:hover{box-shadow:var(--lift2)}
+.stat:hover{transform:translateY(-2px)}
+.sec:hover{transform:translateY(-1px)}
+.sec h2 .ic{transition:transform .2s}
+.sec:hover h2 .ic{transform:scale(1.08)}
+
+/* ---------- account cards ---------- */
+.acc{border-radius:15px}
+.acc:hover{transform:translateY(-2px);box-shadow:var(--lift2)}
+.acc .go{transition:transform .15s}
+.acc:hover .go{transform:rotate(45deg) translate(-2px,0)}
+[dir=ltr] .acc .go{transform:rotate(-135deg)}
+[dir=ltr] .acc:hover .go{transform:rotate(-135deg) translate(2px,0)}
+[dir=ltr] .back .ic{transform:rotate(90deg)}
+
+/* ---------- COREs page ---------- */
+.cx-node,.cx-sum,.cx-flow{transition:box-shadow .2s,transform .2s,border-color .2s}
+.cx-node:hover{transform:translateY(-2px);box-shadow:var(--lift2)}
+.cx-node header{padding-bottom:4px}
+.cx-node em{font-weight:700;letter-spacing:.3px}
+.cx-sum>i{animation:cxpulse 2.6s ease-in-out infinite}
+.cx-sum[data-s=off]>i{animation:none}
+@keyframes cxpulse{0%,100%{box-shadow:0 0 0 0 color-mix(in srgb,var(--c) 30%,transparent)}50%{box-shadow:0 0 0 8px transparent}}
+
+/* ---------- toasts / modals / palette ---------- */
+#toasts .toast{backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.modal{backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+#pal{backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.toast{border-radius:14px}
+
+/* ---------- empty + placeholders ---------- */
+.empty .badge{animation:badgeFloat 3.4s ease-in-out infinite}
+@keyframes badgeFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-7px)}}
+
+/* ---------- scrollbars (webkit) ---------- */
+::-webkit-scrollbar{width:9px;height:9px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--line2);border-radius:9px;border:2px solid transparent;background-clip:content-box}
+::-webkit-scrollbar-thumb:hover{background:var(--mut2);border:2px solid transparent;background-clip:content-box}
+
+/* ---------- mobile bar: glassy ---------- */
+@media (max-width:860px){
+  .side{backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+  .mtop{backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);background:color-mix(in srgb,var(--bg) 72%,transparent)}
+  .nav a{border-radius:13px}
+  .nav a.on{background:var(--accbg);box-shadow:none}
+  .navl{display:none}
+  .ph h1{padding-inline-start:12px}
+}
+@media (prefers-reduced-motion:reduce){
+  .empty .badge,.cx-sum>i{animation:none}
+  .nav a,.btn,.card,.acc,.stat,.sec,.cx-node{transition:none}
+}
+
+/* ---------- print-ish safety: keep the panel usable on very short screens ---------- */
+@media (max-height:700px) and (min-width:861px){
+  .navl{padding-top:10px}
+  .brand{padding-bottom:8px}
+}
+
+/* ---------- LTR mode: the old RTL fixes were forced; scope them to fa and free en ---------- */
+html[dir=ltr] .mainwrap>*{direction:ltr}
+html[dir=ltr] .nav>*{direction:ltr}
