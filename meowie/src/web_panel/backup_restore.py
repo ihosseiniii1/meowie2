@@ -90,7 +90,7 @@ def parts_for(uid: int) -> Optional["Parts"]:
 
 def state_of(uid: int) -> dict:
     s = ust(uid)
-    return {k: s.get(k) for k in FIELDS + ("gifts",) if k != "last"}
+    return {k: s.get(k) for k in FIELDS + ("gifts", "cal_log") if k != "last"}
 
 
 async def h_backup(request: web.Request) -> web.Response:

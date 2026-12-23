@@ -49,7 +49,7 @@ ADMIN_PASSWORD="یک-پسورد-قوی" python app.py
 | فایل | توضیح |
 |---|---|
 | `i18n.js` | موتور دوزبانه: دیکشنری فارسی + `t(key)` / `tf(key,{x})` + `applyLang`؛ ترجمه‌ی گره‌های استاتیک با `data-i` (متن)، `data-ih` (HTML)، `data-ip` (placeholder)، `data-ia` (aria-label)، `data-it` (title)؛ زبان در localStorage «meowie_lang» و `<html lang/dir>` (rtl/ltr) |
-| `i18n_en.js` | دیکشنری انگلیسی (با `Object.assign` به `I18N` اضافه می‌شود)؛ دکمه‌ی تغییر زبان: کلاس `js-lang` در سایدبار، نوار بالای گوشی و کارت ورود |
+| `i18n_en.js` | دیکشنری انگلیسی (با `Object.assign` به `I18N` اضافه می‌شود)؛ دکمه‌ی تغییر زبان (آیکون `i-lang`): کلاس `js-lang` در سایدبار، نوار بالای گوشی و کارت ورود |
 | `common.js` | تم، پیام‌های شیشه‌ای تودرتو، API (با timeout و یک تلاش دوباره‌ی خودکار)، مسیریابی، ورود (نمایش/پنهان کردن پسورد + لرزش روی خطا)، پنجره‌ی جستجوی سریع `Ctrl+K` (`#pal`) |
 | `account_cards.js` | وضعیت و کارت اکانت‌ها؛ مرتب‌سازی لیست (پیش‌فرض / نام / وضعیت؛ `#accSort`، در localStorage) |
 | `menus_and_dialogs.js` | به‌روزرسانی زنده، منوها، عملیات گروهی، پنجره‌ها |
@@ -60,6 +60,7 @@ ADMIN_PASSWORD="یک-پسورد-قوی" python app.py
 | `profile.js` | صفحه‌ی هر اکانت و منوی «بیشتر» گوشی |
 | `admin_server_startup.js` | درخت گروه، ادمین، محل باغچه، منابع سرور (مقدارهای دوجهته با `bdi`، روند ۵ دقیقه، خط سقف روی اسپارک‌لاین، خط وضعیت کلی)، شروع برنامه |
 | `cores.js` | صفحه‌ی COREs (وضعیت سه هسته و مسیر داده‌ها؛ هر ۲ ثانیه) |
+| `calendar_garden.js` | صفحه‌های «تقویم» (`/calendar`، روز ۱ تا ۱۵؛ روزهای باز نشده قفل‌اند) و «باغچه میویی» (`/garden`) |
 
 ## فایل‌های پایتون و توابع هر کدام
 
@@ -103,6 +104,11 @@ ADMIN_PASSWORD="یک-پسورد-قوی" python app.py
 
 `_xmas_own, xmas_chat, xmas_session, xmas_run, xmas_ok, calendar_job, parse_calendar, _calendar_job, snow_job, _snow_job, tree_soon, _num, bal_of, bal_set, bal_add, parse_candy_main, parse_candy_mine, parse_tree_level, tree_job, _tree_none, _tree_job`
 
+### `src/game/calendar_log.py`
+تاریخچه‌ی تقویم از `cal_log`، `cal_opened` و خط‌های `CAL` در `data/logs/app.log*` (`GET /api/calendar`)
+
+`cal_reward_text, cal_record, _cal_parse_file, cal_from_logs, cal_unlocked, cal_view, h_calendar`؛ آخرین روز باز شده = بیشترینِ «باز شده + آماده» از سرتیتر تقویم (`cal_unlocked`) و روزهای گرفته‌شده، مشترک بین همه‌ی اکانت‌ها
+
 ### `src/game/candy_shop.py`
 فروشگاه آبنبات عصایی
 
@@ -116,7 +122,7 @@ ADMIN_PASSWORD="یک-پسورد-قوی" python app.py
 ### `src/game/garden.py`
 باغچه: خرید بذر، کاشت، برداشت، فروش
 
-`ptxt, parse_garden, parse_shop, parse_planted, _seed_buttons, wait_buttons, garden_to_main, garden_step, garden_harvest, garden_sell, _reply_wait, BuyNoReply, garden_buy, _garden_buy_once, garden_plant, garden_job, _garden_job, _garden_active, garden_run_lock, _garden_one, _NoLock, _own_group, garden_dest, garden_ready, _garden_scope, garden_where_chat, garden_chat, _garden_run, garden_coordinator`
+`ptxt, parse_garden, parse_price, seed_order, parse_shop, parse_planted, _seed_buttons, wait_buttons, garden_to_main, garden_step, garden_harvest, garden_sell, _reply_wait, BuyNoReply, garden_buy, _garden_buy_once, garden_plant, garden_job, _garden_job, _garden_active, garden_run_lock, _garden_one, _NoLock, _own_group, garden_dest, garden_ready, _garden_scope, garden_where_chat, garden_chat, _garden_run, garden_coordinator`
 
 ### `src/game/giftbox_open.py`
 باز کردن گیفت باکس و آیکون گیفت‌ها
@@ -211,6 +217,7 @@ API اکانت‌ها، تنظیمات و عملیات
 - دکمه‌ها با **متن** پیدا می‌شوند نه جا: `find_button` (اول برچسب دقیق)، `seed_button` (نام بذر → شماره → جا)، `garden_to_main` با `_back_button`.
 - `garden_wait`: تا کامل شدن صفحه‌ای که ربات مرحله‌ای ادیت می‌کند صبر می‌کند.
 - کاشت تا پر شدن همه‌ی کرت‌ها تکرار می‌شود (`GARDEN_FILL_TRIES`)؛ تعداد خرید: همه‌ی موجودی فروشگاه («مونده»)، محدود به امتیاز. ترتیب خرید: بذر ۱ تا ۵ (`GARDEN_SEED_PREF`)؛ بعدی وقتی خریده می‌شود که قبلی تمام شده و هنوز کرت خالی است.
+- «فقط بذر بالای 200k» (`g_premium`، هر اکانت جدا، پیش‌فرض خاموش؛ از پروفایل یا صفحه‌ی «باغچه میویی»): فقط قیمت بیشتر از `GARDEN_PREMIUM_OVER`، گرون‌ترین اول (`seed_order`)؛ اگر نبود تا تازه شدن فروشگاه صبر می‌کند. بذرهای موجود همچنان کاشته می‌شوند. عملیات: `gprem-on/off/toggle`.
 - `is_owner` (در `text_and_buttons.py`): اکانت owner در صف میو، `xmas_lane`، باغچه، گیفت و اتصال اولیه منتظر نمی‌ماند.
 - برداشت: اگر فقط یک محصول آماده باشد و دکمه‌ی «برداشت همه» نباشد، `garden_harvest` دکمه‌ی عددی همان کرت را می‌زند.
 - اگر دکمه‌ی «همه کرت» نبود، `garden_plant_numbers` دکمه‌های عددی (`_number_buttons`) را یکی‌یکی می‌زند.
@@ -234,7 +241,7 @@ API اکانت‌ها، تنظیمات و عملیات
 - **ورود**: دکمه‌ی چشم (`#pwEye`، آیکون `i-eye` در اسپرایت) و لرزش کارت روی پسورد اشتباه (`.login.shake`).
 
 ## COREs
-ظاهر صفحه: نوار وضعیت کلی، سه کارت هسته و «مسیر داده‌ها» (کلاس‌های `cx-` در `web/style.css`). عنوان و برچسب‌های خطوط از بک‌اند فارسی می‌آیند و در `web/js/cores.js` با نقشه‌های `CORE_T` / `CORE_LINE` ترجمه می‌شوند.
+ظاهر صفحه از همان کارت‌های `.card.sec` بقیه‌ی پنل است (کلاس‌های `core` / `csum` / `cflow` در انتهای `web/style.css`). بک‌اند فقط کلید و عدد می‌فرستد و متن‌ها در `i18n` (`cx_m_*`, `cx_r_*`, `cx_st_*`) هستند. توابع: `_core_loops`, `_core_dead`, `core_supervisor`, `core_snapshot`, `h_cores`. هشدار هسته‌ی لاگ فقط برای خطاهای ۱۵ دقیقه‌ی اخیر است.
 `src/core/hub.py`: communication / management / log core status (`GET /api/cores`) and the supervisor that restarts
 the watchdog, flusher and garden loops. UI: `/cores` (`web/js/cores.js`).
 
@@ -249,7 +256,7 @@ the watchdog, flusher and garden loops. UI: `/cores` (`web/js/cores.js`).
 - کشور هر شماره: `src/base/phones.py` (کتابخانه‌ی `phonenumbers`)، مسیر `GET /api/phone?n=`.
 
 ## افکت برف و پرچم‌ها
-- برف: `web/js/snow.js` همه را روی یک canvas می‌کشد: دانه‌ها، برف روی `.card`/`.stat` (شکل هر کدام متفاوت، کم‌کم بیشتر می‌شود)، ریختن برف با کشیدن موس/انگشت و جمع شدن و آب شدنش روی زمین. دکمه‌ی دانه‌برف کنار دکمه‌ی تم آن را روشن/خاموش می‌کند و انتخاب در مرورگر ذخیره می‌شود.
+- برف: `web/js/snow.js` روی یک canvas: سه لایه‌ی عمق، باد با تندباد، لایه‌ی نازک برف روی `.card`/`.stat` که با موس/انگشت می‌ریزد و محو می‌شود. پایین صفحه برف جمع نمی‌شود. دکمه‌ی دانه‌برف روشن/خاموش می‌کند.
 - پرچم‌ها با فونت توکار `MFlags` نمایش داده می‌شوند؛ برای همین CSP در `src/web_panel/auth.py` باید `font-src 'self' data:` داشته باشد.
 
 ## آیکون‌ها

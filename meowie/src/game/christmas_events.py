@@ -163,6 +163,8 @@ async def _calendar_job(uid: int, client: TelegramClient, chat) -> None:
             view = await enter_calendar()               # the last click left the calendar page -> open it again
             btns = day_buttons(view)
         info = parse_calendar(view.text or "")
+        if info["opened"] is not None and info["ready"] is not None:
+            s["cal_unlocked"] = max(int(s.get("cal_unlocked") or 0), info["opened"] + info["ready"])
         if info["ready"] == 0:
             break                                       # nothing is ready any more
         todo = [d for d in sorted(btns) if d not in opened and d not in tried and d < MAX_DAYS_PER_RUN]
@@ -183,7 +185,7 @@ async def _calendar_job(uid: int, client: TelegramClient, chat) -> None:
                 btns = day_buttons(view)
             if day not in btns:
                 break
-            before = _sig(view)
+            before, before_text = _sig(view), view.text or ""
             view2, alert = await press(uid, client, chat, view, btns[day], wait=4.0)
             changed = _sig(view2) != before
             new_text = changed and "قفل" not in squash(view.text or "")
@@ -195,6 +197,8 @@ async def _calendar_job(uid: int, client: TelegramClient, chat) -> None:
                 state, locked_secs = "locked", secs
             elif changed or (alert and not any(w in squash(alert) for w in _CAL_BUSY)):
                 state = "ok"
+            if state == "ok":
+                cal_record(uid, day, cal_reward_text(alert, before_text, (view2.text or "") if changed else ""))
             if state:
                 break
             await asyncio.sleep(0.2)

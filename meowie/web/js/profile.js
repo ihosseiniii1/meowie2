@@ -19,7 +19,7 @@ function renderProfile(){
     job('target', t('pf_snow'), timer('snow_at'), tf('pf_snow_note', {ok: num(a.throws_ok), fail: num(a.throws_fail)})),
     job('paw', t('pf_meow'), timer('meow_at'), everyone('meow') || (tf('pf_meow_n', {n: num(a.meow_n)}) + (a.meow_bal ? ' · ' + tf('pf_point', {v: short(a.meow_bal)}) : '')), auto('meow')),
     job('nav-fish', t('pf_fish'), timer('fish_at'), everyone('fish') || (tf('pf_fish_n', {n: num(a.fish_n)}) + (a.fish_msg ? ' · ' + esc(a.fish_msg) : '')), auto('fish')),
-    job('leaf', t('pf_garden'), gOn ? timer_(a.g_at) : `<b class="off">${t('pf_garden_off')}</b>`, tf('pf_garden_note', {p: num(a.g_plants), h: num(a.g_harvests), b: num(a.g_buys)}), sw('garden-toggle', !!a.garden_on, t('auto_on'))),
+    job('leaf', t('pf_garden'), gOn ? timer_(a.g_at) : `<b class="off">${t('pf_garden_off')}</b>`, tf('pf_garden_note', {p: num(a.g_plants), h: num(a.g_harvests), b: num(a.g_buys)}), sw('garden-toggle', !!a.garden_on, t('auto_on')) + sw('gprem-toggle', !!a.g_premium, t('gp_only'))),
     job('tree', t('pf_tree'), `<b>${t('pf_level_s')}${+a.tree_level || '—'}</b>`, tf('pf_tree_note', {n: num(a.tree_n)}) + (a.candy_msg ? ' · ' + esc(a.candy_msg) : ''))];
 
   const gifts = (gbData.gifts || []).map((g, i) => [g, i]).filter(([g]) => g.uid === a.uid);

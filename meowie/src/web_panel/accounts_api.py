@@ -5,8 +5,8 @@
 # ===========================================================================
 FIELDS = ("fish_at", "fish_n", "fish_on", "fish_msg", "meow_on", "name", "phone", "chat", "running", "cal_day", "cal_at", "cal_done", "cal_opened", "gb_cap_at", "gb_full", "gb_full_at", "snow_at", "meow_at", "meow_n",
           "level", "need_level", "meow_bal", "throws_ok", "throws_fail", "throws_since_tree",
-          "tree_due", "tree_n", "tree_level", "candy_at", "candy_bought", "candy_spent", "candy_left", "candy_max", "candy_msg", "snow_bal", "garden_on", "g_ok", "g_small", "g_flood_until", "g_flood_kind", "g_link", "g_title", "g_at", "g_cycles", "g_buys", "g_plants", "g_harvests", "g_earn", "last")
-STATE_KEYS = tuple(k for k in FIELDS if k not in ("name", "phone", "last", "running", "chat")) + ("gifts",)   # فقط این‌ها از بکاپ برمی‌گردند
+          "tree_due", "tree_n", "tree_level", "candy_at", "candy_bought", "candy_spent", "candy_left", "candy_max", "candy_msg", "snow_bal", "garden_on", "g_premium", "g_ok", "g_small", "g_flood_until", "g_flood_kind", "g_link", "g_title", "g_at", "g_cycles", "g_buys", "g_plants", "g_harvests", "g_earn", "last")
+STATE_KEYS = tuple(k for k in FIELDS if k not in ("name", "phone", "last", "running", "chat")) + ("gifts", "cal_log")   # فقط این‌ها از بکاپ برمی‌گردند
 
 
 def known_uids() -> List[int]:
@@ -203,6 +203,19 @@ async def h_action(request: web.Request) -> web.Response:
                     cancel_garden(uid)
                 note(uid, "garden " + ("on" if on else "off"))
                 evt(uid, "GARDEN", "enabled" if on else "disabled (panel)")
+                ust_save(uid)
+                wake(uid, "garden")
+            elif act == "cal-check":                                # visit the calendar now, keep the memory
+                s["cal_done"], s["cal_at"] = False, 0.0
+                _FAILS.pop((uid, "cal_at"), None)
+                ust_save(uid)
+                wake(uid, "panel")
+            elif act in ("gprem-on", "gprem-off", "gprem-toggle"):
+                on = (not s.get("g_premium")) if act == "gprem-toggle" else (act == "gprem-on")
+                s["g_premium"] = on
+                if s.get("garden_on"):
+                    s["g_at"] = 0.0                                 # apply at once
+                evt(uid, "GARDEN", f"premium seeds {'on' if on else 'off'}")
                 ust_save(uid)
                 wake(uid, "garden")
             elif act == "gift-full-clear":                          # «خالی کردم»: the next purchase is tried at once

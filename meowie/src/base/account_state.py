@@ -55,6 +55,9 @@ DEFAULTS: Dict[str, Any] = {
     "cap_seen_at": 0.0,      # epoch: last time the shop was read to see whether the gift box limit is used up
     "candy_msg": "",         # result of the last visit (shown on the «درخت گروه» page)
     "garden_on": False,  # باغچه میویی for THIS account: OFF by default (switch on the card / «باغچه همه» button)
+    "g_premium": False,  # buy ONLY seeds priced above GARDEN_PREMIUM_OVER (profile / «باغچه میویی» page)
+    "cal_unlocked": 0,   # highest day the calendar header has shown as released
+    "cal_log": {},       # calendar history: day -> {"at": epoch, "text": the bot's reward answer}
     "g_at": 0.0,         # epoch: when to visit the garden again
     "g_cycles": 0,       # planting rounds left from the last seed purchase (0 -> go to the seed shop)
     "g_buys": 0,         # seed purchases
@@ -103,6 +106,8 @@ def ust(uid: int) -> dict:
         if s.get("cal_v") != CAL_VERSION:          # the old logic could run ahead of the real day: start over
             s.update(cal_v=CAL_VERSION, cal_day=1, cal_at=0.0, cal_done=False)
             _DIRTY.add(uid)
+        cl = s.get("cal_log")
+        s["cal_log"] = dict(cl) if isinstance(cl, dict) else {}
         _ST[uid] = s
     return s
 

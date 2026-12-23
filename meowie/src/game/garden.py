@@ -11,6 +11,7 @@ GARDEN_PLANT_GAP = 1           # seconds added to the growth timer
 GARDEN_SHOP_GAP = 2            # seconds added to the «بذرهای تازه» timer
 GARDEN_FILL_TRIES = 8         # planting passes per round (several seed types may be needed for a big garden)
 GARDEN_NUMBER_PRESSES = 60    # safety cap for planting by number buttons
+GARDEN_PREMIUM_OVER = 200_000    # «فقط بذر گرون»: per account (g_premium, OFF by default) -> buy only seeds priced ABOVE this
 GARDEN_SELL_OVER = 50          # basket holds MORE than this -> «سبد» -> «فروش همه»
 
 
@@ -33,6 +34,24 @@ def parse_garden(text: str) -> dict:
     return {"ready": ready, "next": nxt, "used": used, "total": total, "free": free, "basket": basket}
 
 
+def parse_price(line: str) -> Optional[int]:
+    """'… 250,000 🪙' / '250K 🪙' / '1.2M 🪙' / '🪙 250000' -> int (None when unreadable)"""
+    num = r"(\d+(?:[,٬]\d{3})*(?:[.٫]\d+)?)\s*([kKmM])?(?![\w.])"
+    m = re.search(num + r"\s*🪙", line) or re.search(r"🪙\s*:?\s*" + num, line)
+    if not m:
+        return None
+    mult = {"k": 1_000, "m": 1_000_000}.get((m.group(2) or "").lower(), 1)
+    return int(round(float(re.sub(r"[,٬]", "", m.group(1)).replace("٫", ".")) * mult))
+
+
+def seed_order(items: list, premium: bool) -> List[int]:
+    """Which shop items to try, in order. Premium: only price > GARDEN_PREMIUM_OVER, the most expensive first."""
+    if not premium:
+        return [i for i in GARDEN_SEED_PREF if i < len(items)]
+    good = [i for i, it in enumerate(items) if (it["price"] or 0) > GARDEN_PREMIUM_OVER]
+    return sorted(good, key=lambda i: -items[i]["price"])
+
+
 def parse_shop(text: str) -> dict:
     """Seed shop -> {items:[{name,price,stock}], fresh(secs|None), balance(int|None)}"""
     items = []
@@ -41,10 +60,9 @@ def parse_shop(text: str) -> dict:
         ms = re.search(r"مونده\s*:?\s*([\d,٬]+)", f)
         if not ms:
             continue
-        mp = re.search(r"(\d[\d,٬]*)\s*🪙", f)
         parts = [x.strip() for x in f.split("|")]
         name = re.sub(r"[^\w\s]|_", "", parts[0]).strip() if parts else ""
-        items.append({"name": name, "price": _num(mp.group(1)) if mp else None, "stock": _num(ms.group(1)) or 0})
+        items.append({"name": name, "price": parse_price(f), "stock": _num(ms.group(1)) or 0})
     t = squash(text)
     mf = re.search(r"بذرهایتازهتا:?" + _TIMER, t)
     mb = re.search(r"میوپوینتهات:?([\d,٬]+)", t)
@@ -316,8 +334,11 @@ async def _garden_buy_once(uid: int, client: TelegramClient, chat, panel):
         bal_set(uid, info["balance"])
 
     pick, why, qty = None, "", 0
-    for idx in GARDEN_SEED_PREF:
-        if idx >= len(items) or seed_button(shop, items, idx) is None:
+    premium = bool(s.get("g_premium"))
+    if premium and any(it["price"] is None for it in items):
+        evt(uid, "GARDEN", "premium: some seed prices are not readable -> those are not bought", logging.WARNING)
+    for idx in seed_order(items, premium):
+        if seed_button(shop, items, idx) is None:
             continue
         it = items[idx]
         if it["stock"] <= 0:
@@ -336,7 +357,8 @@ async def _garden_buy_once(uid: int, client: TelegramClient, chat, panel):
             wait, msg = 300, why                        # coins are the problem -> meowing earns them; retry in 5 min
         else:
             wait = (info["fresh"] if info["fresh"] is not None else 300) + GARDEN_SHOP_GAP
-            msg = "بذری در فروشگاه نمانده"
+            msg = (f"بذر بالای {GARDEN_PREMIUM_OVER // 1000}k در فروشگاه نیست" if premium
+                   else "بذری در فروشگاه نمانده")
         s["g_at"] = time.time() + wait
         note(uid, f"garden: {msg}")
         evt(uid, "GARDEN", f"{msg} -> shop again in {int(wait)}s")

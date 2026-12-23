@@ -19,6 +19,7 @@ telegram/proxy
 telegram/text_and_buttons
 telegram/bot_menu
 game/christmas_events
+game/calendar_log
 game/candy_shop
 game/meow_gate
 game/jail
