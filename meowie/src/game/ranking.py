@@ -121,7 +121,8 @@ def rank_stats(tab: str) -> Optional[dict]:
     if not b:
         return None
     rows, me = b["rows"], b.get("me")
-    out = {"me": me, "pos": None, "target": None, "gap": None, "lead": None, "eta": None, "why": "", "wait": 0}
+    out = {"me": me, "pos": None, "target": None, "gap": None, "lead": None, "eta": None, "why": "", "wait": 0,
+           "rival": None, "daily": None}
     if me is None:
         out["why"] = "unknown"
         return out
@@ -139,11 +140,15 @@ def rank_stats(tab: str) -> Optional[dict]:
     out["target"], out["gap"] = {"pos": i + 1, "name": r["name"], "value": r["value"]}, r["value"] - me
     hist = db["hist"].get(tab, [])
     span = hist[-1]["t"] - hist[0]["t"] if hist else 0
+    old = [v for n, v in hist[0]["rows"] if n == r["name"] and v <= r["value"]] if hist else []
+    # per day: the gap (+1 to pass) spread over 1 / 3 / 7 days, plus the target's daily growth once it is known
+    if span >= RANK_MIN_SPAN and old:
+        out["rival"] = round((r["value"] - max(old)) / span * 86400)
+    out["daily"] = [{"days": d, "n": -(-(out["gap"] + 1) // d) + (out["rival"] or 0)} for d in (1, 3, 7)]
     if span < RANK_MIN_SPAN:
         out["why"], out["wait"] = "early", int(RANK_MIN_SPAN - span)
         return out
     mine = (me - hist[0]["me"]) / span
-    old = [v for n, v in hist[0]["rows"] if n == r["name"] and v <= r["value"]]
     theirs = (r["value"] - max(old)) / span if old else 0.0      # new on the board: its speed is unknown
     if mine - theirs <= 0:
         out["why"] = "never"

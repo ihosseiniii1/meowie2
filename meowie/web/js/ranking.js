@@ -25,7 +25,14 @@ function rkGoal(k, s){
     <div class="rk-big"><b dir="ltr">${rkNum(first ? s.lead : s.gap)}</b><span>${first ? t('rk_lead') : esc(tf('rk_to', {pos: s.target.pos}))}</span></div>
     <div class="rk-stick" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></div>
     <div class="rk-ends"><span>${k === 'group' ? t('rk_my_group') : t('rk_mine')} <bdi dir="ltr">${rkNum(s.me)}</bdi></span>${first ? '' : `<span><bdi>${esc(s.target.name)}</bdi> <bdi dir="ltr">${rkNum(s.target.value)}</bdi></span>`}</div>
-    ${eta ? `<p class="rk-eta">${ic('clock', 'sm')}<span>${esc(eta)}</span></p>` : ''}</div>`;
+    ${eta ? `<p class="rk-eta">${ic('clock', 'sm')}<span>${esc(eta)}</span></p>` : ''}${first ? '' : rkDaily(k, s)}</div>`;
+}
+function rkDaily(k, s){
+  if (!s.daily) return '';
+  const rival = s.rival == null ? t('rk_rival_unknown') : tf('rk_rival', {n: rkNum(s.rival)});
+  return `<div class="rk-daily"><h3>${esc(tf('rk_daily_' + (k === 'snow' ? 'snow' : 'candy'), {pos: s.target.pos}))}</h3>
+    <ul>${s.daily.map(d => `<li><b dir="ltr">${rkNum(d.n)}</b><span>${esc(tf('rk_in', {n: d.days}))}</span></li>`).join('')}</ul>
+    <small>${esc(rival)}</small></div>`;
 }
 function rkRow(k, r, i, s){
   const mine = s && s.me != null && r.value === s.me;
@@ -39,8 +46,10 @@ function renderRanking(){
   const o = rkData.owner;
   $('#rkNow').disabled = !o || !o.running;
   setH($('#rkInfo'), esc(!o ? t('rk_no_owner') : (o.name || o.uid) + (o.running ? '' : ' (' + t('stopped') + ')')));
-  setH($('#rkTabs'), RK.map(([k, icon]) => `<button type="button" role="tab" data-rk="${k}" data-key="${k}" aria-selected="${k === rkTab}">${ic(icon)}<span>${t('rk_t_' + k)}</span></button>`).join(''));
-  setH($('#rkList'), RK.map(([k, icon]) => {
+  const rkIc = (k, icon) => PACKS[iconPack] ? PACKS[iconPack] + 'rk-' + k : icon;
+  setH($('#rkTabs'), RK.map(([k, def]) => [k, rkIc(k, def)]).map(([k, icon]) => `<button type="button" role="tab" data-rk="${k}" data-key="${k}" aria-selected="${k === rkTab}">${ic(icon)}<span>${t('rk_t_' + k)}</span></button>`).join(''));
+  setH($('#rkList'), RK.map(([k, def]) => {
+    const icon = rkIc(k, def);
     const b = rkData.boards[k], s = b && b.stats;
     const out = b && s && s.me != null && !b.rows.some(r => r.value === s.me);
     const body = b ? rkGoal(k, s) + `<ol class="rk-rows">${b.rows.map((r, i) => rkRow(k, r, i, s)).join('')}

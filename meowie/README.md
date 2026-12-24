@@ -119,8 +119,10 @@ ADMIN_PASSWORD="یک-پسورد-قوی" python app.py
 
 `bait_ok, parse_bait_bought, bait_plan, _bait_open, bait_job, _bait_job`
 
+**پک آیکون:** `web/js/icon_packs.js` (نمادهای `i-x-*` و `i-h-*`)؛ «پیش‌فرض» / «کریسمسی» / «هالووین» در تنظیمات، ذخیره در `localStorage` (`meowie_icons`)؛ فقط منو و تب‌های رنکینگ.
+
 ### `src/game/ranking.py`
-صفحه‌ی RANKING (فقط اکانت Owner): «کریسمس میویی → برترین ها → دونه برف / آبنبات / گروه ها». تغییر برف → تب برف؛ تغییر آبنبات (خرید یا اهدا) → آبنبات و گروه‌ها (در `panel_loop` بعد از درخت گروه)؛ هر `RANK_FULL` (۱۵ دقیقه) هر سه؛ حداقل فاصله ۶۰ ثانیه. هدف = رتبه‌ی بلافاصله بالاتر (بیرون از ۱۰ تا: رتبه ۱۰). تخمین زمان بعد از ۱ ساعت داده، از سرعت بسته شدن فاصله در ۶ ساعت اخیر. گروه خودی = گروهی هم‌نام گروه اصلی. داده: `data/ranking.json`. API: `GET/POST /api/ranking`؛ ظاهر: `web/js/ranking.js` و بلوک `/* RANKING */` انتهای `style.css` (سه ستون در دسکتاپ، تب در عرض زیر 1100px؛ نوار «آبنباتی» پیشرفت تا رتبه‌ی بالاتر). آیکون‌ها در `index.html`: `i-candy`, `i-candy-bow`, `i-candy-cross`, `i-flake`.
+صفحه‌ی RANKING (فقط اکانت Owner): «کریسمس میویی → برترین ها → دونه برف / آبنبات / گروه ها». تغییر برف → تب برف؛ تغییر آبنبات (خرید یا اهدا) → آبنبات و گروه‌ها (در `panel_loop` بعد از درخت گروه)؛ هر `RANK_FULL` (۱۵ دقیقه) هر سه؛ حداقل فاصله ۶۰ ثانیه. هدف = رتبه‌ی بلافاصله بالاتر (بیرون از ۱۰ تا: رتبه ۱۰). زیر آن «مقدار لازم در روز» برای رسیدن در ۱ / ۳ / ۷ روز (`daily`: اختلاف تقسیم بر روز + رشد روزانه‌ی هدف `rival` وقتی معلوم شد). تخمین زمان بعد از ۱ ساعت داده، از سرعت بسته شدن فاصله در ۶ ساعت اخیر. گروه خودی = گروهی هم‌نام گروه اصلی. داده: `data/ranking.json`. API: `GET/POST /api/ranking`؛ ظاهر: `web/js/ranking.js` و بلوک `/* RANKING */` انتهای `style.css` (سه ستون در دسکتاپ، تب در عرض زیر 1100px؛ نوار «آبنباتی» پیشرفت تا رتبه‌ی بالاتر). آیکون‌ها در `index.html`: `i-candy`, `i-candy-bow`, `i-candy-cross`, `i-flake`.
 
 `rank_db, rank_save, parse_rank_people, parse_rank_groups, rank_parse, rank_record, rank_stats, rank_want, rank_next, rank_job, h_ranking, h_ranking_now`
 

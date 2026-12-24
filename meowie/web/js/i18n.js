@@ -279,3 +279,6 @@ function applyLang(l, first){
 }
 document.addEventListener('click', e => { if (e.target.closest('.js-lang')) applyLang(LANG === 'fa' ? 'en' : 'fa'); });
 document.addEventListener('DOMContentLoaded', () => applyLang(LANG, true));
+Object.assign(I18N.fa, {"rk_daily_snow": "برف لازم در روز تا رتبه {pos}", "rk_daily_candy": "آبنبات لازم در روز تا رتبه {pos}", "rk_in": "در {n} روز", "rk_rival": "با رشد رقیب: روزی حدود {n}", "rk_rival_unknown": "رشد رقیب هنوز معلوم نیست؛ فقط اختلاف حساب شده"});
+Object.assign(I18N.fa, {"ip_card": "پک آیکون", "ip_desc": "آیکون‌های منو و تب‌های رنکینگ. انتخاب روی همین مرورگر ذخیره می‌شود.", "ip_def": "پیش‌فرض", "ip_xmas": "کریسمسی"});
+Object.assign(I18N.fa, {"ip_hw": "هالووین"});
