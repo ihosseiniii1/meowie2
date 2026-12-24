@@ -126,6 +126,8 @@ ADMIN_PASSWORD="یک-پسورد-قوی" python app.py
 
 `rank_db, rank_save, parse_rank_people, parse_rank_groups, rank_parse, rank_record, rank_stats, rank_want, rank_next, rank_job, h_ranking, h_ranking_now`
 
+**UI v3:** دسکتاپ: نوار بالا + داک پایین (منوی کناری حذف شد)؛ انیمیشن‌ها در `web/js/ui.js`؛ ظاهر در بلوک `UI v3` انتهای `style.css`؛ با «کاهش حرکت» سیستم خاموش می‌شوند.
+
 صفحه‌ی «تقویم» یک جدول کلی برای همه‌ی اکانت‌ها نشان می‌دهد (`renderCalendar`).
 
 ### `src/game/meow.py`
