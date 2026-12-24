@@ -5,7 +5,7 @@
 # ===========================================================================
 FIELDS = ("fish_at", "fish_n", "fish_on", "fish_msg", "meow_on", "name", "phone", "chat", "running", "cal_day", "cal_at", "cal_done", "cal_opened", "gb_cap_at", "gb_full", "gb_full_at", "snow_at", "meow_at", "meow_n",
           "level", "need_level", "meow_bal", "throws_ok", "throws_fail", "throws_since_tree",
-          "tree_due", "tree_n", "tree_level", "candy_at", "candy_bought", "candy_spent", "candy_left", "candy_max", "candy_msg", "snow_bal", "garden_on", "g_premium", "g_ok", "g_small", "g_flood_until", "g_flood_kind", "g_link", "g_title", "g_at", "g_cycles", "g_buys", "g_plants", "g_harvests", "g_earn", "last")
+          "tree_due", "tree_n", "tree_level", "candy_at", "candy_bought", "candy_spent", "candy_left", "candy_max", "candy_msg", "bait_at", "bait_bought", "bait_left", "bait_max", "bait_msg", "snow_bal", "garden_on", "g_premium", "g_ok", "g_small", "g_flood_until", "g_flood_kind", "g_link", "g_title", "g_at", "g_cycles", "g_buys", "g_plants", "g_harvests", "g_earn", "last")
 STATE_KEYS = tuple(k for k in FIELDS if k not in ("name", "phone", "last", "running", "chat")) + ("gifts", "cal_log")   # فقط این‌ها از بکاپ برمی‌گردند
 
 
@@ -144,7 +144,7 @@ def do_run_now(uid: int) -> None:
     if not s["running"]:
         raise ValueError("اول اکانت را شروع کن")
     reset_backoff(uid)
-    for k in ("cal_at", "snow_at", "tree_at", "meow_at", "fish_at", "g_at"):
+    for k in ("cal_at", "snow_at", "tree_at", "meow_at", "fish_at", "g_at", "bait_at"):
         s[k] = 0.0
     ust_save(uid)
     start_worker(uid)

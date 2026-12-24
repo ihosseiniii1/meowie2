@@ -4,7 +4,7 @@ AUTO_CHOICES = {"fish_where": ("auto", "main", "own"), "fish_catch": ("none", "s
 
 
 def auto_config() -> dict:
-    keys = ("fish_enabled", "fish_text", "meow_enabled", "meow_text", "fish_bait", *AUTO_INTS, *AUTO_CHOICES)
+    keys = ("fish_enabled", "fish_text", "meow_enabled", "meow_text", "fish_bait", "bait_buy", *AUTO_INTS, *AUTO_CHOICES)
     return {k: CONFIG.get(k) for k in keys}
 
 
@@ -34,7 +34,7 @@ async def h_auto_set(request: web.Request) -> web.Response:
             new[k] = str(d[k]).strip()[:100]
             if not new[k]:
                 return fail("متن دستور خالی است")
-    for k in ("fish_enabled", "meow_enabled", "fish_bait"):
+    for k in ("fish_enabled", "meow_enabled", "fish_bait", "bait_buy"):
         if k in d:
             new[k] = bool(d[k])
     kind = d.get("kind") if d.get("kind") in ("fish", "meow") else None
@@ -49,7 +49,10 @@ async def h_auto_set(request: web.Request) -> web.Response:
             s[f"{kind}_on"] = bool(d["on"])
         if d.get("now"):
             s[f"{kind}_at"] = 0.0
+        if kind == "fish" and d.get("now"):
+            s["bait_at"] = 0.0                                  # «همین الان» also visits the bait shop
+            _FAILS.pop((uid, "bait_at"), None)
         ust_save(uid)
     for u in list(ACCOUNTS):
-        wake(u, "fish", "meow")
+        wake(u, "fish", "meow", "panel")
     return okz(config=auto_config())

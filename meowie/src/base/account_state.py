@@ -52,6 +52,14 @@ DEFAULTS: Dict[str, Any] = {
     "candy_spent": 0,        # snow spent on them
     "candy_left": None,      # «میتونی بخری» left
     "candy_max": None,
+    "bait_at": 0.0,          # epoch: next visit to the bait shop (recharge timer + 2s)
+    "bait_bought": 0,        # worms bought in the shop
+    "bait_left": None,       # «میتونی بخری» left
+    "bait_max": None,
+    "bait_msg": "",          # result of the last visit
+    "rank_at": 0.0,          # epoch: earliest next visit to «برترین ها» (owner only)
+    "rank_full_at": 0.0,     # epoch: last time all three boards were read
+    "rank_sig": {},          # snow / candy counts at the last read
     "cap_seen_at": 0.0,      # epoch: last time the shop was read to see whether the gift box limit is used up
     "candy_msg": "",         # result of the last visit (shown on the «درخت گروه» page)
     "garden_on": False,  # باغچه میویی for THIS account: OFF by default (switch on the card / «باغچه همه» button)

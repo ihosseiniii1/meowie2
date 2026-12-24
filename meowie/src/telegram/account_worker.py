@@ -137,10 +137,15 @@ async def panel_loop(uid: int) -> None:
             due = cap_check_due(s)
             if s["running"] and due is not None and time.time() >= due:
                 await cap_job_safe(uid, client, chat)
+            if s["running"] and bait_ok(s) and time.time() >= s["bait_at"]:      # before candy: candy spends ALL snow
+                await _safe(uid, "bait_at", "خرید طعمه", bait_job, client, chat)
             if s["running"] and candy_ok(s) and time.time() >= s["candy_at"]:
                 await _safe(uid, "candy_at", "خرید آبنبات", candy_job, client, chat)
             if s["running"] and xmas_ok(s) and time.time() >= s["tree_at"]:
                 await _safe(uid, "tree_at", "درخت گروه", tree_job, client, chat)
+            if (s["running"] and is_owner(uid) and xmas_ok(s) and time.time() >= s["rank_at"]     # after the tree job
+                    and rank_want(s, time.time())):
+                await _safe(uid, "rank_at", "برترین ها", rank_job, client, chat)
         except DEAD_ERRORS:
             await handle_dead(uid)
             return
@@ -149,6 +154,8 @@ async def panel_loop(uid: int) -> None:
         else:
             target = min([s["snow_at"], s["tree_at"]] + ([] if s["cal_done"] else [s["cal_at"]])
                          + ([s["candy_at"]] if candy_ok(s) else [])
+                         + ([s["bait_at"]] if bait_ok(s) else [])
+                         + ([rank_next(s)] if is_owner(uid) else [])
                          + ([cap_check_due(s)] if cap_check_due(s) is not None else []))
         await sleep_until(uid, "panel", target)
 

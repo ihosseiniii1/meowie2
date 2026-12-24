@@ -80,6 +80,7 @@ CONFIG: Dict[str, Any] = {
     "viewer_last": 0.0,                                    # epoch of the last viewer login
     "viewer_ip": "",
     "candy_enabled": _env_bool("CANDY_ENABLED", True),   # درخت گروه: buy candy canes with snow + donate (accounts at the gift box limit)
+    "bait_buy": _env_bool("BAIT_BUY", True),             # ماهی: buy bait with snow after every shop recharge
     "garden_where": "own",                                 # where the garden works by default: own (the account's garden group) | main
     "auto_optimize": False,                                # free RAM by itself when the server memory gets high
     "auto_opt_pct": 85,

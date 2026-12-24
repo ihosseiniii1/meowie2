@@ -7,7 +7,8 @@ const AUTO = {
     ['fish_retry', 'fish_retry_l', 'number'],
     ['fish_where', 'fish_where_l', {main: 'fish_where_main', auto: 'fish_where_auto', own: 'fish_where_own'}],
     ['fish_catch', 'fish_catch_l', {none: 'fish_catch_none', sell: 'fish_catch_sell', feed: 'fish_catch_feed', fridge: 'fish_catch_fridge'}],
-    ['fish_bait', 'fish_bait_l', 'check']]},
+    ['fish_bait', 'fish_bait_l', 'check'],
+    ['bait_buy', 'bait_buy_l', 'check']]},
   meow: {count: 'meow_n', fields: [['meow_text', 'fish_text_l']]}
 };
 async function autoSet(data){
@@ -33,7 +34,7 @@ function autoRows(){
   setH(box, accs.map(a => {
     const tm = document.createElement('span'); setTimer(tm, a, k + '_at');
     const state = tm.textContent;
-    const tail = esc(k === 'fish' ? a.fish_msg || '' : a.meow_bal ? short(a.meow_bal) : '');
+    const tail = esc(k === 'fish' ? [a.fish_msg, a.bait_msg].filter(Boolean).join(' · ') : a.meow_bal ? short(a.meow_bal) : '');
     return `<div class="arow" data-key="${a.uid}"><b>${esc(a.name || a.uid)}</b><span>${state}</span><span>${t('auto_count')}${a[AUTO[k].count] || 0}</span><span>${tail}</span>
       <label><input type="checkbox" data-uid="${a.uid}" ${a[k+'_on'] === false ? '' : 'checked'}> ${t('auto_on')}</label><button class="btn" data-now="${a.uid}">${t('auto_now')}</button></div>`;
   }).join('') || `<p>${t('auto_none')}</p>`);

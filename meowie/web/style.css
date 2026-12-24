@@ -771,3 +771,42 @@ html[data-lang=en] .js-lang .lang-ic{transform:scale(1.001) rotate(360deg)}
 .js-lang .langtag{display:none}
 .btn.js-lang.sm .langtag{display:inline;margin-inline-start:6px}
 @media (prefers-reduced-motion:reduce){.js-lang .lang-ic{transition:none}}
+
+/* RANKING */
+.rk-list{display:grid;gap:14px;margin-top:14px;grid-template-columns:repeat(3,minmax(0,1fr));align-items:start}
+.rk-tabs{display:none}
+.rk-board{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:14px;min-width:0}
+.rk-board h2{display:flex;align-items:center;gap:8px;margin:0 0 12px;font-size:15px}
+.rk-board h2 .ic{width:28px;height:28px}
+.rk-goal{padding:12px;border-radius:12px;background:var(--surface2);margin-bottom:10px}
+.rk-goal p{margin:0;font-size:12px;line-height:1.8;color:var(--mut)}
+.rk-big{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.rk-big b{font-size:28px;line-height:1.2;font-variant-numeric:tabular-nums}
+.rk-big span,.rk-ends{font-size:11.5px;color:var(--mut)}
+.rk-stick{height:12px;border-radius:99px;background:var(--surface3);overflow:hidden;margin:10px 0 6px}
+.rk-stick i{display:block;height:100%;border-radius:99px;background:repeating-linear-gradient(-45deg,#e5334f 0 7px,#fff 7px 12px);box-shadow:inset 0 0 0 1px rgba(160,20,45,.35);transition:width .6s}
+.rk-ends{display:flex;justify-content:space-between;gap:10px}
+.rk-ends span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rk-goal .rk-eta{display:flex;gap:6px;align-items:center;margin-top:8px;color:var(--txt)}
+.rk-rows{list-style:none;margin:0;padding:0}
+.rk-rows li{display:flex;align-items:center;gap:8px;padding:6px;border-radius:10px;min-height:42px}
+.rk-rows li+li{border-top:1px solid var(--line)}
+.rk-pos{flex:none;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:11.5px;font-weight:700;color:var(--mut)}
+.rk-pos.p1{background:#f6c453;color:#3d2a00}.rk-pos.p2{background:#c9d3e3;color:#1f2a3d}.rk-pos.p3{background:#d99a6c;color:#3a1c05}
+.rk-who{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;font-size:12.5px}
+.rk-who bdi{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rk-who small{font-size:10.5px;color:var(--mut2)}
+.rk-rows b{font-size:12.5px;font-variant-numeric:tabular-nums}
+.rk-rows li.goal{background:var(--badbg);box-shadow:inset 0 0 0 1px var(--bad)}
+.rk-rows li.me{background:var(--okbg);box-shadow:inset 0 0 0 1px var(--ok)}
+.rk-rows li.out{margin-top:8px}
+.rk-at{display:block;margin-top:8px;font-size:10.5px;color:var(--mut2)}
+@media (max-width:1100px){
+  .rk-tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:12px;padding:5px;background:var(--surface2);border-radius:14px}
+  .rk-tabs button{display:flex;align-items:center;justify-content:center;gap:6px;border:0;background:none;color:var(--mut);font:inherit;font-size:12.5px;padding:9px 4px;border-radius:10px;cursor:pointer}
+  .rk-tabs button[aria-selected=true]{background:var(--surface);color:var(--txt);font-weight:700}
+  .rk-list{grid-template-columns:minmax(0,1fr);margin-top:10px}
+  .rk-board:not(.on){display:none}
+  .rk-board h2{display:none}
+}
+@media (prefers-reduced-motion:reduce){.rk-stick i{transition:none}}

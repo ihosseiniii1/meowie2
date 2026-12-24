@@ -4,8 +4,8 @@ function renderTree(){
   $('#nTree').textContent = list.length;
   if (page !== 'tree') return;
   const total = k => list.reduce((t, a) => t + (+a[k] || 0), 0);
-  setH($('#trStats'), tile('users', t('tree_t_eligible'), tf('tree_t_of', {a: list.length, b: accs.length})) + tile('folder', t('tree_t_candy'), short(total('candy_bought')))
-    + tile('zap', t('tree_t_spent'), short(total('candy_spent'))) + tile('target', t('tree_t_donated'), short(total('tree_n')), 'ok'));
+  setH($('#trStats'), tile('users', t('tree_t_eligible'), tf('tree_t_of', {a: list.length, b: accs.length})) + tile('candy', t('tree_t_candy'), short(total('candy_bought')))
+    + tile('zap', t('tree_t_spent'), short(total('candy_spent'))) + tile('candy-bow', t('tree_t_donated'), short(total('tree_n')), 'ok'));
   $('#cdOn').checked = on;
   $('#cdNow').disabled = !on || !list.length;
   setH($('#cdList'), list.length ? list.map(a => {

@@ -114,6 +114,18 @@ ADMIN_PASSWORD="یک-پسورد-قوی" python app.py
 
 `candy_ok, parse_candy_shop, parse_candy_bought, candy_plan, candy_button, _candy_open, _candy_read, cap_check_due, cap_job, cap_job_safe, candy_job, _candy_job`
 
+### `src/game/bait_shop.py`
+خرید طعمه برای ماهیگیری: «فروشگاه → طعمه → خرید 10» (اگر موجودی یا برف کمتر بود، ۵ و ۱). بعد از هر «شارژ دوباره» دوباره می‌خرد؛ برف کم باشد حداکثر ۱۰ دقیقه بعد دوباره سر می‌زند. در `panel_loop` قبل از آبنبات اجرا می‌شود. شرط: `bait_buy` و `fish_bait` روشن، ماهی اکانت روشن (`fish_on`) و `xmas_ok`. کلید روشن/خاموش در صفحه‌ی «ماهی».
+
+`bait_ok, parse_bait_bought, bait_plan, _bait_open, bait_job, _bait_job`
+
+### `src/game/ranking.py`
+صفحه‌ی RANKING (فقط اکانت Owner): «کریسمس میویی → برترین ها → دونه برف / آبنبات / گروه ها». تغییر برف → تب برف؛ تغییر آبنبات (خرید یا اهدا) → آبنبات و گروه‌ها (در `panel_loop` بعد از درخت گروه)؛ هر `RANK_FULL` (۱۵ دقیقه) هر سه؛ حداقل فاصله ۶۰ ثانیه. هدف = رتبه‌ی بلافاصله بالاتر (بیرون از ۱۰ تا: رتبه ۱۰). تخمین زمان بعد از ۱ ساعت داده، از سرعت بسته شدن فاصله در ۶ ساعت اخیر. گروه خودی = گروهی هم‌نام گروه اصلی. داده: `data/ranking.json`. API: `GET/POST /api/ranking`؛ ظاهر: `web/js/ranking.js` و بلوک `/* RANKING */` انتهای `style.css` (سه ستون در دسکتاپ، تب در عرض زیر 1100px؛ نوار «آبنباتی» پیشرفت تا رتبه‌ی بالاتر). آیکون‌ها در `index.html`: `i-candy`, `i-candy-bow`, `i-candy-cross`, `i-flake`.
+
+`rank_db, rank_save, parse_rank_people, parse_rank_groups, rank_parse, rank_record, rank_stats, rank_want, rank_next, rank_job, h_ranking, h_ranking_now`
+
+صفحه‌ی «تقویم» یک جدول کلی برای همه‌ی اکانت‌ها نشان می‌دهد (`renderCalendar`).
+
 ### `src/game/meow.py`
 میو کردن و زمان انتظار آن
 
