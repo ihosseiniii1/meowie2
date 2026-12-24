@@ -7,4 +7,4 @@ def _read(p): return (_ROOT / "web" / p).read_text(encoding="utf-8")
 INDEX_HTML = (_read("index.html")
               .replace("/*@@CSS@@*/", _read("style.css"))
               .replace("/*@@JS@@*/", "".join(_read(f"js/{n}.js") for n in (
-                  "i18n", "i18n_en", "common", "icon_packs", "account_cards", "menus_and_dialogs", "transfer_and_groups", "settings_and_login", "backup_and_logs", "gifts", "profile", "fish_meow", "admin_server_startup", "cores", "calendar_garden", "ranking", "ui", "snow"))))
+                  "i18n", "i18n_en", "common", "icon_packs", "account_cards", "menus_and_dialogs", "transfer_and_groups", "settings_and_login", "backup_and_logs", "gifts", "profile", "fish_meow", "admin_server_startup", "cores", "calendar_garden", "ranking", "snow"))))
