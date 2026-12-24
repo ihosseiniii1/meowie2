@@ -1,7 +1,7 @@
 /* ---------- COREs page ---------- */
 let coreFlow = null, coreBusy = false;
 const coreSt = s => t('cx_st_' + s);
-const coreDur = s => { const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60); return (d ? d + 'd ' : '') + (h ? h + 'h ' : '') + m + 'm'; };
+const coreDur = s => fmtUp(s);
 function coreBody(c){
   const main = c.of === null ? String(c.value) : tf('cx_online_of', {on: c.value, total: c.of});
   const bar = c.of ? `<div class="cbar"><i style="width:${Math.min(100, c.value / c.of * 100)}%"></i></div>` : '';

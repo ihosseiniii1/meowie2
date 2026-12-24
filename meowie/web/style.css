@@ -810,3 +810,23 @@ html[data-lang=en] .js-lang .lang-ic{transform:scale(1.001) rotate(360deg)}
   .rk-board h2{display:none}
 }
 @media (prefers-reduced-motion:reduce){.rk-stick i{transition:none}}
+
+/* ---------- UI fixes ---------- */
+/* «.js-lang{position:relative}» used to pull the language button out of its corner onto the logo */
+/* login: «.login .btn» (margin / min-height) must not reach the eye and the language button */
+.login{padding-top:66px}
+.login .langbtn{position:absolute;top:14px;inset-inline-end:14px;display:inline-flex;align-items:center;gap:6px;width:auto;margin:0;min-height:36px;white-space:nowrap}
+.login .langbtn .langtag{margin:0}
+.login .pwrow .btn{margin:auto 0;top:0;bottom:0;transform:none}
+.login .pwrow .btn:hover,.login .pwrow .btn:active{transform:none}
+.login .pwrow input{padding-inline:46px}
+/* server cards: text never sits on top of the graph */
+.syscard{padding-bottom:92px}
+@media (max-width:860px){.syscard{padding-bottom:62px}}
+/* every log line takes its own direction (Persian messages no longer get scrambled) */
+#logbox div{unicode-bidi:plaintext}
+/* language toggle: icon only; the colour tells the language (grey = فارسی, accent = English) */
+.js-lang .lang-ic{color:var(--mut)}
+html[data-lang=en] .js-lang .lang-ic{color:var(--acc)}
+html[data-lang=en] .js-lang{background:var(--accbg)}
+.login .langbtn{width:40px;height:40px;min-height:40px;padding:0;justify-content:center}

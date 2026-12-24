@@ -61,7 +61,7 @@ function renderGW(){
   const j = gwData; if (!j) return;
   $$('#gwGlobal button').forEach(b => b.classList.toggle('pri', b.dataset.w === j.global));
   const c = j.counts;
-  $('#gwCounts').textContent = tf('gw_counts', {own: c.own, main: c.main}) + (c.wait ? tf('gw_counts_wait', {n: c.wait}) : '');
+  $('#gwCounts').textContent = tf('gw_counts', {own: c.own, main: c.main, wait: c.wait ? tf('gw_counts_wait', {n: c.wait}) : ''});
   setH($('#gwList'), j.rows.map(r => `<div class="trow ${r.on && !r.ready ? 'error' : ''}"><span>${esc(r.name)}${r.on ? '' : ` <small class="s">${t('gg_garden_off_s')}</small>`}</span>`
     + `<span class="s">${r.ready ? '' : esc(r.why) + ' · '}<select data-gw="${r.uid}" style="min-width:150px">`
     + ['', 'own', 'main'].map(v => `<option value="${v}"${v === r.override ? ' selected' : ''}>${v ? GW_NAME()[v] : tf('gw_default', {v: GW_NAME()[j.global]})}</option>`).join('') + '</select></span></div>').join(''));
@@ -98,9 +98,10 @@ function drawSpark(id, a, maxA, b, limAt){
 }
 const fmtUp = s => { const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60);
   /* compact: «3روز و 2ساعت» / «2ساعت و 5دقیقه» / «7دقیقه» — so the stat tile never wraps or overlaps */
-  if (d) return d + t('up_d') + (h ? t('up_and') + h + t('up_h') : '');
-  if (h) return h + t('up_h') + (m ? t('up_and') + m + t('up_m') : '');
-  return Math.max(1, m) + t('up_m'); };
+  const u = (n, k) => n + ' ' + t(k);
+  if (d) return u(d, 'up_d') + (h ? t('up_and') + u(h, 'up_h') : '');
+  if (h) return u(h, 'up_h') + (m ? t('up_and') + u(m, 'up_m') : '');
+  return u(Math.max(1, m), 'up_m'); };
 const lvl = (p, w, b) => p >= b ? 'bad' : p >= w ? 'warn' : '';
 let sysT = null, sysBusy = false;
 function stopSys(){ clearInterval(sysT); sysT = null; }

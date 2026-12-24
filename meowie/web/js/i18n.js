@@ -74,7 +74,7 @@ fa: {
   tr_leftover:'⚠️ {amount} هنوز در «{name}» مانده و پخش نشد', tr_mem_done:'❌ ناموفق بعد از تلاش مجدد: ', tr_mem_wait:'🧠 در حافظه (آخر کار دوباره تلاش می‌شود): ',
   min:' دقیقه', sec:' ثانیه',
   pg_tree:'درخت گروه', tree_sub:'اکانت‌هایی که ۳ خرید گیفت باکسشان تمام شده، با دونه برف آبنبات عصایی می‌خرند و همان لحظه به درخت گروه اصلی اهدا می‌کنند.',
-  tree_card:'خرید و اهداي خودکار', tree_on:'فعال باشد', tree_now:'همین الان برای همه', tree_hint:'فقط اکانت‌های «شروع‌شده» کار می‌کنند. زمان خرید بعدی = تایمر «شارژ دوباره»‌ی فروشگاه + ۲ ثانیه.',
+  tree_card:'خرید و اهدای خودکار', tree_on:'فعال باشد', tree_now:'همین الان برای همه', tree_hint:'فقط اکانت‌های «شروع‌شده» کار می‌کنند. زمان خرید بعدی = تایمر «شارژ دوباره»‌ی فروشگاه + ۲ ثانیه.',
   tree_t_eligible:'اکانت‌های واجد شرایط', tree_t_candy:'آبنبات خریده‌شده', tree_t_spent:'برف خرج‌شده', tree_t_donated:'آبنبات اهداشده', tree_t_of:'{a} از {b}',
   tree_row:'برف {snow} · مانده {left} از {max} · خریده {bought} · اهدا {donated} · سطح درخت {level}',
   tree_none:'هنوز اکانتی ۳ خرید گیفتش را تمام نکرده.',
@@ -260,7 +260,6 @@ function applyLang(l, first){
   const html = document.documentElement;
   html.lang = LANG; html.dir = LANG === 'fa' ? 'rtl' : 'ltr'; html.dataset.lang = LANG;
   _i18nStatic();
-  document.querySelectorAll('.js-lang .langtag').forEach(el => el.textContent = LANG === 'fa' ? 'EN' : 'FA');
   document.querySelectorAll('.js-lang').forEach(b => b.title = t('lang_tip'));
   const lt = document.querySelector('#liveT');
   if (lt && !first && !lt.closest('.conn')?.querySelector('.live')?.classList.contains('off')) lt.textContent = t('connected');

@@ -130,7 +130,7 @@ function renderCounts(){
   $('#nAcc').textContent = accs.length;
   const on = accs.filter(a => a.status === 'online').length;
   $('#stats').hidden = !accs.length;
-  const tiles = tile('users', t('st_total'), accs.length) + tile('wifi', t('st_online'), on, 'ok') + tile('play', t('st_running'), run, 'gold') + tile('alert', t('st_attention'), bad, bad ? 'bad' : 'ok');
+  const tiles = tile('users', t('st_total'), accs.length) + tile('wifi', t('st_online'), on, 'ok') + tile('play', t('st_running'), run, 'gold') + tile(bad ? 'alert' : 'check', t('st_attention'), bad, bad ? 'bad' : 'ok');
   if ($('#stats').dataset.sig !== tiles){ $('#stats').dataset.sig = tiles; $('#stats').innerHTML = tiles; }
   $('#accSub').textContent = accs.length ? tf('acc_sub_line', {on: accs.filter(a => a.status === 'online').length, total: accs.length, run}) : t('accounts_sub');
 }
