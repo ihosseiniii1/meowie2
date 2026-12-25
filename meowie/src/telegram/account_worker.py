@@ -448,12 +448,15 @@ async def shutdown() -> None:
         pass
     for c in list(ACCOUNTS.values()):
         try:
-            await c.disconnect()
+            await asyncio.wait_for(c.disconnect(), 3)       # a slow network must not hang the restart
         except Exception:
             pass
     ACCOUNTS.clear()
     _CHAT.clear()
-    await XRAY.stop()
+    try:
+        await asyncio.wait_for(XRAY.stop(), 3)
+    except Exception:
+        pass
 
 
 try:                                   # optional: a much faster event loop

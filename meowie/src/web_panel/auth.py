@@ -294,10 +294,13 @@ async def h_events(request: web.Request) -> web.StreamResponse:
     ev = asyncio.Event()
     _BUS_SUBS.add(ev)
     last = -1
+    stop_w = asyncio.ensure_future(RT.stop_evt.wait()) if RT.stop_evt is not None else None
     try:
         await resp.write(b"retry: 1500\n\n")
         while True:
-            if _BUS_VER[0] != last:
+            if stop_w is not None and stop_w.done():
+                break                                      # the server is stopping: end the stream NOW
+            if _BUS_VER[0] != last:                        # so a restart never lingers 60s on open tabs
                 last = _BUS_VER[0]
                 await resp.write(f"data: {last}.{PANEL_VER}\n\n".encode())
                 await asyncio.sleep(0.25)                    # coalesce a burst of changes into one ping (<= 4 / s)
@@ -305,14 +308,28 @@ async def h_events(request: web.Request) -> web.StreamResponse:
             ev.clear()
             if _BUS_VER[0] != last:
                 continue
-            try:
-                await asyncio.wait_for(ev.wait(), 15)
-            except asyncio.TimeoutError:
-                await resp.write(b": ka\n\n")                # keep-alive through proxies
+            waits = [asyncio.ensure_future(ev.wait())]
+            if stop_w is not None and not stop_w.done():
+                waits.append(stop_w)
+            _done, _pend = await asyncio.wait(waits, timeout=15, return_when=asyncio.FIRST_COMPLETED)
+            for _t in _pend:
+                if _t is not stop_w:
+                    _t.cancel()
+            if stop_w is not None and stop_w.done():
+                break
+            if ev.is_set():
+                continue
+            await resp.write(b": ka\n\n")                  # keep-alive through proxies
     except (ConnectionResetError, ConnectionError, asyncio.CancelledError):
         pass
     finally:
         _BUS_SUBS.discard(ev)
+        if stop_w is not None and not stop_w.done():
+            stop_w.cancel()
+    try:
+        await resp.write_eof()
+    except (ConnectionResetError, ConnectionError, asyncio.CancelledError):
+        pass
     return resp
 
 

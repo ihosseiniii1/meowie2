@@ -37,20 +37,26 @@ def account_view(uid: int, tg: Optional[Dict[int, dict]] = None) -> dict:
     return d
 
 
-_STATUS_GZ: List = [0.0, b""]                     # [built_at, gzipped json] — at most ONE build / second
+_STATUS_CACHE: List = [0.0, b"", b""]             # [built_at, raw json, gzipped json] — at most ONE build / second
 
 
 async def h_status(request: web.Request) -> web.Response:
     now = time.time()
-    if _STATUS_GZ[1] and now - _STATUS_GZ[0] < 1.0:          # several tabs / a burst of pings share one build
-        return web.Response(body=_STATUS_GZ[1], content_type="application/json",
-                            headers={"Content-Encoding": "gzip"})
+    wants_gz = "gzip" in (request.headers.get("Accept-Encoding") or "").lower()
+    if _STATUS_CACHE[1] and now - _STATUS_CACHE[0] < 1.0:      # several tabs / a burst of pings share one build
+        body = _STATUS_CACHE[2] if wants_gz else _STATUS_CACHE[1]
+        hdr = {"Vary": "Accept-Encoding"}
+        if wants_gz:
+            hdr["Content-Encoding"] = "gzip"
+        return web.Response(body=body, content_type="application/json", headers=hdr)
     uids = known_uids()
     for u in uids:
         ust(u)                                           # load every state first: the join counters need all groups
     tg = _gg_targets()
     accs = [account_view(u, tg) for u in uids]
-    payload = dict(server_time=now, ver=PANEL_VER, accounts=accs,
+    # okz() compatibility: the panel's api() client REQUIRES `ok: true` — without it every page
+    # shows «Connection lost» and no data at all (this exact regression broke the panel once).
+    payload = dict(ok=True, server_time=now, ver=PANEL_VER, accounts=accs,
                    totals={"accounts": len(accs), "running": sum(1 for a in accs if a["running"] and a["status"] != "nosession"),
                            "online": sum(1 for a in accs if a["status"] == "online")},
                    settings={"cmd_text": CONFIG["cmd_text"], "meow_text": CONFIG["meow_text"],
@@ -74,9 +80,14 @@ async def h_status(request: web.Request) -> web.Response:
                    features={"tdata": importlib.util.find_spec("opentele") is not None},
                    perf=perf_view(),
                    proxy=proxy_view())
-    raw = gzip.compress(json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8"), 6)
-    _STATUS_GZ[0], _STATUS_GZ[1] = now, raw
-    return web.Response(body=raw, content_type="application/json", headers={"Content-Encoding": "gzip"})
+    raw = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    gz = gzip.compress(raw, 6)
+    _STATUS_CACHE[0], _STATUS_CACHE[1], _STATUS_CACHE[2] = now, raw, gz
+    body = gz if wants_gz else raw
+    hdr = {"Vary": "Accept-Encoding"}
+    if wants_gz:
+        hdr["Content-Encoding"] = "gzip"
+    return web.Response(body=body, content_type="application/json", headers=hdr)
 
 
 async def h_candy(request: web.Request) -> web.Response:

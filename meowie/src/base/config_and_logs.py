@@ -6,17 +6,39 @@
 BASE_DIR = Path(__file__).resolve().parent
 DATA_DIR = BASE_DIR / "data"                                   # old default location
 if (BASE_DIR / "meowie" / "data").is_dir() and not DATA_DIR.exists():     # one-time move from the old layout
-    (BASE_DIR / "meowie" / "data").rename(DATA_DIR)
+    try:
+        (BASE_DIR / "meowie" / "data").rename(DATA_DIR)
+    except OSError:
+        pass                                                              # the fallback below keeps the panel alive
 _old = DATA_DIR
 DATA_DIR = BASE_DIR / ((os.environ.get("DATA_DIR") or "").strip() or "data")   # an absolute path wins
 _users = DATA_DIR / "users"
 if (_old.is_dir() and _old.resolve() != DATA_DIR.resolve() and not (DATA_DIR / "config.json").exists()
         and not (_users.is_dir() and any(_users.iterdir()))):     # empty target: copy old data, keep the original
-    shutil.copytree(_old, DATA_DIR, dirs_exist_ok=True)
+    try:
+        shutil.copytree(_old, DATA_DIR, dirs_exist_ok=True)
+    except OSError:
+        pass                                                      # the fallback below keeps the panel alive
 USERS_DIR = DATA_DIR / "users"
 LOGS_DIR = DATA_DIR / "logs"
-for _d in (DATA_DIR, USERS_DIR, LOGS_DIR):
-    _d.mkdir(parents=True, exist_ok=True)
+
+
+def _dir_ok(p: Path) -> bool:
+    try:
+        p.mkdir(parents=True, exist_ok=True)
+        return os.access(p, os.W_OK)
+    except OSError:
+        return False
+
+
+if not all(_dir_ok(_d) for _d in (DATA_DIR, USERS_DIR, LOGS_DIR)):
+    # a configured dir we can not create / write (e.g. DATA_DIR=/data as a non-root user) must
+    # never stop the panel: fall back to data/ next to the app and keep running.
+    DATA_DIR = BASE_DIR / "data"
+    USERS_DIR, LOGS_DIR = DATA_DIR / "users", DATA_DIR / "logs"
+    for _d in (DATA_DIR, USERS_DIR, LOGS_DIR):
+        _d.mkdir(parents=True, exist_ok=True)
+    print(f"⚠️ مسیر دادهٔ تنظیم‌شده قابل نوشتن نبود؛ داده‌ها در {DATA_DIR} ذخیره می‌شود.", file=sys.stderr)
 
 CONFIG_FILE = DATA_DIR / "config.json"
 

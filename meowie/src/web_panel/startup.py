@@ -96,7 +96,15 @@ async def amain() -> None:
     # the panel is reachable at once; the accounts connect in parallel in the background and start working one by one
     runner = web.AppRunner(build_app(), access_log=None)
     await runner.setup()
-    await web.TCPSite(runner, HOST, PORT).start()
+    site = web.TCPSite(runner, HOST, PORT, shutdown_timeout=3.0)      # no 60s linger on shutdown
+    for _try in range(8):                                             # an instant restart must never die on the old socket
+        try:
+            await site.start()
+            break
+        except OSError:
+            if _try == 7:
+                raise
+            await asyncio.sleep(0.5)
     log.info(f"panel ready → http://{HOST}:{PORT}")
     log.info(f"server address → {PUBLIC_ADDR}")
 
@@ -127,8 +135,28 @@ async def amain() -> None:
 
 def main() -> int:
     if not ADMIN_PASSWORD:
-        print("❌ ADMIN_PASSWORD تنظیم نشده.\n   مثال:  ADMIN_PASSWORD='یک-پسورد-قوی' python app.py", file=sys.stderr)
-        return 1
+        # never dead on arrival: no password set -> make one, keep it and TELL the user where it is
+        pwd = secrets.token_urlsafe(12)
+        os.environ["ADMIN_PASSWORD"] = pwd
+        globals()["ADMIN_PASSWORD"] = pwd              # shared namespace (app.py) -> login works at once
+        try:
+            envp = BASE_DIR / ".env"
+            lines = envp.read_text(encoding="utf-8").splitlines() if envp.exists() else []
+            lines = [ln for ln in lines if not ln.strip().startswith("ADMIN_PASSWORD=")]
+            lines.append(f"ADMIN_PASSWORD={pwd}")
+            envp.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        except OSError:
+            pass
+        try:
+            pf = DATA_DIR / "PANEL_PASSWORD.txt"
+            pf.write_text(pwd + "\n", encoding="utf-8")
+            os.chmod(pf, 0o600)
+        except OSError:
+            pass
+        print("✅ رمز پنل خودکار ساخته شد:\n"
+              f"   ADMIN_PASSWORD = {pwd}\n"
+              f"   (در {BASE_DIR / '.env'} و {DATA_DIR / 'PANEL_PASSWORD.txt'} هم ذخیره شد — می‌توانی عوضش کنی)",
+              file=sys.stderr)
     if len(ADMIN_PASSWORD) < 8:
         print("⚠️  پسورد ادمین کوتاه است؛ حداقل 8 کاراکتر پیشنهاد می‌شود.", file=sys.stderr)
     try:
