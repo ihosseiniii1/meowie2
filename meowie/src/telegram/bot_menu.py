@@ -237,7 +237,7 @@ async def open_panel(uid: int, client: TelegramClient, chat, cmd: Optional[str] 
     scale = min(4.0, max(1.0, 3.0 * lat_get("panel") / PANEL_WAIT))    # slow bot -> wait longer, do not re-type
     try:
         for n, wait in enumerate(PANEL_SENDS):
-            sid = (await client.send_message(chat, cmd)).id
+            sid = (await send_fix(uid, client, chat, cmd)).id
             sids.append(sid)
             sent_at[sid] = time.time()
             PERF["cmd_sent"] += 1

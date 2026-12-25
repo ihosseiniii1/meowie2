@@ -59,7 +59,7 @@ async def meow_job(uid: int, client: TelegramClient, chat) -> None:
 
     w = Waiter(uid, pred, _cid(chat))
     try:
-        sent = await client.send_message(chat, CONFIG["meow_text"])
+        sent = await send_fix(uid, client, chat, CONFIG["meow_text"])
         sid[0] = sent.id
         reply = await w.wait(30, poll, guard=1.2, poll_every=4.0)
     finally:

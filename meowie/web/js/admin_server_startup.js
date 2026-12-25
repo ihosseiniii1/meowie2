@@ -171,4 +171,10 @@ document.addEventListener('visibilitychange', () => {
 });
 
 /* ---------- boot ---------- */
-(async () => { try { const r = await api('/api/auth/me'); showApp(r.role); } catch { showLogin(); } })();
+(async () => {
+  try {
+    const r = await api('/api/auth/me');
+    window.__VER = r.ver;                 /* the build hash this tab must match (auto-reload on a new build) */
+    showApp(r.role);
+  } catch { showLogin(); }
+})();

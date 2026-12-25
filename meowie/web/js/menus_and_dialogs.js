@@ -1,13 +1,23 @@
 /* ---------- live push (SSE): the server pings on every change -> the panel updates within ~100ms ---------- */
 let es = null, sseOn = false, pushT = null, lastPush = 0;
 function stopLive(){ if (es){ es.close(); es = null; } sseOn = false; clearTimeout(pushT); pushT = null; }
+/* panel BUILD check: every SSE ping carries the server's build hash (ver). A tab that survived a
+   server restart reloads itself the moment the new build differs — visual updates apply with no
+   manual refresh, the login cookie stays valid, so the user never sees the login page again. */
+function checkVer(v){
+  if (!v || !window.__VER) return;
+  if (String(v) === window.__VER || window.__reloading) return;
+  window.__reloading = true;
+  setTimeout(() => location.reload(), 700);           // let the current render finish, then refresh
+}
 function startLive(){
   stopLive();
   if (!window.EventSource) return;
   try { es = new EventSource('/api/events'); } catch { return; }
   es.onopen = () => { sseOn = true; };
   es.onerror = () => { sseOn = false; };                /* polling below keeps the panel alive while it reconnects */
-  es.onmessage = () => {
+  es.onmessage = (e) => {
+    checkVer(String(e.data || '').split('.').pop());    /* «busver.panelver» */
     if (pushT) return;
     pushT = setTimeout(() => { pushT = null; if (document.hidden) return; lastPush = Date.now(); refresh(); pollLogs(); }, Math.max(0, 250 - (Date.now() - lastPush)));
   };

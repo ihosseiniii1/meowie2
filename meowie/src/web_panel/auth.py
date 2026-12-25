@@ -16,11 +16,61 @@ LOGIN_TTL = 600
 
 
 # ===========================================================================
-# AUTH
+# AUTH  ·  sessions SURVIVE a restart
 # ===========================================================================
-TOKENS: Dict[str, float] = {}
-ROLES: Dict[str, str] = {}                  # token -> "owner" | "viewer"
-FAILS: Dict[str, List[float]] = {}          # ip -> [count, locked_until]
+# The tokens are kept on disk (data/panel_sessions.json, mode 0600, atomic write, at most once
+# every 2s). A server restart used to wipe them -> every open panel fell back to the LOGIN page.
+# Now the same cookie stays valid, the tab detects it via /api/auth/me (which also carries the
+# panel version) and just keeps working; when the restart ships a NEW frontend, the page reloads
+# itself so the visual updates apply without the user doing anything.
+TOKENS: Dict[str, float] = {}                   # token -> expiry epoch
+ROLES: Dict[str, str] = {}                      # token -> "owner" | "viewer"
+FAILS: Dict[str, List[float]] = {}              # ip -> [count, locked_until]
+SESSIONS_FILE = DATA_DIR / "panel_sessions.json"
+_SESS: List[float] = [0.0, 0.0]                 # [dirty, last write]
+
+
+def _load_sessions() -> None:
+    try:
+        d = json.loads(SESSIONS_FILE.read_text(encoding="utf-8"))
+        if isinstance(d, dict):
+            t, r = d.get("t") or {}, d.get("r") or {}
+            now = time.time()
+            for tok, exp in t.items():
+                if tok in r and isinstance(exp, (int, float)) and exp > now:
+                    TOKENS[str(tok)], ROLES[str(tok)] = float(exp), str(r[tok])
+    except FileNotFoundError:
+        pass
+    except Exception as e:
+        evt(0, "WEB", f"sessions load: {type(e).__name__}: {e}", logging.WARNING)
+
+
+def sessions_flush(force: bool = False) -> None:
+    """Write the session store once (throttled to 2s unless `force`). Called by the flusher loop,
+    after every login/logout/revoke and on shutdown."""
+    if not _SESS[0] or (not force and time.time() - _SESS[1] < 2.0):
+        return
+    _SESS[0], _SESS[1] = 0.0, time.time()
+    now = time.time()
+    try:
+        for t in [t for t, exp in TOKENS.items() if exp < now]:          # expired -> drop
+            TOKENS.pop(t, None)
+            ROLES.pop(t, None)
+        keep = sorted(TOKENS, key=TOKENS.get, reverse=True)[:100]        # newest 100 at most
+        tmp = SESSIONS_FILE.with_suffix(".tmp")
+        tmp.write_text(json.dumps({"t": {t: TOKENS[t] for t in keep}, "r": {t: ROLES[t] for t in keep}},
+                                  separators=(",", ":"), ensure_ascii=False), encoding="utf-8")
+        os.replace(tmp, SESSIONS_FILE)
+        try:
+            os.chmod(SESSIONS_FILE, 0o600)
+        except Exception:
+            pass
+    except Exception as e:
+        evt(0, "WEB", f"sessions save: {type(e).__name__}: {e}", logging.WARNING)
+        _SESS[0] = 1.0                                                   # retry on the next flush
+
+
+_load_sessions()
 
 
 def client_ip(request: web.Request) -> str:
@@ -51,6 +101,7 @@ def authed(request: web.Request) -> bool:
     if exp < time.time():
         TOKENS.pop(tok, None)
         ROLES.pop(tok, None)
+        _SESS[0] = 1.0
         return False
     return True
 
@@ -87,6 +138,8 @@ def revoke_viewer_tokens() -> int:
     for t in dead:
         TOKENS.pop(t, None)
         ROLES.pop(t, None)
+    if dead:
+        _SESS[0] = 1.0
     return len(dead)
 
 
@@ -132,9 +185,12 @@ async def middleware(request: web.Request, handler):
     if path.startswith("/api/"):
         if request.method != "GET" and request.headers.get("X-Panel") != "1":
             return fail("درخواست نامعتبر", 403)
-        if path != "/api/auth/login" and not authed(request):
+        # login AND logout are always allowed: a dead / stale cookie must still be cleanable
+        # (before, logging out with an expired session answered 401 and the button felt broken)
+        if path not in ("/api/auth/login", "/api/auth/logout") and not authed(request):
             return fail("unauthorized", 401)
-        if path != "/api/auth/login" and role_of(request) != "owner" and not viewer_allowed(request):
+        if path not in ("/api/auth/login", "/api/auth/logout") and role_of(request) != "owner" \
+                and not viewer_allowed(request):
             return fail("دسترسی ندارید", 403)
     try:
         resp = await handler(request)
@@ -145,7 +201,9 @@ async def middleware(request: web.Request, handler):
     except Exception as e:
         evt(0, "WEB", f"{path}: {type(e).__name__}: {e}", logging.WARNING)
         resp = fail(f"{type(e).__name__}: {e}", 500)
-    resp.headers["Cache-Control"] = "public, max-age=2592000" if path in ("/font.woff2", "/lottie.js") or (path.startswith("/api/emoji/") and resp.status == 200) else "no-store"
+    resp.headers["Cache-Control"] = ("public, max-age=2592000" if path in ("/font.woff2", "/lottie.js")
+                                     or (path.startswith("/api/emoji/") and resp.status == 200)
+                                     else "no-cache" if path == "/" else "no-store")
     resp.headers["X-Content-Type-Options"] = "nosniff"
     resp.headers["X-Frame-Options"] = "DENY"
     resp.headers["Referrer-Policy"] = "no-referrer"
@@ -156,9 +214,15 @@ async def middleware(request: web.Request, handler):
 
 
 async def h_index(request: web.Request) -> web.Response:
-    resp = web.Response(body=INDEX_HTML.encode("utf-8"), content_type="text/html", charset="utf-8")
-    resp.enable_compression()
-    return resp
+    """The whole panel in ONE html file, pre-compressed once at startup (gzip -9). The ETag gives
+    every open tab a free 304 (no re-download), and a NEW build hash makes the browser reload —
+    that is how the visual updates apply by themselves after a server restart."""
+    if ETAG in (request.headers.get("If-None-Match") or ""):
+        return web.Response(status=304, headers={"ETag": ETAG})
+    if "gzip" in (request.headers.get("Accept-Encoding") or "").lower():
+        return web.Response(body=INDEX_GZ, content_type="text/html", charset="utf-8",
+                            headers={"ETag": ETAG, "Content-Encoding": "gzip", "Vary": "Accept-Encoding"})
+    return web.Response(body=INDEX_BYTES, content_type="text/html", charset="utf-8", headers={"ETag": ETAG})
 
 
 async def h_font(request: web.Request) -> web.Response:
@@ -187,30 +251,41 @@ async def h_login(request: web.Request) -> web.Response:
     for k in [k for k, v in TOKENS.items() if v < now]:
         TOKENS.pop(k, None)
         ROLES.pop(k, None)
+    _SESS[0] = 1.0
+    sessions_flush()                                # persisted at once, not only on the next flush tick
     if role == "viewer":
         CONFIG["viewer_last"], CONFIG["viewer_ip"] = now, ip
         save_config()
         evt(0, "ADMIN", f"ورود ادمین محدود (فقط مشاهده) از {ip}")
-    resp = ok(role=role)
+    resp = ok(role=role, ver=PANEL_VER)
     resp.set_cookie(COOKIE, tok, max_age=SESSION_TTL, httponly=True, samesite="Strict",
                     secure=is_https(request), path="/")
     return resp
 
 
 async def h_logout(request: web.Request) -> web.Response:
-    TOKENS.pop(request.cookies.get(COOKIE, ""), None)
-    ROLES.pop(request.cookies.get(COOKIE, ""), None)
+    """Log out: the token dies HERE and on disk (never resurrected by a crash / restart), the
+    cookie is deleted with the exact attributes it was set with."""
+    tok = request.cookies.get(COOKIE, "")
+    TOKENS.pop(tok, None)
+    ROLES.pop(tok, None)
+    _SESS[0] = 1.0
+    sessions_flush(force=True)
     resp = ok()
-    resp.del_cookie(COOKIE, path="/")
+    resp.del_cookie(COOKIE, path="/", samesite="Strict")
     return resp
 
 
 async def h_me(request: web.Request) -> web.Response:
-    return ok(role=role_of(request))
+    """The boot call of the panel: who am I + which BUILD is the server serving. The tab compares
+    `ver` with its own HTML version and reloads itself when the server has a newer one."""
+    return ok(role=role_of(request), ver=PANEL_VER)
 
 
 async def h_events(request: web.Request) -> web.StreamResponse:
-    """Server-sent events: a tiny «something changed» ping, at most ~8 per second. The panel then fetches the data."""
+    """Server-sent events: a tiny «something changed» ping, at most ~8 per second. The panel then fetches the data.
+    Every ping also carries the panel build hash: a tab that survived a server restart sees the new
+    version here and reloads itself at once (visual updates apply automatically)."""
     if len(_BUS_SUBS) >= 30:
         return fail("too many streams", 429)
     resp = web.StreamResponse(headers={"Content-Type": "text/event-stream", "Cache-Control": "no-store",
@@ -224,7 +299,7 @@ async def h_events(request: web.Request) -> web.StreamResponse:
         while True:
             if _BUS_VER[0] != last:
                 last = _BUS_VER[0]
-                await resp.write(f"data: {last}\n\n".encode())
+                await resp.write(f"data: {last}.{PANEL_VER}\n\n".encode())
                 await asyncio.sleep(0.25)                    # coalesce a burst of changes into one ping (<= 4 / s)
                 continue
             ev.clear()
@@ -279,5 +354,6 @@ async def h_admin_set(request: web.Request) -> web.Response:
 
 async def h_admin_revoke(request: web.Request) -> web.Response:
     n = revoke_viewer_tokens()
+    sessions_flush(force=True)
     evt(0, "ADMIN", f"نشست‌های ادمین محدود بسته شد ({n})")
     return ok(**_admin_view())

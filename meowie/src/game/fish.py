@@ -243,7 +243,7 @@ async def fish_job(uid: int, client: TelegramClient) -> None:
     s["fish_at"] = time.time() + retry          # safety: never a tight loop, survives a restart
     w = Waiter(uid, _fish_pred(box), _cid(chat))
     try:
-        sent = await client.send_message(chat, CONFIG.get("fish_text") or "ماهی")
+        sent = await send_fix(uid, client, chat, CONFIG.get("fish_text") or "ماهی")
         box[0] = sent.id
         mine = _FISH_MINE.setdefault(uid, {})   # the tap must never treat OUR OWN cast as a hand-typed one
         mine[sent.id] = time.time()

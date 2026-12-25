@@ -154,6 +154,7 @@ async function refresh(){
   refBusy = true;
   try {
     const j = await api('/api/status');
+    if (typeof checkVer === 'function') checkVer(j.ver);   /* a restart with a NEW build -> reload by itself */
     skew = j.server_time - Date.now() / 1000;
     accs = j.accounts; settings = j.settings; status_transfer = j.transfer || null; status_gg = j.ggroups || null; features = j.features || {}; proxy = j.proxy || {}; perf = j.perf || {};
     lastRef = Date.now();

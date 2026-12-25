@@ -37,36 +37,46 @@ def account_view(uid: int, tg: Optional[Dict[int, dict]] = None) -> dict:
     return d
 
 
+_STATUS_GZ: List = [0.0, b""]                     # [built_at, gzipped json] — at most ONE build / second
+
+
 async def h_status(request: web.Request) -> web.Response:
+    now = time.time()
+    if _STATUS_GZ[1] and now - _STATUS_GZ[0] < 1.0:          # several tabs / a burst of pings share one build
+        return web.Response(body=_STATUS_GZ[1], content_type="application/json",
+                            headers={"Content-Encoding": "gzip"})
     uids = known_uids()
     for u in uids:
         ust(u)                                           # load every state first: the join counters need all groups
     tg = _gg_targets()
     accs = [account_view(u, tg) for u in uids]
-    return okz(server_time=time.time(), accounts=accs,
-              totals={"accounts": len(accs), "running": sum(1 for a in accs if a["running"] and a["status"] != "nosession"),
-                      "online": sum(1 for a in accs if a["status"] == "online")},
-              settings={"cmd_text": CONFIG["cmd_text"], "meow_text": CONFIG["meow_text"],
-                        "snow_fallback": CONFIG["snow_fallback"], "meow_enabled": bool(CONFIG.get("meow_enabled", True)), "fish_enabled": bool(CONFIG.get("fish_enabled")),
-                        "garden_enabled": bool(CONFIG.get("garden_enabled", True)),
-                        "candy_enabled": bool(CONFIG.get("candy_enabled", True)),
-                        "owner_id": CONFIG.get("owner_id", ""), "owner_amount": CONFIG.get("owner_amount", "100k"),
-                        "owner_times": int(CONFIG.get("owner_times") or 1),
-                        "owner_mode": CONFIG.get("owner_mode", "each"), "owner_per": CONFIG.get("owner_per", "50k"),
-                        "owner_min": CONFIG.get("owner_min", "50k"), "owner_budget": CONFIG.get("owner_budget", ""),
-                        "collect_keep": CONFIG.get("collect_keep", "100k"), "collect_par": int(CONFIG.get("collect_par") or 5),
-                        "invite_link": CONFIG.get("invite_link", ""),
-                        "gg_join_group_par": int(CONFIG.get("gg_join_group_par") or GG_GROUP_PAR),
-                        "gg_join_acc_par": int(CONFIG.get("gg_join_acc_par") or GG_JOIN_PAR),
-                        "gg_min_members": _gg_min(),
-                        "gg_create_par": int(CONFIG.get("gg_create_par") or 3),
-                        "api_id": int(CONFIG.get("api_id") or 0) or "",
-                        "api_ok": _valid_api(CONFIG.get("api_id"), CONFIG.get("api_hash"))},
-              transfer=next((j.view() for j in reversed(list(TRANSFER_JOBS.values())) if not j.done), None),
-              ggroups=(lambda js: js[-1].view() if js else None)(list(GG_JOBS.values())),
-              features={"tdata": importlib.util.find_spec("opentele") is not None},
-              perf=perf_view(),
-              proxy=proxy_view())
+    payload = dict(server_time=now, ver=PANEL_VER, accounts=accs,
+                   totals={"accounts": len(accs), "running": sum(1 for a in accs if a["running"] and a["status"] != "nosession"),
+                           "online": sum(1 for a in accs if a["status"] == "online")},
+                   settings={"cmd_text": CONFIG["cmd_text"], "meow_text": CONFIG["meow_text"],
+                             "snow_fallback": CONFIG["snow_fallback"], "meow_enabled": bool(CONFIG.get("meow_enabled", True)), "fish_enabled": bool(CONFIG.get("fish_enabled")),
+                             "garden_enabled": bool(CONFIG.get("garden_enabled", True)),
+                             "candy_enabled": bool(CONFIG.get("candy_enabled", True)),
+                             "owner_id": CONFIG.get("owner_id", ""), "owner_amount": CONFIG.get("owner_amount", "100k"),
+                             "owner_times": int(CONFIG.get("owner_times") or 1),
+                             "owner_mode": CONFIG.get("owner_mode", "each"), "owner_per": CONFIG.get("owner_per", "50k"),
+                             "owner_min": CONFIG.get("owner_min", "50k"), "owner_budget": CONFIG.get("owner_budget", ""),
+                             "collect_keep": CONFIG.get("collect_keep", "100k"), "collect_par": int(CONFIG.get("collect_par") or 5),
+                             "invite_link": CONFIG.get("invite_link", ""),
+                             "gg_join_group_par": int(CONFIG.get("gg_join_group_par") or GG_GROUP_PAR),
+                             "gg_join_acc_par": int(CONFIG.get("gg_join_acc_par") or GG_JOIN_PAR),
+                             "gg_min_members": _gg_min(),
+                             "gg_create_par": int(CONFIG.get("gg_create_par") or 3),
+                             "api_id": int(CONFIG.get("api_id") or 0) or "",
+                             "api_ok": _valid_api(CONFIG.get("api_id"), CONFIG.get("api_hash"))},
+                   transfer=next((j.view() for j in reversed(list(TRANSFER_JOBS.values())) if not j.done), None),
+                   ggroups=(lambda js: js[-1].view() if js else None)(list(GG_JOBS.values())),
+                   features={"tdata": importlib.util.find_spec("opentele") is not None},
+                   perf=perf_view(),
+                   proxy=proxy_view())
+    raw = gzip.compress(json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8"), 6)
+    _STATUS_GZ[0], _STATUS_GZ[1] = now, raw
+    return web.Response(body=raw, content_type="application/json", headers={"Content-Encoding": "gzip"})
 
 
 async def h_candy(request: web.Request) -> web.Response:

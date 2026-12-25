@@ -145,7 +145,7 @@ async def _tr_request(uid: int, client: TelegramClient, chat, text: str):
 
     w = Waiter(uid, pred, cid)
     try:
-        sent = await client.send_message(chat, text)
+        sent = await send_fix(uid, client, chat, text)
         sid[0] = sent.id
         reply = await w.wait(45, poll, first_poll=True)
     finally:

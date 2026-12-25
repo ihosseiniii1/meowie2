@@ -22,8 +22,6 @@ DEFAULTS: Dict[str, Any] = {
     "snow_seen_at": 0.0, # epoch: when the snow count was last read (from ANY page the account saw)
     "snow_at": 0.0,      # epoch: when to throw the next snowball
     "meow_at": 0.0,      # epoch: when to send the next «میو»
-    "jail_paid_at": 0.0, # epoch: the fine was last paid successfully (a notice OLDER than this is settled)
-    "jail_recall_at": 0.0,  # epoch: a restored jail notice was last recalled (never recall the same notice twice)
     "fish_at": 0.0, "fish_n": 0, "fish_on": True, "fish_msg": "", "fish_nohook": 0, "meow_on": True,
     "meow_n": 0,         # successful meows
     "level": 0,          # last known level (from «سطحت به N ارتقا پیدا کرد»)
@@ -140,7 +138,7 @@ def bus_bump() -> None:
 _LAT: Dict[str, float] = {}
 PERF = {"cmd_sent": 0, "cmd_retyped": 0, "cmd_late_saved": 0, "clicks": 0, "clicks_held": 0,
         "gb_skip_snow": 0, "gb_skip_cap": 0, "inbox_saved": 0, "press_patient": 0, "late_reply_saved": 0,
-        "inbox_retro": 0, "jail_recall": 0}
+        "btn_fuzzy": 0, "btn_alias": 0, "unblocked": 0}
 
 
 def lat_note(kind: str, secs: float) -> None:
@@ -185,8 +183,8 @@ async def _flusher() -> None:
         if _DIRTY:
             flush_states()
         try:
-            inbox_flush()                          # the panel pages of the memory go to the disk here too
-        except Exception:
+            sessions_flush()                        # panel sessions survive a restart (auth.py; throttled inside)
+        except NameError:
             pass
 
 

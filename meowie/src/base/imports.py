@@ -26,6 +26,7 @@ import asyncio
 import base64
 import binascii
 import collections
+import difflib
 import zlib
 import contextlib
 import functools
@@ -104,7 +105,7 @@ DEAD_ERRORS = tuple(
     ) if hasattr(tgerr, n)
 )
 
-VERSION = "1.6"
+VERSION = "1.7"
 
 
 class LevelLock(Exception):

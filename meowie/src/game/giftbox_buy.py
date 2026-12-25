@@ -3,7 +3,7 @@
 async def _gb_start(client: TelegramClient, bot) -> None:
     """/start only a bot this account has never talked to."""
     if not await client.get_messages(bot, limit=1):
-        await client.send_message(bot, "/start")
+        await send_fix(0, client, bot, "/start")
         await asyncio.sleep(0.3)
 
 

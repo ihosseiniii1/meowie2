@@ -36,7 +36,7 @@ ADMIN_PASSWORD="یک-پسورد-قوی" python app.py
 | پروفایل اکانت (`/accounts/<uid>`) | همه‌ی اطلاعات و دکمه‌های هر اکانت: `web/js/profile.js` (`renderProfile`, `profileAct`) |
 | گوشی | قانون‌ها در آخر `style.css`؛ منوی پایین: لینک‌های کلاس `tab` + دکمه‌ی «بیشتر» (`#sheet`) |
 | `src/game/meow_gate.py` | میو در موج‌های ۵ تایی (`MEOW_BATCH`، تابع `meow_turn`)؛ موج بعد بعد از نتیجه‌ی همه‌ی موج قبل |
-| `src/game/jail.py` | تشخیص و خروج خودکار از «زندان میویی» (`is_jail_text`, `jail_term`, `jail_watch`, `jail_pay`, `jail_release`, `jail_recall`)؛ پنل پرداختِ دستورِ دستی هم تشخیص داده می‌شود؛ هر دکمه تا عوض شدن صفحه دوباره زده می‌شود؛ تا پرداخت یا تمام شدن «مدت حبس» با فاصله‌های `JAIL_BACKOFF` دوباره تلاش می‌کند؛ جریمه با «پرداخت معمولی» از «میو پوینت هات» داده می‌شود (نه موجودی حساب)؛ کارهای اکانت تا آزادی متوقف می‌مانند (`Jailed`)؛ چه دستور از کد باشد چه دستی، و اگر زندان در چتی خارج از گروه اصلی و باغچه‌ی خود اکانت اعلام شود، جریمه در گروه اصلی (وگرنه باغچه) پرداخت می‌شود (`_jail_chat`)؛ پنل پرداختِ تازه (تا `JAIL_PANEL_REUSE` ثانیه) از حافظه‌ی پنل استفاده می‌شود و دوباره تایپ نمی‌شود؛ بعد از ری‌استارت، اعلامِ زندانی که موقع خاموشی رسیده (`jail_recall`، اگر حکم تمام نشده باشد) ادامه‌ی پرداخت را خودکار راه می‌اندازد |
+| `src/game/jail.py` | تشخیص و خروج خودکار از «زندان میویی» (`is_jail_text`, `jail_term`, `jail_watch`, `jail_pay`, `jail_release`)؛ پنل پرداختِ دستورِ دستی هم تشخیص داده می‌شود؛ هر دکمه تا عوض شدن صفحه دوباره زده می‌شود؛ تا پرداخت یا تمام شدن «مدت حبس» با فاصله‌های `JAIL_BACKOFF` دوباره تلاش می‌کند؛ جریمه با «پرداخت معمولی» از «میو پوینت هات» داده می‌شود (نه موجودی حساب)؛ کارهای اکانت تا آزادی متوقف می‌مانند (`Jailed`)؛ چه دستور از کد باشد چه دستی، و اگر زندان در چتی خارج از گروه اصلی و باغچه‌ی خود اکانت اعلام شود، جریمه در گروه اصلی (وگرنه باغچه) پرداخت می‌شود (`_jail_chat`) |
 | `src/groups/group_logo.py` | عکس و اسم همه‌ی گروه‌ها (کارت «ظاهر گروه‌ها» در تنظیمات، `/api/look`): گروه اصلی `assets/main_logo.jpg`، بقیه `assets/group_logo.jpg` (عکس آپلودی در `data/logo_*.jpg` اولویت دارد)؛ حذف عکس همه، اسم گروه اصلی و الگوی اسم گروه‌های باغچه (`{user}`/`{id}`/`{name}`، کلیدهای `gg_title_tpl`, `gg_title_old`, `main_title`, `photo_off_*`)؛ `gg_title`, `gg_is_garden_title` برای ساخت و بازیابی؛ وضعیت در `data/group_logo.json` |
 | `src/groups/garden_groups_recover.py` | پیدا کردن دوباره‌ی گروه باغچه‌ی هر اکانت (`gg_recover`، ۲۰ تا همزمان): در شروع برنامه، قبل از هر ساخت گروه، و هر ۱۰ دقیقه برای اکانت‌های بدون گروه |
 | `src/game/fish.py` | ماهیگیری خودکار (`fish_parse`, `fish_buy_hook`, `fish_bait`, `fish_handle`, `fish_job`, `fish_loop`)؛ پیش‌فرض محل: گروه اصلی؛ اگر قلاب نداشت، دکمه‌ی خرید قلاب را می‌زند؛ وقتی ماهی‌ها خوابن دکمه‌ی «استفاده از کرم BAIT» را مکرر می‌زند تا پیام عوض شود و بعد دوباره ماهی می‌فرستد (`fish_bait`)؛ «ماهی» که خود اکانت دستی بنویسد هم همین رفتار را دارد (`fish_tap` → `fish_manual`) |
@@ -50,9 +50,9 @@ ADMIN_PASSWORD="یک-پسورد-قوی" python app.py
 |---|---|
 | `i18n.js` | موتور دوزبانه: دیکشنری فارسی + `t(key)` / `tf(key,{x})` + `applyLang`؛ ترجمه‌ی گره‌های استاتیک با `data-i` (متن)، `data-ih` (HTML)، `data-ip` (placeholder)، `data-ia` (aria-label)، `data-it` (title)؛ زبان در localStorage «meowie_lang» و `<html lang/dir>` (rtl/ltr) |
 | `i18n_en.js` | دیکشنری انگلیسی (با `Object.assign` به `I18N` اضافه می‌شود)؛ دکمه‌ی تغییر زبان (آیکون `i-lang`): کلاس `js-lang` در سایدبار، نوار بالای گوشی و کارت ورود |
-| `common.js` | تم، پیام‌های شیشه‌ای تودرتو، API (با timeout و یک تلاش دوباره‌ی خودکار)، مسیریابی، ورود (نمایش/پنهان کردن پسورد + لرزش روی خطا)، پنجره‌ی جستجوی سریع `Ctrl+K` (`#pal`) |
-| `account_cards.js` | وضعیت و کارت اکانت‌ها؛ مرتب‌سازی لیست (پیش‌فرض / نام / وضعیت؛ `#accSort`، در localStorage) |
-| `menus_and_dialogs.js` | به‌روزرسانی زنده، منوها، عملیات گروهی، پنجره‌ها |
+| `common.js` | تم، پیام‌های شیشه‌ای تودرتو، API (با timeout و یک تلاش دوباره‌ی خودکار)، مسیریابی، ورود (نمایش/پنهان کردن پسورد + لرزش روی خطا؛ `window.__VER` بعد از ورود ست می‌شود و اگر سرور بیلد تازه‌ای داشته باشد صفحه خودش رفرش می‌شود)، پنجره‌ی جستجوی سریع `Ctrl+K` (`#pal`) |
+| `account_cards.js` | وضعیت و کارت اکانت‌ها؛ مرتب‌سازی لیست (پیش‌فرض / نام / وضعیت؛ `#accSort`، در localStorage)؛ `refresh` نسخه‌ی بیلد سرور را هم چک می‌کند (fallback وقتی SSE قطع است) |
+| `menus_and_dialogs.js` | به‌روزرسانی زنده، منوها، عملیات گروهی، پنجره‌ها؛ `checkVer` در `startLive`: هر پینگ SSE هش بیلد را هم می‌برد و تبِ باز بعد از ری‌استارت سرور خودش رفرش می‌شود |
 | `transfer_and_groups.js` | صفحه‌ی انتقال و گروه‌های باغچه |
 | `settings_and_login.js` | تنظیمات، پروکسی، افزودن اکانت |
 | `backup_and_logs.js` | بکاپ و لاگ‌ها |
@@ -75,14 +75,16 @@ ADMIN_PASSWORD="یک-پسورد-قوی" python app.py
 `_env_str, _env_int, _env_bool, save_config, evt, _push, RingHandler, esc, notify`
 
 ### `src/base/account_state.py`
-وضعیت ذخیره‌شده‌ی هر اکانت
+وضعیت ذخیره‌شده‌ی هر اکانت — `_flusher` علاوه بر state اکانت‌ها، نشست‌های پنل را هم فلاش می‌کند (`sessions_flush`، throttle داخلی)؛ `PERF` سه شمارنده‌ی تازه دارد: `btn_fuzzy` / `btn_alias` (تطبیق هوشمند دکمه) و `unblocked` (خروج خودکار از بلاک)
 
 `_state_file, ust, bus_bump, lat_note, lat_get, perf_view, ust_save, _write_state, flush_states, _flusher, note`
 
 ### `src/telegram/clients.py`
 سشن‌ها، کلاینت‌ها و انتظار برای جواب ربات
 
-`user_session_file, save_user_session, load_user_session, drop_user_session, list_stored_users, Runtime, ulock, forget_runtime, plock, _ev, garden_evt, wake, sleep_until, INBOX (حافظه‌ی پنل: TTL دو لایه + سقف ۲۵۰), _panelish, _StubBtn, _StubMsg, inbox_put, _inbox_entity, inbox_find (بازاستفاده‌ی هوشمند + خودترمیمی), _inbox_save_data, inbox_flush, inbox_restore, inbox_scan, _mkey, Waiter (صندوق‌آگاه: born/_upto/_seen/_from_inbox), _cid, attach_account`
+`user_session_file, save_user_session, load_user_session, drop_user_session, list_stored_users, Runtime, ulock, forget_runtime, plock, _ev, garden_evt, wake, sleep_until, INBOX, inbox_put, inbox_scan, _mkey, Waiter (صندوق‌آگاه: born/_upto/_seen/_from_inbox), _cid, send_fix (ارسال مقاوم به بلاک), _unblock_peer, auto_unblock_bots (خروج خودکار از بلاک بات‌های بازی در بوت), attach_account`
+
+**بلاک خودکار**: هر ارسالِ مهم با `send_fix` انجام می‌شود (`open_panel`، میو، ماهی، باغچه، زندان، خرید گیفت، بنر فعال‌سازی، انتقال‌ها). اگر تلگرام `USER_IS_BLOCKED` بدهد، اکانت خودش طرف را از بلاک درمی‌آورد (`UnblockRequest`، حداکثر یک بار در ۴۵ ثانیه برای هر هم‌چت، `PERF["unblocked"]`) و همان پیام را دوباره می‌فرستد؛ اگر طرف مقابل اکانت را بلاک کرده باشد (از داخل تلگرام قابل اجبار نیست) با لاگ واضح خطا می‌رود به backoff معمول. در شروع برنامه هم هر اکانت یک بار بی‌صدا لیست بلاک خودش را می‌خواند و بات‌های بازی (`garden_bots`) را از بلاک درمی‌آورد — هیچ چیزی در پنل ندارد، کاملاً خودکار.
 
 ### `src/telegram/proxy.py`
 پروکسی و Xray
@@ -90,9 +92,9 @@ ADMIN_PASSWORD="یک-پسورد-قوی" python app.py
 `_b64d, _truthy, _stream, _uri_parts, _parse_vless, _parse_trojan, _parse_vmess, _parse_ss, _xray_config, parse_proxy_config, _find_xray, _download_xray, _port_open, _die_with_parent, XrayProc, _proxy_tuple, proxy_probe, _reconnect_all, proxy_view, _proxy_boot, _proxy_boot_retry, _valid_api, _api_creds, _load_missing_accounts, _make_user_client, spawn, warn_once`
 
 ### `src/telegram/text_and_buttons.py`
-پردازش متن فارسی و فشردن دکمه‌ها
+پردازش متن فارسی و فشردن دکمه‌ها — **تطبیق هوشمند با متن‌های قدیمی/عوض‌شده‌ی بات**: `squash` / `keepsp` حالا حروف عربی را هم یکسان می‌کنند (أإآٱ→ا، ة→ه، ؤ→و، ئ→ی) و `lru_cache` دارند (مسیر گرم اسکن صندوق). `find_button` پنج‌لایه‌ای است: ۱) برچسب کامل = کلید، ۲) برچسب شامل کلید، ۳) تطبیق کلمه‌به‌کلمه با استم/پیشوند/فازی (`_word_match`, `_close_word`, `_stem`, پسوندهای فارسی «ها/تر/ترین/ام/…»)، ۴) شباهت کل برچسب (`_sim` با difflib و میان‌برهای سریع)، ۵) مترادف‌های شناخته‌شده (`_ALIASES`). لایه‌های فازی هرگز دکمه‌ی بازگشت/بستن را نمی‌زنند (`_is_back`) و هر تطبیق فازی با `PERF["btn_fuzzy"]` / `PERF["btn_alias"]` شمرده و هر ۱۵ دقیقه یک بار در لاگ (`PANEL-TEXT`) ثبت می‌شود — اگر بات برچسب‌ها را عوض کند، ربات بدون هیچ تغییری به کارش ادامه می‌دهد. `parse_lock` حالا بدون کلمه‌ی «قفل» هم (تایمر + «باز میشه» یا 🔒) قفل را می‌فهمد؛ `parse_levelup` «به سطح N رسیدی» را هم می‌فهمد.
 
-`squash, keepsp, flat, _secs, parse_lock, parse_next_ball, parse_mine, parse_level_lock, parse_too_small, parse_levelup, fmt_left, all_buttons, find_button, find_button_exact, day_buttons, _sig, _full, press, PRESS_SILENCE/PRESS_MAX/STABLE_MAX/PRESS_SETTLE, _Clicker, press_hard (صبور: stable/PRESS_MAX)، wait_stable, resolve_chat, get_chat`
+`squash, keepsp, flat, _secs, parse_lock, parse_next_ball, parse_mine, parse_level_lock, parse_too_small, parse_levelup, fmt_left, all_buttons, find_button, find_button_exact (گارد عددی + فازی کلمه‌ای), day_buttons, _sig, _full, press, PRESS_SILENCE/PRESS_MAX/STABLE_MAX/PRESS_SETTLE, _Clicker, press_hard (صبور: stable/PRESS_MAX)، wait_stable, resolve_chat, get_chat, _stem, _sim, _close_word, _word_match, _is_back, _ALIASES`
 
 ### `src/telegram/bot_menu.py`
 پیدا کردن گروه و باز کردن پنل ربات
@@ -149,22 +151,22 @@ ADMIN_PASSWORD="یک-پسورد-قوی" python app.py
 `_gb_start, _gb_press, _gb_is_box_page, parse_snow, snow_note, _gb_presskip, snow_gate, gb_cap_hit, gb_check_shop, _gb_shop, _gb_buy, gb_start_all, gb_sweep, giftbox_one, _gb_shop_flow, giftbox_check, GiftJob, run_giftbox, h_collection, h_giftbox, h_giftbox_reset_cap, h_giftbox_cancel`
 
 ### `src/telegram/account_worker.py`
-کارگر هر اکانت، ورود QR، خروج، خاموش شدن
+کارگر هر اکانت، ورود QR، خروج، خاموش شدن — بعد از لود/ورود هر اکانت `auto_unblock_bots` اجرا می‌شود؛ `shutdown` نشست‌های پنل را هم روی دیسک می‌گذارد (`sessions_flush(force=True)`)
 
-`_safe, _ctx, meow_loop, panel_loop, _jail_recall_job, _guard, worker, start_worker, stop_worker, handle_dead, _cleanup_dead, _render_qr_png, _warm_dialogs, _finish_login, do_logout, _watchdog, _load_account, shutdown`؛ لاگین‌ها `inbox_restore` صدا می‌زنند (بازگشت حافظه‌ی پنل از دیسک) و `worker` در شروع `_jail_recall_job` را می‌فرستد؛ `shutdown` حافظه‌ی پنل را با `inbox_flush(force=True)` روی دیسک می‌نویسد
+`_safe, _ctx, meow_loop, panel_loop, _guard, worker, start_worker, stop_worker, handle_dead, _cleanup_dead, _render_qr_png, _warm_dialogs, _finish_login, do_logout, _watchdog, _load_account, shutdown`
 
 ### `src/telegram/session_converter.py`
 فقط import از sessions_io.py
 
 ### `src/web_panel/frontend_files.py`
-خواندن فایل‌های ظاهر پنل
+خواندن فایل‌های ظاهر پنل + **نسخه‌ی بیلد و ارسال فشرده‌شده از قبل**: `INDEX_GZ` (gzip -9 یک بار در شروع)، `ETAG` (پاسخ ۳۰۴ مجانی)، `PANEL_VER` (هش HTML دقیقِ همین سرور)
 
 `_read`
 
 ### `src/web_panel/auth.py`
-ورود به پنل و ادمین محدود
+ورود به پنل و ادمین محدود — **نشست‌ها ری‌استارت را می‌گذرند**: توکن‌ها در `data/panel_sessions.json` ذخیره می‌شوند (`_load_sessions` در شروع، `sessions_flush` با فاصله‌ی ۲ ثانیه‌ای از فلاشر + بعد از هر ورود/خروج/ابطال + هنگام خاموشی؛ حداکثر ۱۰۰ نشست، دسترسی فایل ۰۶۰۰)؛ بعد از خاموش/روشن شدن سرور، تب‌های باز دوباره صفحه‌ی ورود نمی‌بینند. **رفرش خودکار**: `/api/auth/me` و `/api/auth/login` و هر پینگ SSE (`data: <busver>.<panelver>`) و `/api/status` نسخه‌ی بیلد را می‌دهند؛ تبِ باز نسخه را با `checkVer` مقایسه می‌کند و بعد از ری‌استارت با ظاهرِ جدید، صفحه خودش رفرش می‌شود تا آپدیت‌های ظاهری اعمال شوند. **خروج همیشه جواب می‌دهد**: مسیرهای `/api/auth/login` و `/api/auth/logout` از چک احراز هویت معاف‌اند (کوکی منقضی/بی‌اعتبار هم پاک می‌شود، نه ۴۰۱) و خروج بلافاصله روی دیسک هم ثبت می‌شود. صفحه‌ی پنل از قبل gzip شده و با `ETAG` پاسخ ۳۰۴ می‌دهد (`h_index`)؛ `Cache-Control` ریشه `no-cache` است تا اعتبارسنجی ETag انجام شود.
 
-`client_ip, is_https, check_password, authed, role_of, _scrypt, viewer_hash, check_viewer_password, revoke_viewer_tokens, viewer_sessions, viewer_allowed, ok, okz, fail, body, middleware, h_index, h_font, h_login, h_logout, h_me, h_events, _admin_view, h_admin_get, h_admin_set, h_admin_revoke`
+`client_ip, is_https, check_password, authed, role_of, _scrypt, viewer_hash, check_viewer_password, revoke_viewer_tokens, viewer_sessions, viewer_allowed, ok, okz, fail, body, middleware, h_index, h_font, h_login, h_logout, h_me, h_events, _admin_view, h_admin_get, h_admin_set, h_admin_revoke, _load_sessions, sessions_flush`
 
 ### `src/web_panel/server_stats.py`
 منابع سرور
@@ -172,7 +174,7 @@ ADMIN_PASSWORD="یک-پسورد-قوی" python app.py
 `_rd, _stat_val, mem_stats, _cpu_seconds, cpu_limit_pct, net_totals, _malloc_trim, _malloc_arenas, run_optimize, sys_sampler, sys_view, _gw_view, h_gw_get, h_gw_set, h_system, h_sys_optimize, h_sys_auto`
 
 ### `src/web_panel/accounts_api.py`
-API اکانت‌ها، تنظیمات و عملیات
+API اکانت‌ها، تنظیمات و عملیات — `h_status` حداکثر یک بار در ثانیه ساخته و فشرده می‌شود (`_STATUS_GZ`؛ چند تب/موج پینگ از یک بیلد مشترک استفاده می‌کنند) و `ver` هم در payload است
 
 `known_uids, account_view, h_status, h_candy, h_logs, _need_online, set_chat, do_start, do_run_now, remove_account, h_action, h_bulk, h_settings, h_proxy, h_proxy_test`
 
@@ -229,23 +231,12 @@ API اکانت‌ها، تنظیمات و عملیات
 
 ## پیام‌های دیر و ادیت‌های قدم‌به‌قدم بات (تحمل قاطی‌کردن بات)
 بات بازی بعضی صفحه‌ها را در **چند ادیت پشت‌سرهم** می‌سازد (لیست فروشگاه، برگه‌ی برداشت، «N تا کاشتی»، پلن باغچه) و جوابش گاهی **دیر** می‌رسد یا وقتی می‌رسد که هنوز هیچ منتظری ثبت نشده. پنج مکانیزم این حالت را هندل می‌کنند:
-- **صندوق پیام (`INBOX` در `clients.py`)**: `_dispatch` آخرین نسخه‌ی هر پیام ورودی را برای هر اکانت نگه می‌دارد (ادیت، ورودی قبلی را جایگزین می‌کند). متن‌های ساده ۲ دقیقه (`INBOX_TTL`) و پنل‌های دارای دکمه ۱۵ دقیقه (`INBOX_PANEL_TTL`) زنده می‌مانند؛ سقف ۲۵۰ پیام در هر اکانت (`INBOX_CAP`). `inbox_put` / `inbox_scan` / `_mkey` (کلید محتوا: id + متن + لیبل دکمه‌ها — چون ادیت همان id را دارد). `forget_runtime` صندوق را و ذخیره‌ی دیسکی آن اکانت را هم پاک می‌کند.
+- **صندوق پیام (`INBOX` در `clients.py`)**: `_dispatch` آخرین نسخه‌ی هر پیام ورودی را برای هر اکانت نگه می‌دارد (ادیت، ورودی قبلی را جایگزین می‌کند؛ TTL دو دقیقه؛ حداکثر ۳۰ پیام). `inbox_put` / `inbox_scan` / `_mkey` (کلید محتوا: id + متن + لیبل دکمه‌ها — چون ادیت همان id را دارد). `forget_runtime` صندوق را هم خالی می‌کند.
 - **`Waiter` صندوق‌آگاه**: هر منتظری علاوه بر ایونتِ زنده، صندوق را هم چک می‌کند (`_from_inbox`؛ فقط پیام‌های بعد از تولدِ منتظر، اسکن افزایشی با سریال، بدون تکرار). پس جوابی که در «فاصله‌ی بین دو انتظار» رسیده، درجا کار جاری را ادامه می‌دهد (`PERF["inbox_saved"]`). گام انتظارِ fut با `INBOX_RESCAN` (۰٫۵ ثانیه) سقف دارد تا اسکن صندوق همیشه تازه بماند.
 - **فشار صبور (`press_hard`)**: هر نشانه‌ی حیات بات (هر ادیت پنل، حتی بی‌تغییر) ددلاین سکوت (`timeout`) را جلو می‌اندازد تا سقف مطلق `PRESS_MAX` (۹۰ ثانیه؛ فقط وقتی `stable>0` است) — باتِ کند دنبال می‌شود، باتِ مُرد بعد از `timeout` رها می‌شود (`PERF["press_patient"]`). پارامتر `stable`: بعد از اولین تغییر واقعی، ادیت‌های قدم‌به‌قدم بعدی جذب می‌شوند تا پیام `stable` ثانیه بی‌تغییر بماند = **صفحه‌ی نهایی** برمی‌گردد نه نیمه‌کاره.
 - **`wait_stable` (در `text_and_buttons.py`)**: ادیت‌های پیام را دنبال می‌کند تا `quiet` ثانیه سکوت شود (سقف `STABLE_MAX`)؛ نسخه‌ی نهایی را می‌دهد.
 - **`garden_wait` رویدادکِش**: با `uid` تا `ready` درست شدن + «جایگیری صفحه» ایونت‌محور منتظر می‌ماند (نه poll کور ۰٫۵ ثانیه‌ای)؛ صفحه‌ای که همین حالا ادیت شده با `wait_stable` جا می‌افتد. `garden_step` هم با `press_hard(stable=0.8)` ادیت‌های دومرحله‌ای را دنبال می‌کند. کاشت/برداشت/فروش/فروشگاه و زندان (`jail.py`) همه `uid` می‌دهند.
 - **`_reply_wait` صبورتر**: به‌جای دوباره‌فرستادن، با تأخیر اندازه‌گیری‌شده (`lat_get("panel")`) صبرش را زیاد می‌کند؛ بعد از آخرین تلاش هم یک پنجره‌ی صبورانه‌ی دیگر جوابِ دیر را می‌گیرد (`PERF["late_reply_saved"]`) تا هیچ خرید دوباره‌ای اتفاق نیفتد.
-
-## حافظه‌ی پنل — صفحه‌ی قدیمی هم به‌کار می‌آید (نسخه ۱۳)
-متن/صفحه‌ی پنلی که «گذشت» و کهنه شد، دور ریخته نمی‌شود؛ تا وقتی معتبر است دوباره استفاده می‌شود و جریان‌ها کلیک یا تایپ اضافه نمی‌زنند:
-- **حافظه‌ی بلند**: پنل‌های دارای دکمه ۱۵ دقیقه در صندوق زنده می‌مانند (`INBOX_PANEL_TTL`) حتی وقتی هیچ‌وقت منتظرشان نبودیم؛ متن‌های ساده مثل قبل ۲ دقیقه. سقف حافظه‌ی هر اکانت ۲۵۰ پیام است (`INBOX_CAP`) و قدیمی‌ها فقط وقتی جا تمام شود می‌روند.
-- **ماندگاری روی دیسک**: هر چند ثانیه (فقط وقتی چیزی عوض شده) صفحات پنلی در `data/inbox_cache.json` ذخیره می‌شوند (`inbox_flush`؛ نوشتن اتمی tmp+rename، حداکثر ۴۰ صفحه برای هر اکانت، متن هر صفحه تا ۴۰۰۰ نویسه). موقع لاگین، همان صفحات به‌شکل سبک به حافظه برمی‌گردند (`inbox_restore`) — بعد از ری‌استارت، چیزی که قبل از خاموشی روی صفحه بود دوباره قابل استفاده است. خروج/سشن باطل = پاک شدن صفحه‌های همان اکانت از فایل.
-- **بازاستفاده‌ی هوشمند (`inbox_find`)**: جدیدترین صفحه‌ای که گزاره‌ی جریان را بپذیرد، با سقف سن (`max_age`)، از حافظه برمی‌گردد — مهم نیست کسی منتظرش بود یا نه. اگر `client` داده شده باشد، اول محتوای **زنده‌ی** همان پیام از تلگرام گرفته می‌شود و گزاره روی محتوای فعلی دوباره چک می‌شود؛ حافظه هم با محتوای زنده به‌روز می‌شود (خودترمیمی) — پس کلیک بعدی همیشه روی کیبورد فعلی می‌افتد و صفحه‌ی کهنه هرگز اکشن نمی‌گیرد. صفحات بازسازی‌شده از دیسک (`_StubMsg`) فقط برای خواندن‌اند و اولین استفاده واقعی جایگزین زنده می‌شوند. هر بازاستفاده‌ی صفحه‌ی بالای یک دقیقه شمرده می‌شود (`PERF["inbox_retro"]`).
-- **میان‌بر فروشگاه بذر**: `_garden_buy_once` قبل از زدن «فروشگاه بذر»، لیست فروشگاهِ تا `GARDEN_SHOP_REUSE` (۱۸۰ ثانیه) تازه را از حافظه برمی‌دارد و همان را می‌خواند — اگر صفحه‌ی فروشگاه هنوز همان‌جا باشد، دیگر کلیک و انتظارِ دوباره معنا ندارد (لایستِ کهنه با محتوای زنده چک می‌شود).
-- **میان‌بر زندان**: `_jail_steps` پیش از تایپ دوباره‌ی «زندان میویی»، پنل پرداختِ تا `JAIL_PANEL_REUSE` (۴۵ ثانیه؛ داده‌اش زودگذر است) را از حافظه برمی‌دارد؛ موجودی/جریمه از محتوای زنده خوانده می‌شود.
-- **پنل اصلی بعد از ری‌استارت**: `inbox_restore` صفحه‌های منوی اصلی (باغچه/تقویم) را دوباره در `_PANELS` می‌گذارد؛ پس حتی اولین `open_panel` بعد از ری‌استارت فقط با کلیک پنل را تازه می‌کند، نه با تایپ دستور.
-- **یادآوری زندان (`jail_recall` در `jail.py`)**: اعلام زندانی که وقتی برنامه خاموش بود رسیده ولی دیده نشده، در شروع worker پیدا می‌شود (صفحه‌ی بازسازی‌شده، تا `JAIL_RECALL_MAX`)؛ اگر «مدت حبس» هنوز تمام نشده باشد، `jail_release` با زمانِ باقی‌مانده‌ی حکم خودکار ادامه را راه می‌اندازد (`PERF["jail_recall"]`). راستی‌آزمایی کامل: جواب به پیام خود اکانت + فرستنده بات میویی. اعلامِ تسویه‌شده هرگز برنمی‌گردد: اگر بعد از رسیدن آن اعلام پرداخت موفق شده باشد (`jail_paid_at`) یا یک‌بار یادآوری شده باشد (`jail_recall_at`)، نادیده گرفته می‌شود.
-- **تحمل متن عوض‌شده**: شناختن «صفحه‌ی خرید بذر» دیگر به یک کلمه‌ی ثابت («ریپلای») وابسته نیست — جابجا شدن صفحه کافی است؛ فقط صفحه‌ای که هیچ تغییری نکرده و متنش هم همان نیست، گام شکست‌خورده است (`BuyNoReply` → تلاش دوباره).
 
 
 ## باغچه‌ی بزرگ، دکمه‌ها و اولویت owner
@@ -291,8 +282,16 @@ the watchdog, flusher and garden loops. UI: `/cores` (`web/js/cores.js`).
 - کشور هر شماره: `src/base/phones.py` (کتابخانه‌ی `phonenumbers`)، مسیر `GET /api/phone?n=`.
 
 ## افکت برف و پرچم‌ها
-- برف: `web/js/snow.js` روی یک canvas: سه لایه‌ی عمق، باد با تندباد، لایه‌ی نازک برف روی `.card`/`.stat` که با موس/انگشت می‌ریزد و محو می‌شود. پایین صفحه برف جمع نمی‌شود. دکمه‌ی دانه‌برف روشن/خاموش می‌کند.
+- برف: `web/js/snow.js` روی یک canvas: سه لایه‌ی دانه‌ی در حال بارش، باد با تندباد. **کلاهک‌های سفید روی کارت‌ها حذف شده‌اند** (روی صفحه‌ی تیره مثل خطا/اشکال دیده می‌شدند و CPU می‌گرفتند: هر کارت در هر فریم اندازه‌گیری می‌شد)؛ دیگر هیچ چیز جمع نمی‌شود. دکمه‌ی دانه‌برف روشن/خاموش می‌کند.
 - پرچم‌ها با فونت توکار `MFlags` نمایش داده می‌شوند؛ برای همین CSP در `src/web_panel/auth.py` باید `font-src 'self' data:` داشته باشد.
+
+## نسخه ۱٫۷ — هوشمندسازی، بلاک خودکار و بهینه‌سازی
+- **متن‌های قدیمی/عوض‌شده‌ی بات**: تطبیق پنج‌لایه‌ی دکمه‌ها + مترادف‌ها + یکسان‌سازی حروف عربی + کش `squash` (بخش `src/telegram/text_and_buttons.py`) — اگر بات برچسب‌ها یا جمله‌ها را تغییر بدهد ربات بدون تغییر کد به کار ادامه می‌دهد؛ شمارنده و لاگ برای دیدن اینکه کجا با متن جدید کار شد.
+- **بلاک خودکار** (`send_fix` + `auto_unblock_bots` در `clients.py`): اگر اکانت و باتِ بازی یکدیگر را بلاک کنند، از بلاک در می‌آیند — هم پیش‌گیرانه در شروع برنامه، هم واکنشی روی خطای ارسال؛ هیچ UIی در پنل ندارد.
+- **نشست پنل بعد از ری‌استارت**: توکن‌ها روی دیسک؛ تب‌های باز دیگر صفحه‌ی ورود نمی‌بینند.
+- **رفرش خودکار ظاهر**: نسخه‌ی بیلد در SSE/`me`/`login`/`status`؛ تبِ باز بعد از ری‌استارت با ظاهر جدید خودش رفرش می‌شود.
+- **خروج درست شد**: با کوکی مرده هم ۲۰۰ می‌دهد و پاک می‌شود؛ حذف کوکی با همان صفات set شده؛ حذف روی دیسک بلافاصله ثبت می‌شود.
+- **سرعت**: صفحه‌ی پنل از قبل gzip و با ETag/304؛ `/api/status` حداکثر یک ساخت در ثانیه؛ کش `squash`/`keepsp` برای حلقه‌های داغ تلگرام؛ حذف کلاهک برف (CPU مرورگر).
 
 ## آیکون‌ها
 - آیکون‌های ادمین، COREs، منابع سرور، لاگ و بکاپ با کلاس‌های `mi-guard`, `mi-pins`, `mi-chip`, `mi-trend`, `mi-line`, `mi-disc` (انتهای `web/style.css`) متحرک‌اند.

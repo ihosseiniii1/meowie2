@@ -258,7 +258,13 @@ $('#pwEye').onclick = () => {
 $('#loginForm').addEventListener('submit', async e => {
   e.preventDefault();
   $('#loginErr').textContent = ''; $('#loginBtn').disabled = true;
-  try { const r = await api('/api/auth/login', 'POST', {password: $('#pw').value}); $('#pw').value = ''; showApp(r.role); }
+  try {
+    const r = await api('/api/auth/login', 'POST', {password: $('#pw').value});
+    $('#pw').value = '';
+    if (r.ver && window.__VER && r.ver !== window.__VER){ location.reload(); return; }   /* a newer build is waiting */
+    window.__VER = r.ver;               /* from now on this tab knows which build it runs (auto-reload check) */
+    showApp(r.role);
+  }
   catch(err){
     $('#loginErr').textContent = err.message;
     const f = $('#loginForm');                       /* the card shakes so «wrong password» is felt, not only read */

@@ -9,9 +9,6 @@ JAIL_BACKOFF = (3, 10, 30, 60, 120)     # pauses between two payment attempts of
 JAIL_NO_PANEL = 3               # «زندان میویی» showed no payment panel this many times in a row -> back to work
 JAIL_STEP = 15.0                # a payment button is clicked again and again for this long until the page changes
 JAIL_LOCK_WAIT = 10.0           # paying never waits longer than this for another job to leave the panel
-JAIL_PANEL_REUSE = 45.0         # «حافظه‌ی پنل»: a payment panel this fresh is used again instead of typing the
-                               # command again (the panel is short-lived data: points / fine are on it)
-JAIL_RECALL_MAX = JAIL_TERM + 300   # a notice that arrived while the program was OFF is resumed at most this long
 JAIL: set = set()               # accounts that are in jail right now (all their jobs pause)
 _JAIL_NUDGE: Dict[int, asyncio.Event] = {}      # a new notice / a manual payment wakes the waiting release at once
 _JAIL_PAID: set = set()                         # the success message was seen (e.g. paid by hand)
@@ -97,66 +94,6 @@ async def jail_watch(uid: int, client: TelegramClient, m) -> bool:
     return True
 
 
-async def jail_recall(uid: int, client: TelegramClient) -> None:
-    """«حافظه‌ی پنل» بعد از ری‌استارت: a jail notice / payment panel that arrived while the program was OFF
-    (a restored page in the disk memory) resumes the payment — as long as the sentence cannot be over yet.
-    A LIVE notice is handled by jail_watch as before; this only catches the ones that «passed» unseen."""
-    if uid in JAIL or uid not in ACCOUNTS:
-        return
-
-    def notice_page(m) -> bool:                # sync pred is fine for inbox_find
-        return is_jail_text(ptxt(m))
-
-    m, age = await inbox_find(uid, notice_page, max_age=JAIL_RECALL_MAX, client=client)
-    if m is None:
-        return
-    try:
-        mine = await m.get_reply_message()
-    except Exception:
-        return
-    if mine is None or not getattr(mine, "out", False):     # not a reply to OUR command -> somebody else's jail
-        return
-    try:
-        sender = await m.get_sender()
-    except Exception:
-        sender = None
-    name = str(getattr(sender, "username", "") or "").lower()
-    if sender is None or not getattr(sender, "bot", False) or (name and not name.startswith("meowie")):
-        return
-    text = ptxt(m)
-    term = jail_term(text)
-    if age >= term:                            # the sentence is (almost) over -> nothing to pay
-        evt(uid, "JAIL", f"restored jail notice expired (age {int(age)}s >= term {term}s) -> ignored", logging.DEBUG)
-        return
-    s = ust(uid)                               # settled notices never come back:
-    nt = time.time() - age
-    if float(s.get("jail_paid_at") or 0) > nt:          # the fine was paid AFTER this notice arrived
-        evt(uid, "JAIL", "restored jail notice is already settled (paid later) -> ignored", logging.DEBUG)
-        return
-    if float(s.get("jail_recall_at") or 0) > nt:        # this notice was already recalled once (no repeat)
-        evt(uid, "JAIL", "restored jail notice was already recalled -> ignored", logging.DEBUG)
-        return
-    s["jail_recall_at"] = time.time()
-    ust_save(uid)
-    try:
-        chat = await m.get_chat()
-    except Exception:
-        return
-    seen = _JAIL_SEEN.setdefault(uid, collections.deque(maxlen=50))
-    key = (getattr(m, "chat_id", None), m.id)
-    if key not in seen:
-        seen.append(key)
-    JAIL.add(uid)
-    _JAIL_PAID.discard(uid)
-    _JAIL_NUDGE[uid] = asyncio.Event()
-    PERF["jail_recall"] += 1
-    note(uid, "در زندان · ادامه‌ی پرداخت بعد از ری‌استارت")
-    evt(uid, "JAIL", f"restored jail notice recalled (age {int(age)}s) -> paying the fine")
-    panel = await _full(client, chat, m)
-    t = _JAIL_TASKS[uid] = spawn(jail_release(uid, client, chat, panel, max(60, term - age + 60)), f"jail-{uid}")
-    t.add_done_callback(functools.partial(_jail_done, uid))
-
-
 async def _jail_open(uid: int, client: TelegramClient, chat):
     """Types «زندان میویی» and returns the bot's panel that has «پرداخت جریمه» (None = no such panel)."""
     sid = [0]
@@ -173,7 +110,7 @@ async def _jail_open(uid: int, client: TelegramClient, chat):
 
     w = Waiter(uid, pred, _cid(chat))
     try:
-        sid[0] = (await client.send_message(chat, JAIL_CMD)).id
+        sid[0] = (await send_fix(uid, client, chat, JAIL_CMD)).id
         m = await w.wait(20, poll, guard=1.2, poll_every=4.0)
     finally:
         w.close()
@@ -186,14 +123,6 @@ def _jail_has_pay(msg) -> bool:
 
 async def _jail_steps(uid: int, client: TelegramClient, chat, msg) -> str:
     """One payment attempt on the panel `msg`. -> «paid» · «poor» (not enough points) · «nopanel» · «stuck»"""
-    if not _jail_has_pay(msg):
-        # «حافظه‌ی پنل»: the payment panel of the last attempt may still be live in the memory (the release
-        # retries every few seconds) -> use it instead of typing «زندان میویی» again. It is re-fetched LIVE
-        # and re-checked (points / fine are read from it), so a stale page is never acted on.
-        msg = (await inbox_find(uid, _jail_has_pay, cid=_cid(chat), max_age=JAIL_PANEL_REUSE,
-                                client=client, chat=chat))[0]
-        if msg is not None:
-            evt(uid, "JAIL", "payment panel reused from the panel memory (no re-type)", logging.DEBUG)
     if not _jail_has_pay(msg):
         msg = await _jail_open(uid, client, chat)
     if not _jail_has_pay(msg):
@@ -314,8 +243,6 @@ async def jail_release(uid: int, client: TelegramClient, chat, panel=None, term:
         if paid:
             evt(uid, "JAIL", "fine paid -> free")
             note(uid, "آزاد شد · جریمه پرداخت شد")
-            ust(uid)["jail_paid_at"] = time.time()      # the notice is settled (also survives a restart)
-            ust_save(uid)
         elif time.time() >= end:
             evt(uid, "JAIL", "sentence is over -> free")
             note(uid, "آزاد شد · مدت حبس تمام شد")

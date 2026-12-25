@@ -5,20 +5,22 @@
 # ===========================================================================
 _DIGITS = str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩", "01234567890123456789")
 _TRASH = re.compile(r"[\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufe0f`\s]+")
+_MARKS = re.compile(r"[\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufe0f`*_]")
+# the game bot sometimes «modernises» its texts: Arabic variants, diacritics, unusual ZWNJ ... all
+# handled HERE, so the rest of the code never has to think about it (old AND new texts both match).
+_UNIFY = {ord("أ"): "ا", ord("إ"): "ا", ord("آ"): "ا", ord("ٱ"): "ا", ord("ة"): "ه",
+          ord("ؤ"): "و", ord("ئ"): "ی", ord("٪"): "%", ord("٫"): "."}
 
 
 def squash(text: str) -> str:
     """Matching form: ASCII digits, Persian letters unified, ALL spaces / ZWNJ / marks removed."""
-    t = (text or "").translate(_DIGITS).replace("ي", "ی").replace("ك", "ک")
+    t = ((text or "").translate(_DIGITS).replace("ي", "ی").replace("ك", "ک")).translate(_UNIFY)
     return _TRASH.sub("", t)
-
-
-_MARKS = re.compile(r"[\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufe0f`*_]")
 
 
 def keepsp(text: str) -> str:
     """Like squash, but words and lines stay separated (so the numbers of two lines never glue together)."""
-    t = (text or "").translate(_DIGITS).replace("ي", "ی").replace("ك", "ک")
+    t = ((text or "").translate(_DIGITS).replace("ي", "ی").replace("ك", "ک")).translate(_UNIFY)
     return re.sub(r"[ \t\r\n]+", " ", _MARKS.sub("", t))
 
 
@@ -31,6 +33,11 @@ def flat(text: str) -> str:
 
 _TIMER = r"(\d{1,3}):(\d{2})(?::(\d{2}))?"
 
+# squash / keepsp run on EVERY inbox scan for EVERY remembered message (each waiting job re-checks its
+# inbox every 0.5s) — the cache turns a repeated re-parse of the same panel into one dict lookup.
+squash = functools.lru_cache(maxsize=8192)(squash)
+keepsp = functools.lru_cache(maxsize=8192)(keepsp)
+
 
 def _secs(m: "re.Match") -> int:
     a, b, c = m.group(1), m.group(2), m.group(3)
@@ -40,12 +47,16 @@ def _secs(m: "re.Match") -> int:
 
 
 def parse_lock(text: str) -> Tuple[bool, Optional[int]]:
-    """'در 6 هنوز قفله  ⏳ 19:14:07 دیگه باز میشه' -> (True, 69247)"""
+    """'در 6 هنوز قفله  ⏳ 19:14:07 دیگه باز میشه' -> (True, 69247)
+    Locked pages are also recognised WITHOUT the word «قفل» (a re-worded text): a countdown together
+    with «باز میشه» / a lock emoji still means the same thing."""
     t = squash(text)
-    if "قفل" not in t:
-        return False, None
     m = re.search(_TIMER, t)
-    return True, (_secs(m) if m else None)
+    if "قفل" in t:
+        return True, (_secs(m) if m else None)
+    if m is not None and ("باز" in t and "میشه" in t or "\U0001F512" in (text or "")):
+        return True, _secs(m)          # «… از سطح 6 باز میشه ⏳ 19:14:07» without the word قفل
+    return False, None
 
 
 def parse_next_ball(text: str) -> Optional[int]:
@@ -79,8 +90,9 @@ def parse_too_small(text: str) -> Optional[int]:
 
 
 def parse_levelup(text: str) -> Optional[int]:
-    """'✨ سطحت به `2` ارتقا پیدا کرد 🎉' -> 2"""
-    m = re.search(r"سطح\w{0,3}به(\d+)ارتقا", squash(text))
+    """'✨ سطحت به `2` ارتقا پیدا کرد 🎉' -> 2  (also 'به سطح 2 رسیدی 🎉' after a text change)"""
+    t = squash(text)
+    m = re.search(r"سطح\w{0,3}به(\d+)ارتقا", t) or re.search(r"بهسطح(\d+)رسید", t)
     return int(m.group(1)) if m else None
 
 
@@ -98,6 +110,71 @@ def fmt_left(ts: float) -> str:
 # ===========================================================================
 BACK_WORDS = ("بازگشت", "برگشت", "🔙", "◀", "⬅", "↩", "منو", "بستن", "❌", "✖")
 
+# --- resilience against OUTDATED texts --------------------------------------
+# When the game changes its labels (renames, plurals, emoji, new wording), the bot must STILL work.
+# find_button() therefore matches in tiers: exact -> substring -> word-level fuzzy -> whole-label
+# fuzzy -> known synonyms. Every tier that a bot text change can break is covered, and nothing
+# here needs any panel UI: it happens automatically and is counted/logged.
+_FA_SUF = ("ترین", "هایتان", "هایت", "هایشان", "هایمان", "هایتا", "های", "ها", "تری", "تر", "ام", "ات", "تان", "مان", "تان", "ش")
+_WORD_SPLIT = re.compile(r"[^\w\u06a9\u06cc\u0627-\u06cc]+", re.UNICODE)
+
+_ALIASES = {                            # only tried when EVERY tier of the primary key failed
+    "فروشگاه بذر": ("بذر", "فروشگاه"), "نبرد برفی": ("برف",), "درخت گروه": ("درخت", "آبنبات"),
+    "گیفت باکس": ("گیفت", "جعبه"), "خرید قلاب": ("قلاب",), "استفاده از کرم": ("کرم",),
+    "پرداخت معمولی": ("معمولی",), "پرداخت جریمه": ("جریمه",), "همه کرت": ("کرت",),
+    "برداشت همه": ("برداشت",), "فروش همه": ("فروش",), "همه آبنبات": ("آبنبات",),
+    "آبنبات عصایی": ("آبنبات", "عصایی"), "باغچه میویی": ("باغچه",),
+}
+
+
+def _stem(w: str) -> str:
+    """Strip the common Persian suffixes, so «گلوله‌ها» / «برداشت‌ها» still equal the code's key."""
+    for s in _FA_SUF:
+        if w.endswith(s) and len(w) > len(s) + 2:
+            return _stem(w[: -len(s)])
+    return w
+
+
+def _sim(a: str, b: str) -> float:
+    """0..1 similarity of two squashed strings (cheap short-circuits before the real work)."""
+    if a == b:
+        return 1.0
+    la, lb = len(a), len(b)
+    if not la or not lb or abs(la - lb) > max(la, lb) * 0.6:
+        return 0.0
+    sm = difflib.SequenceMatcher(None, a, b)
+    if sm.real_quick_ratio() < 0.72 or sm.quick_ratio() < 0.72:
+        return 0.0
+    return sm.ratio()
+
+
+def _close_word(a: str, b: str) -> bool:
+    """A key word matches a button word: equal, same stem, shared stem-prefix, or similar enough."""
+    if a == b:
+        return True
+    if min(len(a), len(b)) >= 3 and (a.startswith(b) or b.startswith(a)):
+        return True
+    return _sim(_stem(a), _stem(b)) >= 0.76
+
+
+def _word_match(btn_label: str, key: str) -> bool:
+    """Every meaningful word of `key` (3+ letters) appears in the button label — allowing
+    suffix changes, an added emoji, a re-ordered phrase, one re-worded word."""
+    kw = [w for w in (_WORD_SPLIT.split(key)) if len(w) >= 3]
+    if not kw:
+        return False
+    bw = [w for w in (_WORD_SPLIT.split(btn_label)) if len(w) >= 2]
+    if not bw:
+        return False
+    return all(any(_close_word(k, b) for b in bw) for k in kw)
+
+
+def _is_back(x: str) -> bool:
+    return any(w in x for w in ("بازگشت", "برگشت", "بستن", "منو")) or any(e in x for e in ("🔙", "❌", "✖", "◀", "⬅", "↩"))
+
+
+_FIND_LOG: Dict[str, float] = {}        # key -> last time a fuzzy match for it was logged
+
 
 def all_buttons(msg) -> List[Tuple[int, int, Any]]:
     out = []
@@ -108,17 +185,43 @@ def all_buttons(msg) -> List[Tuple[int, int, Any]]:
 
 
 def find_button(msg, key: str) -> Optional[Tuple[int, int]]:
-    """By the TEXT, never by the position. A button whose whole label is `key` (emoji / punctuation ignored) wins
-    over one that only contains it, so «سبد» or «فروشگاه» never hit a longer button that happens to come first."""
+    """By the TEXT, never by the position — and RESILIENT when the bot's wording changed:
+    1. whole label equals the key (emoji / punctuation ignored)        «سبد» beats «سبد میویی»
+    2. the label contains the key                                      «استفاده از کرم BAIT»
+    3. every word of the key is in the label (stem / fuzzy / plural)   «فروشگاه بذرها», «پرداختِ جریمه»
+    4. whole label is very similar to the key (rename, typo)           «برداشت محصولات» ≈ «برداشت همه»
+    5. a known synonym of the key                                      «جعبه هدیه» for «گیفت باکس»
+    Back/close buttons are never matched by the FUZZY tiers, so a renamed page can never click «بازگشت».
+    """
     k = squash(key)
     btns = [(i, j, squash(getattr(b, "text", ""))) for i, j, b in all_buttons(msg) if not getattr(b, "url", None)]
     bare = re.sub(r"\W", "", k)
-    for i, j, x in btns:
+    for i, j, x in btns:                                # 1 · whole label == key
         if re.sub(r"\W", "", x) == bare:
             return (i, j)
-    for i, j, x in btns:
-        if k in x:
+    for i, j, x in btns:                                # 2 · label contains the key
+        if k and k in x:
             return (i, j)
+    for tier, _kind in ((3, "word"), (4, "fuzzy")):
+        cand = None
+        for i, j, x in btns:                            # 3/4 · fuzzy: never on a back/close button
+            if not x or x in bare or _is_back(x):
+                continue
+            if (tier == 3 and _word_match(x, k)) or (tier == 4 and _sim(x, k) >= 0.74):
+                cand = (i, j, x)
+                break
+        if cand is not None:
+            i, j, x = cand
+            PERF["btn_fuzzy"] += 1
+            if time.time() - _FIND_LOG.get(key, 0) > 900:
+                _FIND_LOG[key] = time.time()
+                evt(0, "PANEL-TEXT", f"دکمه «{key}» با متن جدید «{flat(x)}» پیدا شد (tier {tier})", logging.DEBUG)
+            return (i, j)
+    for alt in _ALIASES.get(key, ()):                   # 5 · known synonyms of the key
+        rc = find_button(msg, alt)
+        if rc is not None:
+            PERF["btn_alias"] += 1
+            return rc
     return None
 
 
@@ -128,10 +231,28 @@ def is_owner(uid: int) -> bool:
 
 
 def find_button_exact(msg, key: str) -> Optional[Tuple[int, int]]:
-    """Like find_button, but «خرید 1» never matches «خرید 10»."""
-    want = re.compile(re.escape(squash(key)) + r"(?!\d)")
+    """Like find_button, but «خرید 1» never matches «خرید 10» — the NUMBER part must stay exact,
+    the words around it may still be fuzzy (a renamed shop keeps working)."""
+    k = squash(key)
+    m_num = re.search(r"\d+", k)
+    want = re.compile(re.escape(k) + r"(?!\d)")
+    for i, j, b in all_buttons(msg):                    # 1 · exact (with the number guard)
+        if getattr(b, "url", None):
+            continue
+        x = squash(getattr(b, "text", ""))
+        if want.search(x):
+            return (i, j)
+    if m_num is None:                                   # no number -> the plain fuzzy tiers are safe
+        return find_button(msg, key)
+    num = m_num.group()                                 # 2 · same number + word-fuzzy around it
     for i, j, b in all_buttons(msg):
-        if not getattr(b, "url", None) and want.search(squash(getattr(b, "text", ""))):
+        if getattr(b, "url", None):
+            continue
+        x = squash(getattr(b, "text", ""))
+        if not x or _is_back(x) or not re.search(r"(?<!\d)" + re.escape(num) + r"(?!\d)", x):
+            continue
+        if _word_match(re.sub(r"\d+", " ", x), re.sub(r"\d+", " ", k)):
+            PERF["btn_fuzzy"] += 1
             return (i, j)
     return None
 

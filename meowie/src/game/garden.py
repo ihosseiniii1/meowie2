@@ -13,8 +13,6 @@ GARDEN_FILL_TRIES = 8         # planting passes per round (several seed types ma
 GARDEN_NUMBER_PRESSES = 60    # safety cap for planting by number buttons
 GARDEN_PREMIUM_OVER = 200_000    # «فقط بذر گرون»: per account (g_premium, OFF by default) -> buy only seeds priced ABOVE this
 GARDEN_SELL_OVER = 50          # basket holds MORE than this -> «سبد» -> «فروش همه»
-GARDEN_SHOP_REUSE = 180.0      # «حافظه‌ی پنل»: a seed-shop page this fresh (memory / disk) is reused INSTEAD of
-                               # clicking «فروشگاه بذر» again — the click would only rebuild the very same list
 
 
 def ptxt(m) -> str:
@@ -292,7 +290,7 @@ async def _reply_wait(uid: int, client: TelegramClient, chat, panel, text: str, 
     w = Waiter(uid, pred, _cid(chat))
     try:
         for n in range(max(1, sends)):
-            sent = await client.send_message(chat, text, reply_to=panel.id)
+            sent = await send_fix(uid, client, chat, text, reply_to=panel.id)
             sids.append(sent.id)
             if n:
                 evt(uid, "GARDEN", f"no answer to «{text}» -> sent again ({n + 1}/{sends})", logging.DEBUG)
@@ -372,21 +370,15 @@ async def _garden_buy_once(uid: int, client: TelegramClient, chat, panel):
     when nothing could be bought (g_at is already set to the next shop visit)."""
     s = ust(uid)
     panel = await garden_to_main(uid, client, chat, panel)
-
+    rc = find_button(panel, "فروشگاه بذر")
+    if rc is None:
+        raise PanelError("دکمه‌ی فروشگاه بذر پیدا نشد")
+    shop, _ = await press_hard(uid, client, chat, panel, rc, timeout=25.0)
     def shop_ready(m) -> bool:                                      # the buttons may arrive after the text
         its = parse_shop(ptxt(m))["items"]
         return bool(its) and seed_button(m, its, 0) is not None
 
-    rc = find_button(panel, "فروشگاه بذر")
-    if rc is None:
-        raise PanelError("دکمه‌ی فروشگاه بذر پیدا نشد")
-    shop, shop_age = await inbox_find(uid, shop_ready, cid=_cid(chat), max_age=GARDEN_SHOP_REUSE,
-                                      client=client, chat=chat)
-    if shop is not None:            # the shop list is already in hand (still live on Telegram) -> no click at all
-        evt(uid, "GARDEN", f"seed shop reused from the panel memory (age {int(shop_age)}s, no click)", logging.DEBUG)
-    else:
-        shop, _ = await press_hard(uid, client, chat, panel, rc, timeout=25.0)
-        shop = await garden_wait(client, chat, shop, shop_ready, 6.0, uid=uid)
+    shop = await garden_wait(client, chat, shop, shop_ready, 6.0, uid=uid)
     info = parse_shop(ptxt(shop))
     items = info["items"]
     if not items or not any(seed_button(shop, items, i) for i in range(len(items))):
@@ -431,10 +423,7 @@ async def _garden_buy_once(uid: int, client: TelegramClient, chat, panel):
 
     idx, it = pick
     detail, alert = await press_hard(uid, client, chat, shop, seed_button(shop, items, idx), timeout=25.0, stable=0.6)
-    # the buy page is recognized by WHAT HAPPENED, not by one fixed word: the panel moved on (page changed) is
-    # enough — even if the bot changed the «ریپلای» wording, the purchase still works; only a panel that did
-    # not change at all (and no wording either) is a failed step (BuyNoReply -> retry opens the shop again).
-    if "ریپلای" not in squash(ptxt(detail)) and _sig(detail) == _sig(shop):
+    if "ریپلای" not in squash(ptxt(detail)):
         raise BuyNoReply(f"صفحه‌ی خرید بذر باز نشد {flat(alert)[:60]}")
     res = await _reply_wait(uid, client, chat, detail, str(qty))
     if res is None:
