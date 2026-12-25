@@ -160,6 +160,19 @@ async def panel_loop(uid: int) -> None:
         await sleep_until(uid, "panel", target)
 
 
+async def _jail_recall_job(uid: int, client: TelegramClient) -> None:
+    """Wrapper: the recall of an old jail notice (restored panel page) must never break the worker."""
+    try:
+        await asyncio.sleep(3.0)               # let the login / dialog warm-up settle first
+        await jail_recall(uid, client)
+    except asyncio.CancelledError:
+        raise
+    except DEAD_ERRORS:
+        raise
+    except Exception as e:
+        evt(uid, "JAIL", f"recall: {type(e).__name__}: {e}", logging.DEBUG)
+
+
 async def _guard(uid: int, name: str, fn) -> None:
     """Supervisor: a bug in one loop is logged and the loop restarts; it never kills the other loop
     and never leaves a zombie that the watchdog would duplicate."""
@@ -177,6 +190,12 @@ async def _guard(uid: int, name: str, fn) -> None:
 
 async def worker(uid: int) -> None:
     evt(uid, "RUN", "started")
+    try:
+        client = ACCOUNTS.get(uid)
+        if client is not None:
+            spawn(_jail_recall_job(uid, client), "jail-recall")   # a notice that arrived while OFF resumes paying
+    except Exception:
+        pass
     try:
         # the garden is run by the global garden_coordinator (batches of 5 accounts), not per account
         await asyncio.gather(_guard(uid, "meow", meow_loop), _guard(uid, "panel", panel_loop), _guard(uid, "fish", fish_loop))
@@ -318,6 +337,7 @@ async def _finish_login(uid: int, client: TelegramClient) -> None:
         return
     ACCOUNTS[uid] = client
     attach_account(uid, client)
+    inbox_restore(uid)                         # panel pages from before the restart are usable again
     save_user_session(uid, client)
     ust(uid)["name"] = me.first_name or ""
     ust(uid)["phone"] = me.phone or ""
@@ -414,6 +434,7 @@ async def _load_account_now(uid: int, sem: asyncio.Semaphore) -> None:
             me = await c.get_me()
             ACCOUNTS[uid] = c
             attach_account(uid, c)
+            inbox_restore(uid)                 # panel pages from before the restart are usable again
             ust(uid)["name"] = me.first_name or ""
             ust(uid)["phone"] = me.phone or ""
             ust_save(uid)
@@ -440,6 +461,7 @@ async def shutdown() -> None:
         save_user_session(u, c)
         ust_save(u)
     flush_states()
+    inbox_flush(force=True)                    # the panel memory survives the restart
     for c in list(ACCOUNTS.values()):
         try:
             await c.disconnect()

@@ -22,6 +22,8 @@ DEFAULTS: Dict[str, Any] = {
     "snow_seen_at": 0.0, # epoch: when the snow count was last read (from ANY page the account saw)
     "snow_at": 0.0,      # epoch: when to throw the next snowball
     "meow_at": 0.0,      # epoch: when to send the next «میو»
+    "jail_paid_at": 0.0, # epoch: the fine was last paid successfully (a notice OLDER than this is settled)
+    "jail_recall_at": 0.0,  # epoch: a restored jail notice was last recalled (never recall the same notice twice)
     "fish_at": 0.0, "fish_n": 0, "fish_on": True, "fish_msg": "", "fish_nohook": 0, "meow_on": True,
     "meow_n": 0,         # successful meows
     "level": 0,          # last known level (from «سطحت به N ارتقا پیدا کرد»)
@@ -137,7 +139,8 @@ def bus_bump() -> None:
 # ---- perf: how fast the bot answers (EWMA) + how many sends / clicks were made, retried or saved ----
 _LAT: Dict[str, float] = {}
 PERF = {"cmd_sent": 0, "cmd_retyped": 0, "cmd_late_saved": 0, "clicks": 0, "clicks_held": 0,
-        "gb_skip_snow": 0, "gb_skip_cap": 0, "inbox_saved": 0, "press_patient": 0, "late_reply_saved": 0}
+        "gb_skip_snow": 0, "gb_skip_cap": 0, "inbox_saved": 0, "press_patient": 0, "late_reply_saved": 0,
+        "inbox_retro": 0, "jail_recall": 0}
 
 
 def lat_note(kind: str, secs: float) -> None:
@@ -181,6 +184,10 @@ async def _flusher() -> None:
         await asyncio.sleep(2.0)
         if _DIRTY:
             flush_states()
+        try:
+            inbox_flush()                          # the panel pages of the memory go to the disk here too
+        except Exception:
+            pass
 
 
 def note(uid: int, text: str) -> None:
