@@ -82,7 +82,7 @@ ADMIN_PASSWORD="یک-پسورد-قوی" python app.py
 ### `src/telegram/clients.py`
 سشن‌ها، کلاینت‌ها و انتظار برای جواب ربات
 
-`user_session_file, save_user_session, load_user_session, drop_user_session, list_stored_users, Runtime, ulock, forget_runtime, plock, _ev, garden_evt, wake, sleep_until, _cid, Waiter, attach_account`
+`user_session_file, save_user_session, load_user_session, drop_user_session, list_stored_users, Runtime, ulock, forget_runtime, plock, _ev, garden_evt, wake, sleep_until, INBOX, inbox_put, inbox_scan, _mkey, Waiter (صندوق‌آگاه: born/_upto/_seen/_from_inbox), _cid, attach_account`
 
 ### `src/telegram/proxy.py`
 پروکسی و Xray
@@ -92,7 +92,7 @@ ADMIN_PASSWORD="یک-پسورد-قوی" python app.py
 ### `src/telegram/text_and_buttons.py`
 پردازش متن فارسی و فشردن دکمه‌ها
 
-`squash, keepsp, flat, _secs, parse_lock, parse_next_ball, parse_mine, parse_level_lock, parse_too_small, parse_levelup, fmt_left, all_buttons, find_button, find_button_exact, day_buttons, _sig, _full, press, _Clicker, press_hard, resolve_chat, get_chat`
+`squash, keepsp, flat, _secs, parse_lock, parse_next_ball, parse_mine, parse_level_lock, parse_too_small, parse_levelup, fmt_left, all_buttons, find_button, find_button_exact, day_buttons, _sig, _full, press, PRESS_SILENCE/PRESS_MAX/STABLE_MAX/PRESS_SETTLE, _Clicker, press_hard (صبور: stable/PRESS_MAX)، wait_stable, resolve_chat, get_chat`
 
 ### `src/telegram/bot_menu.py`
 پیدا کردن گروه و باز کردن پنل ربات
@@ -125,6 +125,8 @@ ADMIN_PASSWORD="یک-پسورد-قوی" python app.py
 صفحه‌ی RANKING (فقط اکانت Owner): «کریسمس میویی → برترین ها → دونه برف / آبنبات / گروه ها». تغییر برف → تب برف؛ تغییر آبنبات (خرید یا اهدا) → آبنبات و گروه‌ها (در `panel_loop` بعد از درخت گروه)؛ هر `RANK_FULL` (۱۵ دقیقه) هر سه؛ حداقل فاصله ۶۰ ثانیه. هدف = رتبه‌ی بلافاصله بالاتر (بیرون از ۱۰ تا: رتبه ۱۰). زیر آن «مقدار لازم در روز» برای رسیدن در ۱ / ۳ / ۷ روز (`daily`: اختلاف تقسیم بر روز + رشد روزانه‌ی هدف `rival` وقتی معلوم شد). تخمین زمان بعد از ۱ ساعت داده، از سرعت بسته شدن فاصله در ۶ ساعت اخیر. گروه خودی = گروهی هم‌نام گروه اصلی. داده: `data/ranking.json`. API: `GET/POST /api/ranking`؛ ظاهر: `web/js/ranking.js` و بلوک `/* RANKING */` انتهای `style.css` (سه ستون در دسکتاپ، تب در عرض زیر 1100px؛ نوار «آبنباتی» پیشرفت تا رتبه‌ی بالاتر). آیکون‌ها در `index.html`: `i-candy`, `i-candy-bow`, `i-candy-cross`, `i-flake`.
 
 `rank_db, rank_save, parse_rank_people, parse_rank_groups, rank_parse, rank_record, rank_stats, rank_want, rank_next, rank_job, h_ranking, h_ranking_now`
+
+**UI v3:** دسکتاپ: نوار بالا + داک پایین (منوی کناری حذف شد)؛ انیمیشن‌ها در `web/js/ui.js`؛ ظاهر در بلوک `UI v3` انتهای `style.css`؛ با «کاهش حرکت» سیستم خاموش می‌شوند.
 
 صفحه‌ی «تقویم» یک جدول کلی برای همه‌ی اکانت‌ها نشان می‌دهد (`renderCalendar`).
 
@@ -227,9 +229,19 @@ API اکانت‌ها، تنظیمات و عملیات
 - قطعی اتصال خطای کار حساب نمی‌شود (هر ۱۰ ثانیه دوباره). `_watchdog` اکانت‌ها را موازی و با timeout وصل می‌کند (`_reconnect`) و هر ۱۲۰ ثانیه اکانت‌های لودنشده را دوباره لود می‌کند (`_load_account`, `_load_account_now`).
 - گروه باغچه نمی‌تواند گروه اصلی شود (`.active`، پنل، و هر بار خواندن گروه اصلی در `get_chat`؛ تشخیص با `is_garden_group`: آیدی یا اسم). اگر قبلاً اشتباه ذخیره شده باشد، با گروه تنظیمات جایگزین می‌شود و اگر نشد هیچ پیامی فرستاده نمی‌شود. بازیابی گروه، گروه زیر حداقل عضو را «آماده» نمی‌کند؛ خطای موقت هم باعث ساخت گروه تازه به‌جای گروه موجود نمی‌شود.
 
+## پیام‌های دیر و ادیت‌های قدم‌به‌قدم بات (تحمل قاطی‌کردن بات)
+بات بازی بعضی صفحه‌ها را در **چند ادیت پشت‌سرهم** می‌سازد (لیست فروشگاه، برگه‌ی برداشت، «N تا کاشتی»، پلن باغچه) و جوابش گاهی **دیر** می‌رسد یا وقتی می‌رسد که هنوز هیچ منتظری ثبت نشده. پنج مکانیزم این حالت را هندل می‌کنند:
+- **صندوق پیام (`INBOX` در `clients.py`)**: `_dispatch` آخرین نسخه‌ی هر پیام ورودی را برای هر اکانت نگه می‌دارد (ادیت، ورودی قبلی را جایگزین می‌کند؛ TTL دو دقیقه؛ حداکثر ۳۰ پیام). `inbox_put` / `inbox_scan` / `_mkey` (کلید محتوا: id + متن + لیبل دکمه‌ها — چون ادیت همان id را دارد). `forget_runtime` صندوق را هم خالی می‌کند.
+- **`Waiter` صندوق‌آگاه**: هر منتظری علاوه بر ایونتِ زنده، صندوق را هم چک می‌کند (`_from_inbox`؛ فقط پیام‌های بعد از تولدِ منتظر، اسکن افزایشی با سریال، بدون تکرار). پس جوابی که در «فاصله‌ی بین دو انتظار» رسیده، درجا کار جاری را ادامه می‌دهد (`PERF["inbox_saved"]`). گام انتظارِ fut با `INBOX_RESCAN` (۰٫۵ ثانیه) سقف دارد تا اسکن صندوق همیشه تازه بماند.
+- **فشار صبور (`press_hard`)**: هر نشانه‌ی حیات بات (هر ادیت پنل، حتی بی‌تغییر) ددلاین سکوت (`timeout`) را جلو می‌اندازد تا سقف مطلق `PRESS_MAX` (۹۰ ثانیه؛ فقط وقتی `stable>0` است) — باتِ کند دنبال می‌شود، باتِ مُرد بعد از `timeout` رها می‌شود (`PERF["press_patient"]`). پارامتر `stable`: بعد از اولین تغییر واقعی، ادیت‌های قدم‌به‌قدم بعدی جذب می‌شوند تا پیام `stable` ثانیه بی‌تغییر بماند = **صفحه‌ی نهایی** برمی‌گردد نه نیمه‌کاره.
+- **`wait_stable` (در `text_and_buttons.py`)**: ادیت‌های پیام را دنبال می‌کند تا `quiet` ثانیه سکوت شود (سقف `STABLE_MAX`)؛ نسخه‌ی نهایی را می‌دهد.
+- **`garden_wait` رویدادکِش**: با `uid` تا `ready` درست شدن + «جایگیری صفحه» ایونت‌محور منتظر می‌ماند (نه poll کور ۰٫۵ ثانیه‌ای)؛ صفحه‌ای که همین حالا ادیت شده با `wait_stable` جا می‌افتد. `garden_step` هم با `press_hard(stable=0.8)` ادیت‌های دومرحله‌ای را دنبال می‌کند. کاشت/برداشت/فروش/فروشگاه و زندان (`jail.py`) همه `uid` می‌دهند.
+- **`_reply_wait` صبورتر**: به‌جای دوباره‌فرستادن، با تأخیر اندازه‌گیری‌شده (`lat_get("panel")`) صبرش را زیاد می‌کند؛ بعد از آخرین تلاش هم یک پنجره‌ی صبورانه‌ی دیگر جوابِ دیر را می‌گیرد (`PERF["late_reply_saved"]`) تا هیچ خرید دوباره‌ای اتفاق نیفتد.
+
+
 ## باغچه‌ی بزرگ، دکمه‌ها و اولویت owner
 - دکمه‌ها با **متن** پیدا می‌شوند نه جا: `find_button` (اول برچسب دقیق)، `seed_button` (نام بذر → شماره → جا)، `garden_to_main` با `_back_button`.
-- `garden_wait`: تا کامل شدن صفحه‌ای که ربات مرحله‌ای ادیت می‌کند صبر می‌کند.
+- `garden_wait(client, chat, view, ready, seconds, uid, quiet)`: رویدادکش؛ تا کامل شدن صفحه‌ای که ربات مرحله‌ای ادیت می‌کند صبر می‌کند (ادیت‌ها را با `wait_stable` دنبال می‌کند تا صفحه‌ی نهایی خوانده شود، نه صفحه‌ی نیمه‌کاره).
 - کاشت تا پر شدن همه‌ی کرت‌ها تکرار می‌شود (`GARDEN_FILL_TRIES`)؛ تعداد خرید: همه‌ی موجودی فروشگاه («مونده»)، محدود به امتیاز. ترتیب خرید: بذر ۱ تا ۵ (`GARDEN_SEED_PREF`)؛ بعدی وقتی خریده می‌شود که قبلی تمام شده و هنوز کرت خالی است.
 - «فقط بذر بالای 200k» (`g_premium`، هر اکانت جدا، پیش‌فرض خاموش؛ از پروفایل یا صفحه‌ی «باغچه میویی»): فقط قیمت بیشتر از `GARDEN_PREMIUM_OVER`، گرون‌ترین اول (`seed_order`)؛ اگر نبود تا تازه شدن فروشگاه صبر می‌کند. بذرهای موجود همچنان کاشته می‌شوند. عملیات: `gprem-on/off/toggle`.
 - `is_owner` (در `text_and_buttons.py`): اکانت owner در صف میو، `xmas_lane`، باغچه، گیفت و اتصال اولیه منتظر نمی‌ماند.

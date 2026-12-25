@@ -53,6 +53,7 @@ WORKERS: Dict[int, asyncio.Task] = {}        # automation task per account
 _CHAT: Dict[int, Any] = {}                   # resolved target group entity per account
 _WARNED: Dict[Tuple[int, str], float] = {}
 WAIT: Dict[int, List["Waiter"]] = {}         # live waiters per account (fed by the event listener)
+INBOX: Dict[int, collections.deque] = {}     # آخرین پیام‌های رسیده‌ی هر اکانت: جوابِ دیرِ بات گم نمی‌شود
 WAKE: Dict[int, Dict[str, asyncio.Event]] = {}
 PLOCKS: Dict[int, asyncio.Lock] = {}         # one panel flow at a time per account
 ULOCKS: Dict[int, asyncio.Lock] = {}         # control-bot actions of one user are serialized
@@ -69,7 +70,7 @@ def ulock(uid: int) -> asyncio.Lock:
 
 def forget_runtime(uid: int) -> None:
     """Drop every per-account runtime object (logout / dead session) so nothing leaks."""
-    for d in (WAIT, WAKE, PLOCKS):
+    for d in (WAIT, WAKE, PLOCKS, INBOX):
         d.pop(uid, None)
     for d in (_WARNED, _FAILS):
         for k in [k for k in d if k[0] == uid]:
@@ -116,6 +117,66 @@ async def sleep_until(uid: int, name: str, ts: float, cap: float = 30.0) -> None
     e.clear()
 
 
+INBOX_TTL = 120.0            # a remembered message stays useful for this long
+INBOX_RESCAN = 0.5           # a waiting waiter re-checks the inbox at most this often (the scan is incremental = cheap)
+_INBOX_SEQ = itertools.count(1)
+
+
+def _mkey(m) -> tuple:
+    """Cheap identity of a message CONTENT. An EDIT of the same message id is a NEW message for the waiters,
+    so the key is (id, text, button labels) — raw, no squash (the expensive matching is the pred's job)."""
+    try:
+        txt = getattr(m, "raw_text", None) or getattr(m, "text", None) or ""
+        btns = tuple(getattr(b, "text", "") or "" for row in (getattr(m, "buttons", None) or ()) for b in row)
+        return (getattr(m, "id", None), txt, btns)
+    except Exception:
+        return (getattr(m, "id", None),)
+
+
+def inbox_put(uid: int, m, cid: Optional[int]) -> None:
+    """Remember the latest version of EVERY incoming message (an EDIT replaces the old entry).
+    An answer that lands while nobody is waiting is kept here, so a waiter that starts later finds it
+    at once (PERF inbox_saved) instead of the flow clicking / typing the same thing again."""
+    try:
+        if getattr(m, "out", False):
+            return
+        mid = getattr(m, "id", None)
+        if mid is None:
+            return
+        d = INBOX.setdefault(uid, collections.deque(maxlen=30))
+        now = time.time()
+        for old in list(d):                    # same chat + message id -> only the FRESHEST edit is kept
+            if old[1] == cid and old[2] == mid:
+                d.remove(old)
+        d.append((now, cid, mid, m, next(_INBOX_SEQ)))
+        while d and now - d[0][0] > INBOX_TTL:
+            d.popleft()
+    except Exception:
+        pass
+
+
+async def inbox_scan(uid: int, pred, cid: Optional[int] = None, since: float = 0.0,
+                     upto: int = 0, seen: Optional[set] = None):
+    """Newest-first through the remembered messages that arrived after `since` (the serial `upto` and the
+    already-consumed message ids `seen` are skipped).  -> (message, newest_serial_examined)"""
+    d = INBOX.get(uid)
+    if not d:
+        return None, upto
+    top, seen = upto, (seen or set())
+    for ts, ecid, mid, m, sn in reversed(d):
+        if sn <= top or ts < since or _mkey(m) in seen:
+            continue
+        top = sn
+        if cid is not None and ecid is not None and cid != ecid:
+            continue
+        try:
+            if await pred(m):
+                return m, sn
+        except Exception as e:
+            evt(uid, "INBOX", f"pred {type(e).__name__}: {e}", logging.DEBUG)
+    return None, top
+
+
 def _cid(chat) -> Optional[int]:
     try:
         return utils.get_peer_id(chat)
@@ -125,12 +186,18 @@ def _cid(chat) -> Optional[int]:
 
 class Waiter:
     """Registered BEFORE the action (send / click) and resolved by the account's event listener the
-    moment a matching message arrives -> zero idle time. `poll` is only a slow safety net."""
-    __slots__ = ("uid", "pred", "cid", "fut")
+    moment a matching message arrives -> zero idle time. `poll` is only a slow safety net.
+    On top of the live events every waiter also checks the account's INBOX: an answer that arrived LATE
+    (while nobody was waiting, or in the gap between two wait() calls) resolves the waiter AT ONCE, so a
+    slow / confused bot never makes the flow click or type the same thing a second time."""
+    __slots__ = ("uid", "pred", "cid", "fut", "born", "_upto", "_seen")
 
     def __init__(self, uid: int, pred, cid: Optional[int] = None):
         self.uid, self.pred, self.cid = uid, pred, cid
         self.fut: asyncio.Future = asyncio.get_running_loop().create_future()
+        self.born = time.time()               # only messages that arrive AFTER this moment count
+        self._upto = 0                        # newest inbox serial already examined
+        self._seen: set = set()               # message ids this waiter has already consumed
         WAIT.setdefault(uid, []).append(self)
 
     def reset(self) -> None:
@@ -141,6 +208,15 @@ class Waiter:
             WAIT.get(self.uid, []).remove(self)
         except ValueError:
             pass
+
+    async def _from_inbox(self):
+        """The newest remembered message that arrived after this waiter was born and `pred` accepts."""
+        m, sn = await inbox_scan(self.uid, self.pred, self.cid, self.born, self._upto, self._seen)
+        if m is not None:
+            self._upto = sn
+            self._seen.add(_mkey(m))
+            PERF["inbox_saved"] += 1
+        return m
 
     async def _poll(self, poll):
         try:
@@ -172,10 +248,15 @@ class Waiter:
                         PERF["cmd_late_saved"] += 1
                         return r
                 return None
+            r = await self._from_inbox()             # a late answer that landed in a gap resolves at once
+            if r is not None:
+                return r
             step = guard if (first and guard) else poll_every
             first = False
             try:
-                return await asyncio.wait_for(asyncio.shield(self.fut), min(step, left))
+                got = await asyncio.wait_for(asyncio.shield(self.fut), min(step, left, INBOX_RESCAN))
+                self._seen.add(_mkey(got))
+                return got
             except asyncio.TimeoutError:
                 if poll is not None:
                     r = await self._poll(poll)
@@ -229,12 +310,13 @@ def attach_account(uid: int, client: TelegramClient) -> None:
                 return
         except Exception as e:
             evt(uid, "JAIL", f"{type(e).__name__}: {e}", logging.WARNING)
-        lst = WAIT.get(uid)
-        if not lst:                                   # nobody is waiting -> zero work per message
-            return
         m = event.message
         cid = getattr(event, "chat_id", None)
         if cid is not None and _foreign_garden(uid, cid):   # member only: other accounts' garden groups never wake a waiter
+            return
+        inbox_put(uid, m, cid)                        # the answer is remembered even when nobody is waiting YET
+        lst = WAIT.get(uid)
+        if not lst:                                   # nobody is waiting -> nothing else to feed
             return
         for w in tuple(lst):
             if w.fut.done() or (w.cid is not None and cid is not None and w.cid != cid):

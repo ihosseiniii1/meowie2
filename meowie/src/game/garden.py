@@ -111,12 +111,53 @@ async def wait_buttons(uid: int, client: TelegramClient, chat, msg, timeout: flo
     return (await _full(client, chat, got)) if got is not None else msg
 
 
-async def garden_wait(client: TelegramClient, chat, view, ready, seconds: float = 10.0):
-    """A big garden is edited in several steps: keep re-reading the message until the page we need is really there."""
+async def garden_wait(client: TelegramClient, chat, view, ready, seconds: float = 10.0,
+                      uid: Optional[int] = None, quiet: float = 0.5):
+    """A big garden page is edited in SEVERAL steps: follow the edits (event-driven when `uid` is given, with a
+    slow poll as the safety net) until `ready` is true AND the page has stopped changing — the FINAL page is
+    read, never a half-rendered one (the list/buttons that arrive piece by piece are waited for)."""
     end = time.time() + seconds
+    mid = getattr(view, "id", None)
+    changed = False
     while not ready(view) and time.time() < end:
-        await asyncio.sleep(0.5)
-        view = (await client.get_messages(chat, ids=view.id)) or view
+        m = None
+        if uid is not None and mid is not None:
+            last_sig = _sig(view)
+
+            async def _same_id(x, _mid=mid) -> bool:
+                return getattr(x, "id", None) == _mid
+
+            async def _poll():
+                mm = await client.get_messages(chat, ids=mid)
+                return mm if (mm is not None and _sig(mm) != last_sig) else None
+
+            w = Waiter(uid, _same_id, _cid(chat))
+            try:
+                m = await w.wait(max(0.05, end - time.time()), _poll, poll_every=3.0)
+            finally:
+                w.close()
+        else:
+            await asyncio.sleep(0.5)
+            try:
+                m = await client.get_messages(chat, ids=mid)
+            except DEAD_ERRORS:
+                raise
+            except Exception:
+                m = None
+        if m is None:
+            continue
+        m = await _full(client, chat, m)
+        if _sig(m) != _sig(view):
+            view, changed = m, True
+    if uid is not None and mid is not None:
+        ed = getattr(view, "edit_date", None)
+        recent = False
+        try:
+            recent = ed is not None and (time.time() - ed.timestamp()) < 2.5
+        except Exception:
+            recent = False
+        if changed or recent:                      # the page was JUST touched -> let the rest of it land
+            view = await wait_stable(uid, client, chat, view, quiet, STABLE_MAX)
     return view
 
 
@@ -139,14 +180,12 @@ async def garden_to_main(uid: int, client: TelegramClient, chat, msg):
 
 async def garden_step(uid: int, client: TelegramClient, chat, msg, rc, expect: str):
     """Click, then make sure the NEXT page really arrived (the bot sometimes edits in two steps):
-    returns the moment the button `expect` is there, re-reading the message for up to ~6s if it is not."""
-    view, alert = await press_hard(uid, client, chat, msg, rc, timeout=25.0)
-    for _ in range(20):
+    returns the moment the button `expect` is there — the step-edits are followed (stable wait), no blind polling."""
+    view, alert = await press_hard(uid, client, chat, msg, rc, timeout=25.0, stable=0.8)
+    for _ in range(3):
         if find_button(view, expect) is not None or "قفل" in squash(alert):
             break
-        await asyncio.sleep(0.5)
-        fresh = await client.get_messages(chat, ids=msg.id)
-        view = fresh or view
+        view = await garden_wait(client, chat, view, lambda m: find_button(m, expect) is not None, 6.0, uid=uid)
     return view, alert
 
 
@@ -161,14 +200,14 @@ async def garden_harvest(uid: int, client: TelegramClient, chat, panel):
         if rc is None:
             raise PanelError("دکمه‌ی برداشت پیدا نشد")
         view, _ = await press_hard(uid, client, chat, panel, rc, timeout=25.0)
-        view = await garden_wait(client, chat, view, harvest_page, 6.0)
+        view = await garden_wait(client, chat, view, harvest_page, 6.0, uid=uid)
     rc2 = find_button(view, "برداشت همه")
     if rc2 is None:
         if not harvest_page(view):
             raise PanelError("نه دکمه‌ی «برداشت همه» پیدا شد نه دکمه‌ی عددی")
         rc2 = _number_buttons(view)[0][0]
-    after, alert = await press_hard(uid, client, chat, view, rc2, timeout=25.0)
-    after = await garden_wait(client, chat, after, lambda m: "برداشتکردی" in squash(ptxt(m)))
+    after, alert = await press_hard(uid, client, chat, view, rc2, timeout=25.0, stable=0.8)   # the receipt is built piece by piece
+    after = await garden_wait(client, chat, after, lambda m: "برداشتکردی" in squash(ptxt(m)), 10.0, uid=uid)
     txt = ptxt(after)
     if "برداشتکردی" in squash(txt):
         mv = re.search(r"ارزش:?([\d,٬]+)", squash(txt))
@@ -200,9 +239,9 @@ async def garden_sell(uid: int, client: TelegramClient, chat, panel):
             if not nums:
                 raise PanelError("نه دکمه‌ی «فروش همه» پیدا شد نه دکمه‌ی عددی")
             rc2 = nums[0][0]                                    # the biggest number
-        after, alert = await press_hard(uid, client, chat, view, rc2, timeout=25.0)
+        after, alert = await press_hard(uid, client, chat, view, rc2, timeout=25.0, stable=0.6)
         if "فروختی" not in squash(ptxt(after)) and find_button(after, "فروش همه") is not None:
-            after, alert = await press_hard(uid, client, chat, after, find_button(after, "فروش همه"), timeout=25.0)
+            after, alert = await press_hard(uid, client, chat, after, find_button(after, "فروش همه"), timeout=25.0, stable=0.6)
         if "فروختی" in squash(ptxt(after)):
             note(uid, f"garden sold {count} crops")
             evt(uid, "GARDEN", f"sold basket ({count})")
@@ -216,11 +255,14 @@ async def garden_sell(uid: int, client: TelegramClient, chat, panel):
 
 async def _reply_wait(uid: int, client: TelegramClient, chat, panel, text: str, wait: float = 5.0, sends: int = 6):
     """Reply to the bot's panel with `text` and return what the bot answers (panel edit OR a reply message).
-    If the bot is silent for `wait` seconds the same text is sent again (up to `sends` times). A late answer to
-    ANY of the sent messages is accepted, so a slow bot never causes a double purchase."""
+    If the bot is silent for `wait` seconds the same text is sent again (up to `sends` times) — a slow bot gets
+    MORE patience instead of another send (scaled by the measured latency). A late answer to ANY of the sent
+    messages is accepted, even one that lands AFTER the last retry (one extra patient window at the end), so a
+    slow bot never causes a double purchase."""
     assert_may_send(uid, chat, _garden_scope(uid))      # (only the garden uses this) -> the place the garden setting says
     before = _sig(panel)
     sids: List[int] = []
+    scale = min(3.0, max(1.0, 2.0 * lat_get("panel") / 5.0))    # measured bot speed -> patience, not double sends
 
     async def pred(m) -> bool:
         if getattr(m, "out", False):
@@ -252,7 +294,7 @@ async def _reply_wait(uid: int, client: TelegramClient, chat, panel, text: str, 
             sids.append(sent.id)
             if n:
                 evt(uid, "GARDEN", f"no answer to «{text}» -> sent again ({n + 1}/{sends})", logging.DEBUG)
-            end = time.time() + wait
+            end = time.time() + wait * scale
             while True:
                 left = end - time.time()
                 if left <= 0:
@@ -265,6 +307,19 @@ async def _reply_wait(uid: int, client: TelegramClient, chat, panel, text: str, 
                     w.reset()
                     continue
                 return got
+        # PATIENT END: even after the last resend the late answer gets one more quiet window — it is never lost
+        end2 = time.time() + max(4.0, wait * scale)
+        while time.time() < end2:
+            got = await w.wait(max(0.05, end2 - time.time()), poll, poll_every=3.0)
+            if got is None:
+                break
+            got = await _full(client, chat, got)
+            if got.id == panel.id and _sig(got) == before:
+                w.reset()
+                continue
+            PERF["late_reply_saved"] += 1
+            evt(uid, "GARDEN", "the late answer arrived after the last retry -> used it", logging.DEBUG)
+            return got
     finally:
         w.close()
     return None
@@ -323,7 +378,7 @@ async def _garden_buy_once(uid: int, client: TelegramClient, chat, panel):
         its = parse_shop(ptxt(m))["items"]
         return bool(its) and seed_button(m, its, 0) is not None
 
-    shop = await garden_wait(client, chat, shop, shop_ready, 6.0)
+    shop = await garden_wait(client, chat, shop, shop_ready, 6.0, uid=uid)
     info = parse_shop(ptxt(shop))
     items = info["items"]
     if not items or not any(seed_button(shop, items, i) for i in range(len(items))):
@@ -367,7 +422,7 @@ async def _garden_buy_once(uid: int, client: TelegramClient, chat, panel):
         return None
 
     idx, it = pick
-    detail, alert = await press_hard(uid, client, chat, shop, seed_button(shop, items, idx), timeout=25.0)
+    detail, alert = await press_hard(uid, client, chat, shop, seed_button(shop, items, idx), timeout=25.0, stable=0.6)
     if "ریپلای" not in squash(ptxt(detail)):
         raise BuyNoReply(f"صفحه‌ی خرید بذر باز نشد {flat(alert)[:60]}")
     res = await _reply_wait(uid, client, chat, detail, str(qty))
@@ -412,7 +467,7 @@ async def garden_plant_numbers(uid: int, client: TelegramClient, chat, view):
             break
         tried.add(todo[0])
         before = _sig(view)
-        after, alert = await press_hard(uid, client, chat, view, todo[0][0], timeout=25.0, stop_on_alert=True)
+        after, alert = await press_hard(uid, client, chat, view, todo[0][0], timeout=25.0, stop_on_alert=True, stable=0.6)
         said = (ptxt(after) if _sig(after) != before else "") + "\n" + (alert or "")
         if "کاشتی" in squash(said):
             n, t = parse_planted(said)
@@ -432,15 +487,15 @@ async def garden_plant(uid: int, client: TelegramClient, chat, panel):
     if rc is None:
         raise PanelError("دکمه‌ی کاشتن پیدا نشد")
     view, _ = await press_hard(uid, client, chat, panel, rc, timeout=25.0)
-    view = await garden_wait(client, chat, view, _seed_buttons, 6.0)   # seed rows may arrive late
+    view = await garden_wait(client, chat, view, _seed_buttons, 6.0, uid=uid)   # seed rows may arrive late
     seeds = _seed_buttons(view)
     if not seeds:
         return None
     free = parse_garden(ptxt(panel))["free"] or 0
     good = [x for x in seeds if x[1] >= max(1, free)]
     seed_rc = (good or [max(seeds, key=lambda x: x[1])])[0][0]
-    view2, _ = await press_hard(uid, client, chat, view, seed_rc, timeout=25.0)
-    view2 = await garden_wait(client, chat, view2, lambda m: find_button(m, "همه کرت") is not None or "کاشتی" in squash(ptxt(m)), 4.0)
+    view2, _ = await press_hard(uid, client, chat, view, seed_rc, timeout=25.0, stable=0.6)
+    view2 = await garden_wait(client, chat, view2, lambda m: find_button(m, "همه کرت") is not None or "کاشتی" in squash(ptxt(m)), 4.0, uid=uid)
     if "کاشتی" in squash(ptxt(view2)):                          # planted right away (e.g. one seed left)
         n, secs = parse_planted(ptxt(view2))
         return n or 1, secs
@@ -449,8 +504,8 @@ async def garden_plant(uid: int, client: TelegramClient, chat, panel):
         if _number_buttons(view2):                              # only numbers there -> plant with them
             return await garden_plant_numbers(uid, client, chat, view2)
         raise PanelError("نه دکمه‌ی «همه کرت» پیدا شد نه دکمه‌ی عددی")
-    done, alert = await press_hard(uid, client, chat, view2, rc3, timeout=25.0)
-    done = await garden_wait(client, chat, done, lambda m: parse_planted(ptxt(m))[0] is not None)
+    done, alert = await press_hard(uid, client, chat, view2, rc3, timeout=25.0, stable=0.8)   # «N تا کاشتی» lands in steps
+    done = await garden_wait(client, chat, done, lambda m: parse_planted(ptxt(m))[0] is not None, 10.0, uid=uid)
     n, secs = parse_planted(ptxt(done))
     if n is None:
         raise PanelError(f"کاشت نامشخص: {flat(alert or ptxt(done))[:90]}")

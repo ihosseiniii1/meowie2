@@ -858,3 +858,50 @@ html[data-lang=en] .js-lang{background:var(--accbg)}
   .nav{gap:1px}.nav a{padding-block:5px}.nav a .ic{width:21px;height:21px}
   .nav .navl{margin-block:8px 2px;padding-block:0}
 }
+
+/* ===================== UI v3 «aurora»: top bar + dock + motion (with web/js/ui.js) ===================== */
+html[data-theme=dark]:root{--bg:#090b1a;--surface:#141833;--surface2:#1b2042;--surface3:#272d57;--line:#2a3060;--line2:#464f8f;--acc:#5eead4;--acc2:#6d5dfc;--accbg:#5eead41f;--a1:#6d5dfc66;--a2:#14b8a655;--a3:#ec489944}
+html[data-theme=light]:root{--bg:#f3f1ff;--surface:#fff;--surface2:#f6f5fd;--surface3:#eae8fa;--line:#e2dff5;--line2:#bdb6ec;--acc:#5b45e0;--acc2:#6d5dfc;--accbg:#5b45e014;--a1:#a99bff77;--a2:#6ee7d877;--a3:#f9a8d466}
+:root{--r:24px;--r2:14px}
+body{background:var(--bg)}
+body::before{content:"";position:fixed;inset:-20%;z-index:-1;pointer-events:none;background:radial-gradient(40% 35% at 20% 20%,var(--a1),transparent 70%),radial-gradient(35% 40% at 85% 30%,var(--a2),transparent 70%),radial-gradient(40% 35% at 50% 90%,var(--a3),transparent 70%);animation:au 18s ease-in-out infinite alternate}
+@keyframes au{to{transform:translate(6%,4%) scale(1.12) rotate(6deg)}}
+.content{max-width:1280px;margin-inline:auto;width:100%}
+.ph{padding:8px 4px 4px;margin-bottom:18px}
+.ph h1{font-size:34px;font-weight:800;margin:0;background:linear-gradient(90deg,var(--acc2),var(--acc),#ec4899,var(--acc2));background-size:300% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:shine 8s linear infinite}
+.ph h1::before,.ph h1::after{display:none}
+@keyframes shine{to{background-position:300% 0}}
+.ph-ic{width:66px;height:66px;padding:14px;border-radius:22px;background:var(--surface);border:1px solid var(--line);color:var(--acc);animation:float 4s ease-in-out infinite}
+@keyframes float{50%{translate:0 -6px;rotate:-4deg}}
+.card,.stat,.rk-board{background:color-mix(in srgb,var(--surface) 84%,transparent);border-radius:var(--r);border:1px solid var(--line);position:relative;transition:translate .25s,box-shadow .25s,border-color .25s}
+.card:hover,.stat:hover,.rk-board:hover{translate:0 -3px;border-color:var(--line2);box-shadow:0 18px 40px -22px var(--acc2)}
+.card::after,.stat::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;opacity:0;transition:opacity .3s;background:radial-gradient(240px circle at var(--mx,50%) var(--my,50%),var(--accbg),transparent 70%)}
+.card:hover::after,.stat:hover::after{opacity:1}
+.btn{border-radius:14px;position:relative;overflow:hidden}.btn:active{scale:.95}
+.btn.pri{background:linear-gradient(120deg,#6d5dfc,#0f9f93,#6d5dfc);background-size:200% 100%;color:#fff;animation:shine 6s linear infinite}
+.rip{position:absolute;width:10px;height:10px;margin:-5px;border-radius:50%;background:currentColor;opacity:.3;pointer-events:none;animation:rip .6s ease-out forwards}
+@keyframes rip{to{scale:28;opacity:0}}
+.in{animation:rise .55s cubic-bezier(.2,.9,.3,1.2) backwards;animation-delay:calc(var(--i)*60ms)}
+@keyframes rise{from{opacity:0;transform:translateY(26px) scale(.95)}}
+.jump{display:flex;gap:8px;overflow-x:auto;padding:2px 0 14px}.jump button{flex:none}
+@media (min-width:861px){
+  .shell{display:block}
+  .side{position:sticky;top:12px;z-index:40;height:64px;margin:12px auto 0;width:min(1216px,calc(100% - 64px));flex-direction:row;align-items:center;justify-content:space-between;padding:0 16px;border:1px solid var(--line);border-radius:22px;background:color-mix(in srgb,var(--surface) 94%,transparent);overflow:visible;backdrop-filter:none}
+  .side>*{margin:0;border:0;padding:0}
+  .side-foot{display:flex;align-items:center;gap:14px}
+  .content{padding:22px 32px 130px}
+  .side .nav{position:fixed;bottom:14px;left:50%;translate:-50% 0;flex-direction:row;align-items:flex-end;gap:2px;padding:8px 10px;width:max-content;max-width:calc(100vw - 24px);border-radius:24px;background:color-mix(in srgb,var(--surface) 96%,transparent);border:1px solid var(--line2);box-shadow:0 20px 50px -18px #0008;animation:dock .7s cubic-bezier(.2,.9,.3,1.2) backwards}
+  .side .nav .navl,.side .nav .more-btn{display:none}
+  .side .nav a{width:clamp(38px,5vw,52px);height:50px;flex:none;justify-content:center;padding:0;margin:0;border-radius:16px;transform-origin:50% 100%;scale:var(--s,1);transition:scale .12s,background .2s}
+  .side .nav a>span:not(.n){position:absolute;bottom:calc(100% + 10px);left:50%;translate:-50% 6px;white-space:nowrap;background:var(--txt);color:var(--bg);padding:3px 10px;border-radius:9px;font-size:12px;opacity:0;pointer-events:none;transition:.18s}
+  .side .nav a:hover>span:not(.n),.side .nav a:focus-visible>span:not(.n){opacity:1;translate:-50% 0}
+  .side .nav a .ic{width:28px;height:28px}
+  .side .nav a.on{background:var(--accbg);box-shadow:none}
+  .side .nav a.on::after{inset:auto;bottom:2px;left:calc(50% - 3px);width:6px;height:6px;border-radius:50%}
+  .side .nav .n{position:absolute;top:0;inset-inline-end:0;min-width:17px;padding:0 4px;font-size:10px}
+}
+@keyframes dock{from{opacity:0;transform:translateY(90px)}}
+@media (max-width:860px){.ph h1{font-size:26px}.ph-ic{width:48px;height:48px;padding:10px;border-radius:16px}}
+@media (prefers-reduced-motion:reduce){body::before,.ph h1,.ph-ic,.btn.pri,.in,.side .nav{animation:none!important}}
+@media (min-width:861px){.side-foot{flex-direction:row}.side-foot .conn,.side-foot .side-btns{margin:0;padding:0}}
+@media (min-width:861px){.side .nav{overflow:visible}.side .nav a{overflow:visible}}

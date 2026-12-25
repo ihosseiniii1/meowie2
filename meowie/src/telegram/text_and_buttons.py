@@ -179,11 +179,17 @@ async def _full(client: TelegramClient, chat, m):
 
 
 async def press(uid: int, client: TelegramClient, chat, msg, rc: Tuple[int, int], wait: float = 5.0,
-                interval: float = 1.5):
+                interval: float = 1.5, stable: float = 0.0):
     """Click a button again every `interval`s until the bot gives a RESULT (panel edit or a real alert), then stop.
     -> (fresh_message, alert_text)"""
     return await press_hard(uid, client, chat, msg, rc, timeout=max(wait * 3, 12.0), interval=interval,
-                            stop_on_alert=True)
+                            stop_on_alert=True, stable=stable)
+
+
+PRESS_SILENCE = 25.0     # سکوتِ بات به این طول = جواب نمی‌دهد؛ deadline اصلی هر کلیک (رفتار قبلی)
+PRESS_MAX = 90.0         # وقتی بات صفحه را قدم‌به‌قدم ادیت می‌کند، یک کلیک حداکثر این‌قدر صبر می‌کند
+STABLE_MAX = 30.0        # بیشترین صبرِ اضافه برای «جایگیری» صفحه‌ای که تکه‌تکه ادیت می‌شود
+PRESS_SETTLE = 0.0       # پیش‌فرض: اولین تغییرِ واقعی کافی است (رفتار قبلی)
 
 
 class _Clicker:
@@ -243,10 +249,16 @@ class _Clicker:
 
 
 async def press_hard(uid: int, client: TelegramClient, chat, msg, rc: Tuple[int, int], wait: Optional[float] = None,
-                     timeout: float = 25.0, interval: float = 1.0, stop_on_alert: bool = False):
-    """Like press(), but PERSISTENT: the button is clicked again every `interval` second(s) (a click never waits for
-    the previous one) until the bot edits the panel = it «continued».  Gives up after `timeout` seconds, on a
-    «قفل» alert, or when the bot answers the very same alert 3 times (it is refusing on purpose).
+                     timeout: float = 25.0, interval: float = 1.0, stop_on_alert: bool = False,
+                     stable: float = PRESS_SETTLE):
+    """Like press(), but PERSISTENT and PATIENT: the button is clicked again every `interval` second(s) (a click
+    never waits for the previous one) until the bot edits the panel = it «continued».  Gives up after `timeout`
+    seconds of SILENCE, on a «قفل» alert, or when the bot answers the very same alert 3 times (it is refusing
+    on purpose).  Every sign of life (each edit of the panel, even one that changes nothing visible) extends the
+    silence deadline — up to PRESS_MAX in total — so a slow bot that keeps building its page is FOLLOWED instead
+    of failing the whole flow.  `stable` > 0: after the first real change the following step-edits (a page that
+    arrives piece by piece) are absorbed until the message has stayed unchanged for `stable` second(s) — the
+    FINAL page is returned, never a half-rendered one.
     -> (fresh_message, alert_text)   (drop-in replacement of press)"""
     assert_may_send(uid, chat)
     before = _sig(msg)
@@ -256,9 +268,28 @@ async def press_hard(uid: int, client: TelegramClient, chat, msg, rc: Tuple[int,
 
     ck = _Clicker(uid)
     w = Waiter(uid, pred, _cid(chat))                  # registered BEFORE the first click
-    fresh = msg
+    fresh, patience_used = msg, False
     try:
-        end = time.time() + timeout
+        start = time.time()
+        hard = start + (PRESS_MAX if stable > 0 else timeout)     # absolute cap of ONE press_hard call
+        end = min(start + timeout, hard)                          # silence deadline (extended on every sign of life)
+
+        async def _settle(cur):
+            """absorb the step-edits that follow the first change (the page is built piece by piece)"""
+            quiet_end = time.time() + stable
+            while True:
+                left = min(quiet_end - time.time(), hard - time.time())
+                if left <= 0:
+                    return cur
+                g2 = await w.wait(left)
+                if g2 is None:
+                    return cur
+                m2 = await _full(client, chat, g2)
+                w.reset()
+                if _sig(m2) != _sig(cur):
+                    cur = m2
+                    quiet_end = time.time() + stable
+
         next_click, tick = 0.0, 0
         while True:
             ck.check()
@@ -278,10 +309,15 @@ async def press_hard(uid: int, client: TelegramClient, chat, msg, rc: Tuple[int,
                 w.reset()
                 if _sig(m) != before:
                     fresh = m
-                    got2 = await w.wait(0.15)          # a possible quick 2nd edit
-                    if got2 is not None:
-                        fresh = await _full(client, chat, got2)
+                    patience_used = time.time() - start > timeout   # the answer came only because we kept waiting
+                    if stable > 0:
+                        fresh = await _settle(fresh)
+                    else:
+                        got2 = await w.wait(0.15)          # a possible quick 2nd edit
+                        if got2 is not None:
+                            fresh = await _full(client, chat, got2)
                     break
+                end = min(now + timeout, hard)             # the bot IS alive (same-content edit) -> keep following
                 continue
             tick += 1
             if tick % 3 == 0:                          # slow safety net in case an edit event was missed
@@ -293,6 +329,9 @@ async def press_hard(uid: int, client: TelegramClient, chat, msg, rc: Tuple[int,
                     m = None
                 if m is not None and _sig(m) != before:
                     fresh = m
+                    patience_used = time.time() - start > timeout
+                    if stable > 0:
+                        fresh = await _settle(fresh)
                     break
             if ck.alert and ("قفل" in squash(ck.alert) or ck.same >= 3):
                 break
@@ -300,7 +339,50 @@ async def press_hard(uid: int, client: TelegramClient, chat, msg, rc: Tuple[int,
     finally:
         w.close()
         ck.close()
+    if patience_used and fresh is not msg:
+        PERF["press_patient"] += 1                     # a late answer was caught only thanks to the extra patience
     return fresh, ck.alert
+
+
+async def wait_stable(uid: Optional[int], client: TelegramClient, chat, msg, quiet: float = 0.6,
+                      cap: float = STABLE_MAX):
+    """The bot often builds its page in SEVERAL edits (progressive lists). Keep following every edit of the message
+    and return only when it has stayed unchanged for `quiet` second(s) — never longer than `cap` seconds in total.
+    The FINAL page comes back, so a parse never reads a half-rendered one."""
+    mid = getattr(msg, "id", None)
+    if quiet <= 0 or mid is None:
+        return msg
+    cur, last = msg, _sig(msg)
+    hard = time.time() + cap
+
+    async def _same_id(m, _mid=mid) -> bool:
+        return getattr(m, "id", None) == _mid
+
+    w = Waiter(uid, _same_id, _cid(chat)) if uid is not None else None
+    try:
+        while True:
+            left = min(quiet, hard - time.time())
+            if left <= 0:
+                return cur
+            got = None
+            if w is not None:
+                got = await w.wait(left)
+            else:
+                await asyncio.sleep(left)
+                try:
+                    got = await client.get_messages(chat, ids=mid)
+                except DEAD_ERRORS:
+                    raise
+                except Exception:
+                    got = None
+            if got is None:
+                return cur
+            got = await _full(client, chat, got)
+            if _sig(got) != last:
+                cur, last = got, _sig(got)
+    finally:
+        if w is not None:
+            w.close()
 
 
 async def resolve_chat(client: TelegramClient, raw: str):

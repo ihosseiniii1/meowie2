@@ -137,7 +137,7 @@ def bus_bump() -> None:
 # ---- perf: how fast the bot answers (EWMA) + how many sends / clicks were made, retried or saved ----
 _LAT: Dict[str, float] = {}
 PERF = {"cmd_sent": 0, "cmd_retyped": 0, "cmd_late_saved": 0, "clicks": 0, "clicks_held": 0,
-        "gb_skip_snow": 0, "gb_skip_cap": 0}
+        "gb_skip_snow": 0, "gb_skip_cap": 0, "inbox_saved": 0, "press_patient": 0, "late_reply_saved": 0}
 
 
 def lat_note(kind: str, secs: float) -> None:

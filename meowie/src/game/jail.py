@@ -140,7 +140,7 @@ async def _jail_steps(uid: int, client: TelegramClient, chat, msg) -> str:
     rc = find_button(msg, "پرداخت جریمه")               # sometimes an extra first step; often the methods show at once
     if rc is not None and find_button(msg, "پرداخت معمولی") is None:
         msg, alert = await click(rc)
-        msg = await garden_wait(client, chat, msg, lambda m: find_button(m, "پرداخت معمولی") is not None, 6.0)
+        msg = await garden_wait(client, chat, msg, lambda m: find_button(m, "پرداخت معمولی") is not None, 6.0, uid=uid)
     rc = find_button(msg, "پرداخت معمولی")              # pays with meow points (never the bank card)
     if rc is None:
         return stuck("method page", alert)
@@ -156,11 +156,11 @@ async def _jail_steps(uid: int, client: TelegramClient, chat, msg) -> str:
         return "مطمئن" in squash(ptxt(m)) and _green(m) is not None
 
     msg, alert = await click(rc)
-    msg = await garden_wait(client, chat, msg, confirm_page, 6.0)
+    msg = await garden_wait(client, chat, msg, confirm_page, 6.0, uid=uid)
     if not confirm_page(msg):
         return stuck("«پرداخت معمولی»", alert)
     msg, alert = await click(_green(msg))               # ✔ (left button of the confirm panel)
-    msg = await garden_wait(client, chat, msg, lambda m: is_jail_paid_text(ptxt(m)), 6.0)
+    msg = await garden_wait(client, chat, msg, lambda m: is_jail_paid_text(ptxt(m)), 6.0, uid=uid)
     if is_jail_paid_text(ptxt(msg)) or is_jail_paid_text(alert):
         return "paid"
     return stuck("confirm", alert)
