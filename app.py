@@ -22,6 +22,8 @@ game/christmas_events
 game/calendar_log
 game/candy_shop
 game/bait_shop
+game/points_shop
+game/bank
 game/ranking
 game/meow_gate
 game/jail

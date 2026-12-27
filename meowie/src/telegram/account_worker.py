@@ -141,6 +141,10 @@ async def panel_loop(uid: int) -> None:
                 await _safe(uid, "bait_at", "خرید طعمه", bait_job, client, chat)
             if s["running"] and candy_ok(s) and time.time() >= s["candy_at"]:
                 await _safe(uid, "candy_at", "خرید آبنبات", candy_job, client, chat)
+            if s["running"] and points_ok(s) and time.time() >= s["points_at"] and points_ready(uid):   # after both
+                await _safe(uid, "points_at", "خرید میو پوینت", points_job, client, chat)
+            if s["running"] and s["bank_want"] and time.time() >= s["bank_at"]:
+                await _safe(uid, "bank_at", "بانک میویی", bank_job, client, chat)
             if s["running"] and xmas_ok(s) and time.time() >= s["tree_at"]:
                 await _safe(uid, "tree_at", "درخت گروه", tree_job, client, chat)
             if (s["running"] and is_owner(uid) and xmas_ok(s) and time.time() >= s["rank_at"]     # after the tree job
@@ -157,6 +161,10 @@ async def panel_loop(uid: int) -> None:
                          + ([s["bait_at"]] if bait_ok(s) else [])
                          + ([rank_next(s)] if is_owner(uid) else [])
                          + ([cap_check_due(s)] if cap_check_due(s) is not None else []))
+        if points_ok(s) and points_ready(uid):
+            target = min(target, s["points_at"])
+        if s["bank_want"]:
+            target = min(target, s["bank_at"])
         await sleep_until(uid, "panel", target)
 
 

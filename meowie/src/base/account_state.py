@@ -22,7 +22,7 @@ DEFAULTS: Dict[str, Any] = {
     "snow_seen_at": 0.0, # epoch: when the snow count was last read (from ANY page the account saw)
     "snow_at": 0.0,      # epoch: when to throw the next snowball
     "meow_at": 0.0,      # epoch: when to send the next «میو»
-    "fish_at": 0.0, "fish_n": 0, "fish_on": True, "fish_msg": "", "fish_nohook": 0, "meow_on": True,
+    "fish_at": 0.0, "fish_n": 0, "fish_on": True, "fish_rev": 0, "fish_msg": "", "fish_nohook": 0, "meow_on": True,
     "meow_n": 0,         # successful meows
     "level": 0,          # last known level (from «سطحت به N ارتقا پیدا کرد»)
     "need_level": 0,     # >0: panel is locked until this level -> only meowing
@@ -57,6 +57,16 @@ DEFAULTS: Dict[str, Any] = {
     "bait_left": None,       # «میتونی بخری» left
     "bait_max": None,
     "bait_msg": "",          # result of the last visit
+    "points_at": 0.0,        # epoch: next visit to the meow point shop (recharge timer + 2s)
+    "points_bought": 0,      # meow points bought with snow
+    "points_spent": 0,       # snow spent on them
+    "points_left": None,
+    "points_max": None,
+    "points_msg": "",
+    "bank_want": False,      # «فعال‌سازی بانک» queued; cleared once the account number is read
+    "bank_at": 0.0,          # epoch: earliest next bank attempt (FloodWait / retry)
+    "bank_no": "",           # «شماره حساب»
+    "bank_msg": "",
     "rank_at": 0.0,          # epoch: earliest next visit to «برترین ها» (owner only)
     "rank_full_at": 0.0,     # epoch: last time all three boards were read
     "rank_sig": {},          # snow / candy counts at the last read
@@ -116,6 +126,12 @@ def ust(uid: int) -> dict:
             _DIRTY.add(uid)
         cl = s.get("cal_log")
         s["cal_log"] = dict(cl) if isinstance(cl, dict) else {}
+        if s.get("fish_rev") != 1:       # one time: switch fishing ON for existing accounts (can be turned off again)
+            s.update(fish_on=True, fish_rev=1, fish_at=0.0)
+            _DIRTY.add(uid)
+        # first load after a restart / update: look in the «کریسمس میویی» shop right away and buy whatever is still
+        # left (bait -> candy canes -> meow points), instead of waiting for the saved timers
+        s.update(cap_seen_at=0.0, bait_at=0.0, candy_at=0.0, points_at=0.0)
         _ST[uid] = s
     return s
 

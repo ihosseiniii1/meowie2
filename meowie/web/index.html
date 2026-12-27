@@ -101,6 +101,8 @@
       <a class="owner-only" data-p="calendar"><svg class="ic"><use href="#i-cal"/></svg><span data-i="nav_calendar">تقویم</span></a>
       <a class="owner-only" data-p="garden"><svg class="ic"><use href="#i-leaf"/></svg><span data-i="nav_garden">باغچه میویی</span></a>
       <a class="owner-only" data-p="tree"><svg class="ic"><use href="#i-tree"/></svg><span data-i="nav_tree">درخت گروه</span><span class="n" id="nTree">0</span></a>
+      <a class="owner-only" data-p="points"><svg class="ic"><use href="#i-flake"/></svg><span data-i="nav_points">میو پوینت</span></a>
+      <a class="owner-only" data-p="bank"><svg class="ic"><use href="#i-nav-transfer"/></svg><span data-i="nav_bank">بانک میویی</span></a>
       <a class="owner-only" data-p="ranking"><svg class="ic"><use href="#i-candy-cross"/></svg><span data-i="nav_ranking">RANKING</span></a>
       <a class="owner-only" data-p="ggroups"><svg class="ic"><use href="#i-nav-ggroups"/></svg><span data-i="nav_ggroups">گروه‌های باغچه</span></a>
       <div class="navl owner-only" data-i="nav_sec_gifts">گیفت‌ها</div>
@@ -249,6 +251,27 @@
           <div class="row2"><button class="btn pri" id="cdNow" type="button" style="flex:none"><svg class="ic sm"><use href="#i-play"/></svg><span data-i="tree_now">همین الان برای همه</span></button></div>
           <div class="hint" data-i="tree_hint">فقط اکانت‌های «شروع‌شده» کار می‌کنند. زمان خرید بعدی = تایمر «شارژ دوباره»‌ی فروشگاه + ۲ ثانیه.</div>
           <div class="tlist" id="cdList" style="max-height:560px"></div>
+        </div>
+      </section>
+
+      <section class="page" data-page="points" hidden>
+        <div class="ph"><div><h1 data-i="nav_points">میو پوینت</h1><p data-i="points_sub">بعد از خرید طعمه و آبنبات، با برف باقی‌مانده «خرید همه»‌ی میو پوینت زده می‌شود و بعد از تایمر دوباره.</p></div></div>
+        <div class="stats" id="ptStats"></div>
+        <div class="card sec">
+          <label class="chk"><input type="checkbox" id="ptOn"><span data-i="tree_on">فعال باشد</span></label>
+          <div class="row2"><button class="btn pri" id="ptNow" type="button" style="flex:none"><svg class="ic sm"><use href="#i-play"/></svg><span data-i="tree_now">همین الان برای همه</span></button></div>
+          <div class="hint" data-i="points_hint">فقط اکانت‌هایی که ۳ خرید گیفت باکسشان تمام شده.</div>
+          <div class="tlist" id="ptList" style="max-height:560px"></div>
+        </div>
+      </section>
+
+      <section class="page" data-page="bank" hidden>
+        <div class="ph"><div><h1 data-i="nav_bank">بانک میویی</h1><p data-i="bank_sub">حساب بانکی را (اگر نباشد) باز می‌کند و شماره حساب هر اکانت را می‌گیرد.</p></div></div>
+        <div class="card sec">
+          <div class="row2"><button class="btn pri" id="bkAll" type="button" style="flex:none"><svg class="ic sm"><use href="#i-play"/></svg><span data-i="bank_on">فعال‌سازی بانک</span></button>
+            <button class="btn" id="bkCopy" type="button" style="flex:none"><svg class="ic sm"><use href="#i-copy"/></svg><span data-i="bank_copy_all">کپی همه</span></button></div>
+          <div class="hint" data-i="bank_hint">باز کردن حساب ۵٬۰۰۰ میو پوینت هزینه دارد و سطح ۴ می‌خواهد. اکانت متوقف یا در FloodWait بعداً خودکار انجام می‌دهد.</div>
+          <div class="tlist" id="bkList" style="max-height:560px"></div>
         </div>
       </section>
 

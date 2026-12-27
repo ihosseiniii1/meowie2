@@ -68,7 +68,7 @@ CONFIG: Dict[str, Any] = {
     "target_chat": _env_str("TARGET_CHAT", ""),
     "cmd_text": _env_str("CMD_TEXT", "کریسمس میویی"),
     "meow_text": _env_str("MEOW_TEXT", "میو"),
-    "fish_enabled": False, "fish_text": "ماهی", "fish_after": 10, "fish_extra": 2, "fish_retry": 60,
+    "fish_enabled": True, "fish_default_rev": 1, "fish_text": "ماهی", "fish_after": 10, "fish_extra": 2, "fish_retry": 60,
     "fish_where": "main", "fish_where_rev": 1, "fish_catch": "none", "fish_bait": True, "meow_enabled": True,
     "snow_fallback": _env_int("SNOW_FALLBACK", 3600),
     "garden_enabled": _env_bool("GARDEN_ENABLED", True),   # باغچه میویی: خرید بذر / کاشتن / برداشت
@@ -102,6 +102,7 @@ CONFIG: Dict[str, Any] = {
     "viewer_last": 0.0,                                    # epoch of the last viewer login
     "viewer_ip": "",
     "candy_enabled": _env_bool("CANDY_ENABLED", True),   # درخت گروه: buy candy canes with snow + donate (accounts at the gift box limit)
+    "points_enabled": _env_bool("POINTS_ENABLED", True),  # buy meow points with the snow left after bait + candy
     "bait_buy": _env_bool("BAIT_BUY", True),             # ماهی: buy bait with snow after every shop recharge
     "garden_where": "own",                                 # where the garden works by default: own (the account's garden group) | main
     "auto_optimize": False,                                # free RAM by itself when the server memory gets high
@@ -117,6 +118,8 @@ if CONFIG_FILE.exists():
             for k, v in _saved.items():
                 if k in CONFIG and not (os.environ.get(k.upper()) or "").strip():
                     CONFIG[k] = v
+            if "fish_default_rev" not in _saved:
+                CONFIG["fish_enabled"] = True      # one time: fishing is ON by default now
             if "fish_where_rev" not in _saved and CONFIG["fish_where"] == "auto":
                 CONFIG["fish_where"] = "main"      # one time: replace the old saved default
     except Exception:

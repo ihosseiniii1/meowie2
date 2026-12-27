@@ -8,7 +8,7 @@ def build_app() -> web.Application:
     r = app.router
     r.add_get("/", h_index)
     for p in ("accounts", "transfer", "ggroups", "tree", "gift", "collection", "fish", "meow", "admin", "system",
-              "logs", "backup", "settings", "cores", "calendar", "garden", "ranking"):                # every page of the panel has its own address
+              "logs", "backup", "settings", "cores", "calendar", "garden", "ranking", "points", "bank"):                # every page of the panel has its own address
         r.add_get(f"/{p}", h_index)
     r.add_get(r"/accounts/{uid:\d+}", h_index)                  # one account
     r.add_get("/font.woff2", h_font)
@@ -54,6 +54,8 @@ def build_app() -> web.Application:
     r.add_post("/api/ggroups/{jid}/cancel", h_ggroups_cancel)
     r.add_post("/api/bulk", h_bulk)
     r.add_post("/api/candy", h_candy)
+    r.add_post("/api/points", h_points)
+    r.add_post("/api/bank", h_bank)
     r.add_get("/api/phone", h_phone_country)
     r.add_get("/api/collection", h_collection)
     r.add_post("/api/giftbox", h_giftbox)

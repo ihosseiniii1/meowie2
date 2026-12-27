@@ -567,13 +567,13 @@ async def _garden_job(uid: int, client: TelegramClient, chat) -> None:
         ust_save(uid)
         return
     planted, buys, shop_at = 0, 0, None
-    waits = [info["next"]] if info["next"] else []
+    waits = [time.time() + info["next"]] if info["next"] is not None else []    # absolute: planting takes a while
     for _ in range(GARDEN_FILL_TRIES + (info["total"] or 0)):                            # until no plot is empty; seeds on hand first
         res = await garden_plant(uid, client, chat, panel)
         if res is not None:
             n, secs = res
             planted += n
-            waits.append(secs or 300)
+            waits.append(time.time() + (secs or 300))
             panel = await open_panel(uid, client, chat, CONFIG["garden_text"], GardenLock)   # fresh plot count
             info = parse_garden(ptxt(panel))
             if n <= 0 or not info["free"]:
@@ -591,13 +591,13 @@ async def _garden_job(uid: int, client: TelegramClient, chat) -> None:
         if shop_at is None:
             raise PanelError("بذری برای کاشتن پیدا نشد")
         if waits:                                                 # never sleep past a harvest because the shop is empty
-            s["g_at"] = min(shop_at, time.time() + min(waits) + GARDEN_PLANT_GAP)
+            s["g_at"] = min(shop_at, min(waits) + GARDEN_PLANT_GAP)
             ust_save(uid)
         return
-    wait = min(waits)
+    due = min(waits) + GARDEN_PLANT_GAP
     s["g_cycles"] = max(0, int(s.get("g_cycles") or 0) - 1)
     s["g_plants"] = int(s.get("g_plants") or 0) + 1
-    s["g_at"] = time.time() + wait + GARDEN_PLANT_GAP
+    s["g_at"] = due
     if shop_at is not None:
         s["g_at"] = min(s["g_at"], shop_at)
     note(uid, f"garden planted {planted} · next in {fmt_left(s['g_at'])}")

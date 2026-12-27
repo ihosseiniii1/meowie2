@@ -5,7 +5,7 @@
 # ===========================================================================
 FIELDS = ("fish_at", "fish_n", "fish_on", "fish_msg", "meow_on", "name", "phone", "chat", "running", "cal_day", "cal_at", "cal_done", "cal_opened", "gb_cap_at", "gb_full", "gb_full_at", "snow_at", "meow_at", "meow_n",
           "level", "need_level", "meow_bal", "throws_ok", "throws_fail", "throws_since_tree",
-          "tree_due", "tree_n", "tree_level", "candy_at", "candy_bought", "candy_spent", "candy_left", "candy_max", "candy_msg", "bait_at", "bait_bought", "bait_left", "bait_max", "bait_msg", "snow_bal", "garden_on", "g_premium", "g_ok", "g_small", "g_flood_until", "g_flood_kind", "g_link", "g_title", "g_at", "g_cycles", "g_buys", "g_plants", "g_harvests", "g_earn", "last")
+          "tree_due", "tree_n", "tree_level", "candy_at", "candy_bought", "candy_spent", "candy_left", "candy_max", "candy_msg", "bait_at", "bait_bought", "bait_left", "bait_max", "bait_msg", "snow_bal", "points_at", "points_bought", "points_spent", "points_left", "points_max", "points_msg", "bank_want", "bank_at", "bank_no", "bank_msg", "garden_on", "g_premium", "g_ok", "g_small", "g_flood_until", "g_flood_kind", "g_link", "g_title", "g_at", "g_cycles", "g_buys", "g_plants", "g_harvests", "g_earn", "last")
 STATE_KEYS = tuple(k for k in FIELDS if k not in ("name", "phone", "last", "running", "chat")) + ("gifts", "cal_log")   # فقط این‌ها از بکاپ برمی‌گردند
 
 
@@ -63,6 +63,7 @@ async def h_status(request: web.Request) -> web.Response:
                              "snow_fallback": CONFIG["snow_fallback"], "meow_enabled": bool(CONFIG.get("meow_enabled", True)), "fish_enabled": bool(CONFIG.get("fish_enabled")),
                              "garden_enabled": bool(CONFIG.get("garden_enabled", True)),
                              "candy_enabled": bool(CONFIG.get("candy_enabled", True)),
+                             "points_enabled": bool(CONFIG.get("points_enabled", True)),
                              "owner_id": CONFIG.get("owner_id", ""), "owner_amount": CONFIG.get("owner_amount", "100k"),
                              "owner_times": int(CONFIG.get("owner_times") or 1),
                              "owner_mode": CONFIG.get("owner_mode", "each"), "owner_per": CONFIG.get("owner_per", "50k"),
@@ -109,6 +110,49 @@ async def h_candy(request: web.Request) -> web.Response:
                 _FAILS.pop((u, "candy_at"), None)
                 ust_save(u)
                 n += 1
+            wake(u, "panel")
+    bus_bump()
+    return ok(total=n)
+
+
+async def h_points(request: web.Request) -> web.Response:
+    """«میو پوینت» page: on/off switch and «همین الان» (bait and candy are still bought first)."""
+    d = await body(request)
+    if "enabled" in d:
+        CONFIG["points_enabled"] = bool(d.get("enabled"))
+        save_config()
+    n = 0
+    for u in known_uids():
+        s = ust(u)
+        if points_ok(s) and u in ACCOUNTS and s["running"]:
+            if d.get("now"):
+                for k in ("bait_at", "candy_at", "points_at"):
+                    s[k] = 0.0
+                    _FAILS.pop((u, k), None)
+                ust_save(u)
+                n += 1
+            wake(u, "panel")
+    bus_bump()
+    return ok(total=n)
+
+
+async def h_bank(request: web.Request) -> web.Response:
+    """«بانک میویی» page. No uid = every account without a number; with uid = that account (read again).
+    Stopped accounts stay queued and do it as soon as they run."""
+    d = await body(request)
+    try:
+        only = int(d.get("uid") or 0)
+    except (TypeError, ValueError):
+        return fail("uid نامعتبر")
+    n = 0
+    for u in known_uids():
+        s = ust(u)
+        if (u == only) if only else not s.get("bank_no"):
+            s["bank_want"], s["bank_msg"] = True, ""
+            if time.time() >= float(s.get("bank_at") or 0):
+                s["bank_at"] = 0.0                  # a running FloodWait / retry wait is kept
+            ust_save(u)
+            n += 1
             wake(u, "panel")
     bus_bump()
     return ok(total=n)
@@ -165,7 +209,7 @@ def do_run_now(uid: int) -> None:
     if not s["running"]:
         raise ValueError("اول اکانت را شروع کن")
     reset_backoff(uid)
-    for k in ("cal_at", "snow_at", "tree_at", "meow_at", "fish_at", "g_at", "bait_at"):
+    for k in ("cal_at", "snow_at", "tree_at", "meow_at", "fish_at", "g_at", "bait_at", "points_at", "bank_at"):
         s[k] = 0.0
     ust_save(uid)
     start_worker(uid)

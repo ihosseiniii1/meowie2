@@ -39,7 +39,7 @@ $('#calList').addEventListener('click', async e => {
 function renderGarden(){
   if (page !== 'garden') return;
   setH($('#gdList'), accs.map(a => {
-    const state = !a.garden_on ? t('pf_garden_off') : settings.garden_enabled === false ? t('pf_all_off') : jobWhy(a, 'g_at') || fmtLeft(a.g_at);
+    const state = !a.garden_on ? t('pf_garden_off') : settings.garden_enabled === false ? t('pf_all_off') : !a.running ? t('stopped') : jobWhy(a, 'g_at') || fmtLeft(a.g_at);
     return `<div class="gd-row" data-key="${a.uid}"><div class="gd-who"><b><bdi>${esc(a.name || a.uid)}</bdi></b><small><bdi dir="auto">${esc(state)}</bdi></small></div>
       <label class="sw"><input type="checkbox" data-uid="${a.uid}" data-g="garden" ${a.garden_on ? 'checked' : ''}>${t('gp_garden')}</label>
       <label class="sw"><input type="checkbox" data-uid="${a.uid}" data-g="gprem" ${a.g_premium ? 'checked' : ''}>${t('gp_only')}</label></div>`;
