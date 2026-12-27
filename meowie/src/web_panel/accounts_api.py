@@ -127,7 +127,7 @@ async def h_points(request: web.Request) -> web.Response:
         if points_ok(s) and u in ACCOUNTS and s["running"]:
             if d.get("now"):
                 s["points_now"], s["points_at"] = True, 0.0
-                _FAILS.pop((u, "points_at"), None)
+                _FAILS.pop((u, "shop_at"), None)
                 ust_save(u)
                 points_kick(u)                      # its own task: never waits behind calendar / snowball / tree
                 n += 1

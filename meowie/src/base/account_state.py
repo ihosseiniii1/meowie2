@@ -57,6 +57,7 @@ DEFAULTS: Dict[str, Any] = {
     "bait_left": None,       # «میتونی بخری» left
     "bait_max": None,
     "bait_msg": "",          # result of the last visit
+    "shop_at": 0.0,          # epoch: next visit of the Christmas shop (its «شارژ دوباره» timer)
     "points_now": False,     # «همین الان» was pressed: go straight to the points shop, no bait / candy visit first
     "points_at": 0.0,        # epoch: next visit to the meow point shop (recharge timer + 2s)
     "points_bought": 0,      # meow points bought with snow

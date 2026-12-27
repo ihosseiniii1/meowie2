@@ -78,7 +78,7 @@ def points_kick(uid: int) -> None:
     t = _POINTS_KICKED.get(uid)
     client = ACCOUNTS.get(uid)
     if client is not None and (t is None or t.done()):
-        _POINTS_KICKED[uid] = spawn(_safe(uid, "points_at", "خرید میو پوینت", points_job, client), f"points-{uid}")
+        _POINTS_KICKED[uid] = spawn(_safe(uid, "shop_at", "فروشگاه", shop_job, client), f"points-{uid}")
 
 
 async def points_job(uid: int, client: TelegramClient, chat=None) -> None:

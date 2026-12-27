@@ -23,6 +23,7 @@ game/calendar_log
 game/candy_shop
 game/bait_shop
 game/points_shop
+game/shop_brain
 game/bank
 game/ranking
 game/meow_gate
