@@ -105,7 +105,7 @@ ADMIN_PASSWORD="یک-پسورد-قوی" python app.py
 ### `src/telegram/bot_menu.py`
 پیدا کردن گروه و باز کردن پنل ربات
 
-`_gg_peer, _gg_peer_owners, _foreign_garden, _main_cid, assert_may_send, own_reply, press_once, _is_main_view, _back_button, _reuse_panel, open_panel`
+`_gg_peer, _gg_peer_owners, _foreign_garden, _main_cid, assert_may_send, own_reply, press_buy, _is_main_view, _back_button, _reuse_panel, open_panel`
 
 ### `src/game/christmas_events.py`
 کریسمس میویی، تقویم، نبرد برفی، درخت گروه. تقویم وقتی در آماده‌ای نمانده تا پایان تایمر «در بعدی» سر نمی‌زند.
@@ -305,3 +305,7 @@ the watchdog, flusher and garden loops. UI: `/cores` (`web/js/cores.js`).
 ## آیکون‌ها
 - آیکون‌های ادمین، COREs، منابع سرور، لاگ و بکاپ با کلاس‌های `mi-guard`, `mi-pins`, `mi-chip`, `mi-trend`, `mi-line`, `mi-disc` (انتهای `web/style.css`) متحرک‌اند.
 - اندازه‌ها در بلوک `bigger icons` انتهای `web/style.css`؛ پررنگی لایه‌ی کم‌رنگ آیکون‌ها با `opacity` داخل `<symbol>`ها در `web/index.html`.
+
+## فشردن دکمه‌ها و تطبیق متن
+- **همه‌ی دکمه‌ها پشت سر هم زده می‌شوند** (هر `CLICK_EVERY` = ۰٫۵ ثانیه، تا `CLICK_INFLIGHT` = ۱۰ کلیک بی‌جواب؛ کلیک تازه جای قدیمی‌ترین را می‌گیرد) تا بات نتیجه بدهد؛ خرید و تأیید هم همین‌طور (`press_buy`، `press_hard(until=…)`). مصرف یا خرید اضافه پذیرفته شده است. تنها توقف: FloodWait تلگرام.
+- `squash`/`keepsp` حرف‌های «آ أ» را «ا» و «ئ» را «ی» می‌کنند؛ پس هر متنی که با خروجی آن‌ها مقایسه می‌شود باید همین‌طور نوشته شود (`مطمین`، `ابنبات`، `اماده`).

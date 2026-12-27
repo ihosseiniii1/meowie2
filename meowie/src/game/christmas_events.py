@@ -91,7 +91,7 @@ CAL_TRIES = 3                 # one day is pressed again when the bot does not a
 CAL_MIN_BOXES = 5             # a page with fewer buttons than this is a result page, not the calendar
 CAL_RECHECK = 3600            # nothing locked was found -> look again later
 CAL_MISSED_RECHECK = 45       # some day got no answer -> come back soon
-_CAL_BUSY = ("صبر", "سریع", "آروم")   # «slow down» alerts: the day was NOT handled
+_CAL_BUSY = ("صبر", "سریع", "اروم")   # «slow down» alerts: the day was NOT handled
 
 
 def parse_calendar(text: str) -> dict:
@@ -104,7 +104,7 @@ def parse_calendar(text: str) -> dict:
         x, y = sorted((int(m.group(1)), int(m.group(2))))
         if 1 <= y <= 40:
             out["opened"], out["total"] = x, y
-    m = re.search(r"(\d+) ?(?:تا)? ?ی? ?آماده", t) or re.search(r"آماده ?ی? ?(?:باز ?شدن|باز)? ?:? ?(\d+)", t)
+    m = re.search(r"(\d+) ?(?:تا)? ?ی? ?اماده", t) or re.search(r"اماده ?ی? ?(?:باز ?شدن|باز)? ?:? ?(\d+)", t)
     if m:
         out["ready"] = int(m.group(1))
     m = re.search(r"دربعدی:?" + _TIMER, squash(text))
@@ -339,13 +339,13 @@ def bal_add(uid: int, d: int) -> None:
 
 def parse_candy_main(text: str) -> Optional[int]:
     """main panel: '🍭 آبنبات عصایی : 0' -> 0"""
-    m = re.search(r"آبنباتعصایی:?([\d,٬]+)", squash(text))
+    m = re.search(r"ابنباتعصایی:?([\d,٬]+)", squash(text))
     return _num(m.group(1)) if m else None
 
 
 def parse_candy_mine(text: str) -> Optional[int]:
     """tree panel: '🍭 آبنبات های تو : 0' -> 0"""
-    m = re.search(r"آبنبات(?:ها|های)?تو:?([\d,٬]+)", squash(text))
+    m = re.search(r"ابنبات(?:ها|های)?تو:?([\d,٬]+)", squash(text))
     return _num(m.group(1)) if m else None
 
 
@@ -391,7 +391,7 @@ async def _tree_job(uid: int, client: TelegramClient, chat, just_bought: bool = 
         raise PanelError("دکمه‌ی «همه آبنبات ها» پیدا نشد")
     after, alert = await press(uid, client, chat, view, rc2, wait=5.0)
     atxt = after.text or ""
-    if "آبنباتعصایینداری" in squash(alert + " " + atxt):      # the "no candy" error (alert or edited panel)
+    if "ابنباتعصایینداری" in squash(alert + " " + atxt):      # the "no candy" error (alert or edited panel)
         await _tree_none(uid, "آبنبات عصایی نداری")
         return
     mine1, lv1 = parse_candy_mine(atxt), parse_tree_level(atxt)

@@ -270,20 +270,6 @@ async def h_lottie(request: web.Request) -> web.Response:
     return web.Response(body=LOTTIE_JS_GZ, content_type="application/javascript", headers={"Content-Encoding": "gzip"})
 
 
-async def _gb_click(uid: int, msg, rc: Tuple[int, int]) -> str:
-    """ONE click in a bot's private chat -> alert text. Never repeated."""
-    try:
-        ans = await msg.click(rc[0], rc[1])
-    except DEAD_ERRORS:
-        raise
-    except FloodWaitError:
-        raise
-    except Exception as e:                      # e.g. the bot did not answer the click in time
-        evt(uid, "GIFT", f"click: {type(e).__name__}: {e}", logging.DEBUG)
-        return ""
-    return (getattr(ans, "message", "") or "") if ans else ""
-
-
 async def _gb_wait(uid: int, bot_id: Optional[int], find, timeout: float):
     """Returns the INSTANT a private message of a bot satisfies `find` (event-driven, 1s poll as a safety net)."""
     async def pred(m) -> bool:
@@ -333,7 +319,7 @@ def _gb_title(text: str) -> str:
 
 
 async def _gb_open_one(uid: int, client: TelegramClient, bot, box) -> Optional[dict]:
-    """Press «بازش کن» and return the result. Pressed again only while the box is verifiably still closed."""
+    """Press «بازش کن» repeatedly and return the result."""
     bot_id = utils.get_peer_id(bot)
     title = _gb_title(_gb_text(box))
     last = await client.get_messages(bot, limit=1)
@@ -356,8 +342,19 @@ async def _gb_open_one(uid: int, client: TelegramClient, bot, box) -> Optional[d
                     return m
             return None
 
-        alert = await _gb_click(uid, box, rc)
-        msg = await _gb_wait(uid, bot_id, _Find(match, poll), 1.5 if alert else 2.5)
+        ck = _Clicker(uid)                               # pressed again and again until the result arrives
+        waiting = asyncio.create_task(_gb_wait(uid, bot_id, _Find(match, poll), 6.0))
+        try:
+            while not waiting.done():
+                ck.check()
+                if not ck.alert:
+                    ck.fire(box, rc)
+                await asyncio.wait({waiting}, timeout=CLICK_EVERY)
+            msg = waiting.result()
+        finally:
+            waiting.cancel()
+            ck.close()
+        alert = ck.alert
         if msg is not None:
             return dict(parse_gift_result(_gb_text(msg)), res_msg=msg.id, emoji_id=gb_emoji_id(msg))
         if alert and gb_is_full(alert):                  # inventory full: keep the box, open it after emptying

@@ -14,7 +14,7 @@ def cal_reward_text(alert: str, before: str, after: str) -> str:
         return flat(alert)[:200]
     old = {squash(x) for x in (before or "").splitlines()}
     new = [flat(x) for x in (after or "").splitlines()
-           if squash(x) and squash(x) not in old and not re.search(r"\d+ ?از ?\d+|آماده|در ?بعدی", keepsp(x))]
+           if squash(x) and squash(x) not in old and not re.search(r"\d+ ?از ?\d+|اماده|در ?بعدی", keepsp(x))]
     return " · ".join(new)[:200]
 
 

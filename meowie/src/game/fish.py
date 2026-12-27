@@ -43,7 +43,7 @@ async def fish_buy_hook(uid: int, client: TelegramClient, chat, reply, retry: in
         s["fish_msg"] = "قلاب نداری، دکمه‌ی خرید پیدا نشد"
         return time.time() + retry
     try:
-        _, alert = await press_once(uid, client, chat, reply, rc)
+        _, alert = await press_buy(uid, client, chat, reply, rc)
         s["fish_msg"] = "خرید قلاب زده شد"
         evt(uid, "FISH", f"buy hook: {flat(alert)[:120] or 'clicked'}")
     except DEAD_ERRORS:

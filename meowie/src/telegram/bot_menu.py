@@ -107,48 +107,17 @@ PANEL_SENDS = (5.0, 10.0, 30.0)        # waits after the 1st, 2nd, 3rd typing of
 _PANELS: Dict[tuple, int] = {}         # (uid, chat id, command) -> last panel message id
 
 
-async def press_once(uid: int, client: TelegramClient, chat, msg, rc: Tuple[int, int], timeout: float = 10.0):
-    """For purchases: EXACTLY one click, and return the moment the receipt is there (page edit or alert).
+async def press_buy(uid: int, client: TelegramClient, chat, msg, rc: Tuple[int, int], done=None, timeout: float = 15.0):
+    """For purchases: the button is pressed AGAIN AND AGAIN until the receipt is there (`done`) or the bot answers
+    with an alert.  Extra consumption caused by the repeated presses is accepted on purpose.
     -> (fresh_message, alert_text)"""
-    assert_may_send(uid, chat)
     before = _sig(msg)
 
-    async def same(m) -> bool:
-        return getattr(m, "id", None) == msg.id
+    def finished(m, alert: str) -> bool:
+        return done is not None and bool(done(m if _sig(m) != before else None, alert))
 
-    w = Waiter(uid, same, _cid(chat))                  # registered BEFORE the click
-    fresh, alert, answered_at = msg, "", 0.0
-    click = asyncio.create_task(msg.click(rc[0], rc[1]))
-    try:
-        end = time.time() + timeout
-        next_read = time.time() + 1.0
-        while time.time() < end:
-            got = await w.wait(0.1)
-            m = None
-            if got is not None:
-                m = await _full(client, chat, got)
-                w.reset()
-            elif time.time() >= next_read:             # safety net for a missed edit event
-                next_read = time.time() + 1.0
-                m = await client.get_messages(chat, ids=msg.id)
-            if m is not None and _sig(m) != before:
-                fresh = m
-                break
-            if click.done() and not answered_at:
-                err = click.exception()
-                if isinstance(err, (FloodWaitError, *DEAD_ERRORS)):
-                    raise err
-                alert = (getattr(click.result(), "message", "") or "") if not err and click.result() else ""
-                if alert:
-                    answered_at = time.time()
-            if answered_at and time.time() - answered_at >= 0.6:     # a moment for the edit that follows the alert
-                break
-        if click.done() and not click.exception() and click.result():
-            alert = getattr(click.result(), "message", "") or alert
-    finally:
-        w.close()
-        click.cancel()
-    return fresh, alert
+    return await press_hard(uid, client, chat, msg, rc, timeout=timeout, stop_on_alert=True,
+                            until=finished if done is not None else None)
 
 
 def _is_main_view(msg, cmd: str) -> bool:

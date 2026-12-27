@@ -31,7 +31,7 @@ def parse_candy_shop(text: str) -> dict:
 def parse_candy_bought(text: str) -> Optional[Tuple[int, int]]:
     """'✅ خرید انجام شد / 50 آبنبات عصایی گرفتی / خرج شد : 100 دونه برف' -> (50, 100).  None = not a success page."""
     t = keepsp(text)
-    got = re.search(r"([\d,٬]+) ?(?:تا )?آبنبات ?عصایی ?گرفتی", t)
+    got = re.search(r"([\d,٬]+) ?(?:تا )?ابنبات ?عصایی ?گرفتی", t)
     if not got:
         return None
     spent = re.search(r"خرج شد ?:?\D{0,8}?([\d,٬]+)", t)
@@ -191,8 +191,8 @@ async def _candy_job(uid: int, client: TelegramClient, chat) -> int:
             failed = f"دکمه‌ی خرید {'همه' if qty == 'all' else qty} پیدا نشد"
             break
         before = _sig(view)
-        # ONE click only: a repeated click here would buy twice
-        after, alert = await press_once(uid, client, chat, view, rc)
+        after, alert = await press_buy(uid, client, chat, view, rc,
+                                       lambda v, a: (v is not None and parse_candy_bought(_gb_text(v))) or parse_candy_bought(a))
         # an UNCHANGED page can still show the previous success: only a new page (or the alert) counts
         ok_ = (parse_candy_bought(_gb_text(after)) if _sig(after) != before else None) or parse_candy_bought(alert)
         if ok_ is None:

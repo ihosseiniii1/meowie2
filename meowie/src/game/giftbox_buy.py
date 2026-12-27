@@ -8,7 +8,7 @@ async def _gb_start(client: TelegramClient, bot) -> None:
 
 
 async def _gb_press(uid: int, client: TelegramClient, chat, msg, rc: Tuple[int, int], ready, wait: float = 12.0):
-    """One click, then wait until the panel REALLY shows the next page (`ready`); any other edit is not enough."""
+    """Press until the bot moves on, then wait until the panel REALLY shows the next page (`ready`); any other edit is not enough."""
     end = time.time() + wait
     view, alert = msg, ""
 
@@ -17,7 +17,8 @@ async def _gb_press(uid: int, client: TelegramClient, chat, msg, rc: Tuple[int, 
 
     w = Waiter(uid, same, _cid(chat))                       # the next page is seen the moment the bot edits it
     try:
-        view, alert = await press_hard(uid, client, chat, view, rc, timeout=12.0, interval=1.0, stop_on_alert=True)
+        view, alert = await press_hard(uid, client, chat, view, rc, timeout=12.0, interval=1.0, stop_on_alert=True,
+                                       until=lambda v, a: _sig(v) != _sig(msg) and ready(v, a))
         first = True
         while not ready(view, alert) and time.time() < end:
             got = None if first else await w.wait(max(0.05, min(0.8, end - time.time())))
@@ -150,7 +151,7 @@ async def _gb_shop(uid: int, client: TelegramClient, chat, started: Dict[int, An
 
 
 async def _gb_buy(uid: int, client: TelegramClient, chat, started: Dict[int, Any]):
-    """Open the panel, go to the shop and press «خرید 1» once. -> "bought" | "token" """
+    """Open the panel, go to the shop and press «خرید 1» until answered. -> "bought" | "token" """
     view, alert = await _gb_shop(uid, client, chat, started)
     if gb_is_full(alert) or gb_is_full(_gb_text(view)):
         raise GiftFull(GB_FULL_MSG)
@@ -178,8 +179,11 @@ async def _gb_buy(uid: int, client: TelegramClient, chat, started: Dict[int, Any
 
     pm = Waiter(uid, new_box)                                 # registered BEFORE the click
     try:
-        # ONE click only: a repeated click here buys a second box
-        after, alert = await press_once(uid, client, chat, view, rc)
+        def got_receipt(v, a) -> bool:
+            t = squash(a + "\n" + (_gb_text(v) if v is not None else ""))
+            return pm.fut.done() or "خریدانجامشد" in t or gb_is_full(t) or gb_needs_token(t)
+
+        after, alert = await press_buy(uid, client, chat, view, rc, got_receipt)
         changed = _sig(after) != before
         page = _gb_text(after) if changed else ""
         both = alert + "\n" + page

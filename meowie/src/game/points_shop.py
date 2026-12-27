@@ -21,11 +21,35 @@ def points_ready(uid: int) -> bool:
 def parse_points_bought(text: str) -> Optional[Tuple[int, int]]:
     """'✅ خرید انجام شد / 500,000 میو پوینت گرفتی / خرج شد : 50 دونه برف' -> (500000, 50).  None = not a success page."""
     t = keepsp(text)
-    got = re.search(r"([\d,٬]+) ?میو ?پوینت ?گرفتی", t)
-    if not got:
+    got = re.search(r"([\d,٬]+)\D{0,8}?میو ?پوینت\D{0,12}?گرفتی", t)
+    if not got and "خرید انجام شد" not in t:
         return None
     spent = re.search(r"خرج شد ?:?\D{0,8}?([\d,٬]+)", t)
-    return _num(got.group(1)) or 0, (_num(spent.group(1)) or 0) if spent else 0
+    return (_num(got.group(1)) or 0) if got else 0, (_num(spent.group(1)) or 0) if spent else 0
+
+
+def points_buttons(msg) -> List[str]:
+    """The buy buttons this page really has: «all» and/or the numbers."""
+    out = []
+    for _, _, b in all_buttons(msg):
+        m = re.search(r"خرید(همه|\d+)", squash(getattr(b, "text", "")))
+        if m and not getattr(b, "url", None):
+            out.append("all" if m.group(1) == "همه" else m.group(1))
+    return out
+
+
+def points_plan(snow: int, price: int, left: int, have: List[str]) -> List[str]:
+    """Like candy_plan, but only with buttons that exist on the points page."""
+    n = min(left, snow // max(price, 1))
+    if n <= 0:
+        return []
+    if n >= left and "all" in have:
+        return ["all"]
+    plan: List[str] = []
+    for q in sorted({int(x) for x in have if x != "all" and int(x) > 0}, reverse=True):
+        k, n = divmod(n, q)
+        plan += [str(q)] * k
+    return plan or (["all"] if "all" in have else [])
 
 
 async def _points_open(uid: int, client: TelegramClient, chat):
@@ -39,8 +63,8 @@ async def _points_open(uid: int, client: TelegramClient, chat):
     rc = find_button(shop, "میو پوینت")
     if rc is None:
         raise PanelError("دکمه‌ی میو پوینت پیدا نشد")
-    view, alert = await _gb_press(uid, client, chat, shop, rc, lambda v, a: candy_button(v, "1") is not None)
-    if candy_button(view, "1") is None:
+    view, alert = await _gb_press(uid, client, chat, shop, rc, lambda v, a: bool(points_buttons(v)))
+    if not points_buttons(view):
         raise PanelError(flat(alert)[:100] or "صفحه‌ی میو پوینت باز نشد")
     return view
 
@@ -62,7 +86,8 @@ async def _points_job(uid: int, client: TelegramClient, chat) -> None:
     ust_save(uid)
     total = spent = 0
     failed = ""
-    for qty in candy_plan(snow, price, left, info["max"] or left)[:CANDY_MAX_PRESSES]:    # «خرید همه» when snow covers all
+    plan = points_plan(snow, price, left, points_buttons(view))
+    for qty in plan[:CANDY_MAX_PRESSES]:                  # «خرید همه» when snow covers all
         rc = candy_button(view, qty)
         if rc is None:                                  # the result page has no buy buttons -> open it again
             try:
@@ -75,8 +100,8 @@ async def _points_job(uid: int, client: TelegramClient, chat) -> None:
             failed = f"دکمه‌ی خرید {'همه' if qty == 'all' else qty} پیدا نشد"
             break
         before = _sig(view)
-        # ONE click only: a repeated click here would buy twice
-        after, alert = await press_once(uid, client, chat, view, rc)
+        after, alert = await press_buy(uid, client, chat, view, rc,
+                                       lambda v, a: (v is not None and parse_points_bought(_gb_text(v))) or parse_points_bought(a))
         ok_ = (parse_points_bought(_gb_text(after)) if _sig(after) != before else None) or parse_points_bought(alert)
         if ok_ is None:
             failed = flat(alert or "جواب خرید نیومد")[:100]

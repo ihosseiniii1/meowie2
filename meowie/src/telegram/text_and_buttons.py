@@ -313,31 +313,34 @@ STABLE_MAX = 30.0        # بیشترین صبرِ اضافه برای «جای�
 PRESS_SETTLE = 0.0       # پیش‌فرض: اولین تغییرِ واقعی کافی است (رفتار قبلی)
 
 
+CLICK_EVERY = 0.5        # every button is pressed again this often (seconds) until the bot gives a result
+CLICK_INFLIGHT = 10      # unanswered clicks kept alive; a new one replaces the oldest, clicking never stops
+
+
 class _Clicker:
     """Background clicker: every fire() sends ONE click and returns at once (it never waits for the bot's answer),
-    so even a slow / ignoring bot gets pressed again every second."""
+    so even a slow / ignoring bot gets pressed again and again.  Only a Telegram FloodWait pauses it."""
     def __init__(self, uid: int):
         self.uid = uid
         self.alert = ""
         self.same = 0          # how many times in a row the bot gave the SAME alert text
         self.n = 0             # clicks fired
         self.dead: Optional[BaseException] = None
-        self._tasks: set = set()
-        self._last = 0.0       # when the last click was fired
+        self._tasks: dict = {}  # insertion ordered: the oldest first
+        self._flood = 0.0      # Telegram FloodWait: no clicks before this moment
 
     def fire(self, msg, rc: Tuple[int, int]) -> None:
-        if len(self._tasks) >= 4:                      # never pile up more than 4 unanswered clicks
+        if time.time() < self._flood:
             return
-        now = time.time()
-        if self._tasks and now - self._last < max(0.9, min(8.0, 2.0 * lat_get("click"))):
-            PERF["clicks_held"] += 1                   # an earlier click is still in flight and the bot is slow right now
-            return
-        self._last = now
+        while len(self._tasks) >= CLICK_INFLIGHT:
+            old = next(iter(self._tasks))
+            self._tasks.pop(old)
+            old.cancel()
         PERF["clicks"] += 1
         self.n += 1
         t = asyncio.create_task(self._one(msg, rc))
-        self._tasks.add(t)
-        t.add_done_callback(self._tasks.discard)
+        self._tasks[t] = None
+        t.add_done_callback(lambda done: self._tasks.pop(done, None))
 
     async def _one(self, msg, rc: Tuple[int, int]) -> None:
         t0 = time.time()
@@ -347,7 +350,8 @@ class _Clicker:
         except asyncio.CancelledError:
             raise
         except FloodWaitError as e:
-            await asyncio.sleep(min(int(getattr(e, "seconds", 3) or 3) + 1, 30))
+            self._flood = time.time() + int(getattr(e, "seconds", 3) or 3) + 1
+            evt(self.uid, "CLICK", f"FloodWait {getattr(e, 'seconds', '?')}s", logging.WARNING)
             return
         except DEAD_ERRORS as e:
             self.dead = e
@@ -356,7 +360,9 @@ class _Clicker:
             evt(self.uid, "CLICK", f"{rc}: {type(e).__name__}: {e}", logging.DEBUG)
             return
         a = (getattr(ans, "message", "") or "") if ans else ""
-        if a:
+        if a and any(x in squash(a) for x in _CAL_BUSY):      # «slow down» is never counted as a refusal
+            self.alert, self.same = a, 0
+        elif a:
             self.same = self.same + 1 if a == self.alert else 1
             self.alert = a
 
@@ -369,9 +375,13 @@ class _Clicker:
             t.cancel()
 
 
+def _btn_text(msg, rc: Tuple[int, int]) -> Optional[str]:
+    return next((squash(getattr(b, "text", "")) for i, j, b in all_buttons(msg) if (i, j) == tuple(rc)), None)
+
+
 async def press_hard(uid: int, client: TelegramClient, chat, msg, rc: Tuple[int, int], wait: Optional[float] = None,
                      timeout: float = 25.0, interval: float = 1.0, stop_on_alert: bool = False,
-                     stable: float = PRESS_SETTLE):
+                     stable: float = PRESS_SETTLE, until=None):
     """Like press(), but PERSISTENT and PATIENT: the button is clicked again every `interval` second(s) (a click
     never waits for the previous one) until the bot edits the panel = it «continued».  Gives up after `timeout`
     seconds of SILENCE, on a «قفل» alert, or when the bot answers the very same alert 3 times (it is refusing
@@ -380,6 +390,8 @@ async def press_hard(uid: int, client: TelegramClient, chat, msg, rc: Tuple[int,
     of failing the whole flow.  `stable` > 0: after the first real change the following step-edits (a page that
     arrives piece by piece) are absorbed until the message has stayed unchanged for `stable` second(s) — the
     FINAL page is returned, never a half-rendered one.
+    `until(message, alert)`: when given, a page change alone is not the end — the button keeps being pressed (as
+    long as the same button is still there) until `until` is true.
     -> (fresh_message, alert_text)   (drop-in replacement of press)"""
     assert_may_send(uid, chat)
     before = _sig(msg)
@@ -412,22 +424,32 @@ async def press_hard(uid: int, client: TelegramClient, chat, msg, rc: Tuple[int,
                     quiet_end = time.time() + stable
 
         next_click, tick = 0.0, 0
+        label = _btn_text(msg, rc)
         while True:
             ck.check()
             now = time.time()
+            if until is not None and until(fresh, ck.alert):
+                break
             if now >= end:
                 break
             answered = (stop_on_alert and bool(ck.alert)          # a real answer (not «wait a moment») = result
                         and not any(x in squash(ck.alert) for x in _CAL_BUSY))
             if answered:
-                end, next_click = min(end, now + 0.3), now + 60     # no more clicks, a moment for the edit
+                end, next_click = min(end, now + 0.6), now + 60     # no more clicks, a moment for the edit
             elif now >= next_click:
-                ck.fire(msg, rc)
-                next_click = now + interval
+                if until is None or fresh is msg:
+                    ck.fire(msg, rc)
+                elif _btn_text(fresh, rc) == label:          # edited, but not the result yet and the button is still there
+                    ck.fire(fresh, rc)
+                next_click = now + min(interval, CLICK_EVERY)
             got = await w.wait(max(0.05, min(next_click, end) - time.time()))
             if got is not None:
                 m = await _full(client, chat, got)
                 w.reset()
+                if until is not None and _sig(m) != before:
+                    fresh = m
+                    end = min(time.time() + timeout, hard)
+                    continue
                 if _sig(m) != before:
                     fresh = m
                     patience_used = time.time() - start > timeout   # the answer came only because we kept waiting
@@ -450,6 +472,8 @@ async def press_hard(uid: int, client: TelegramClient, chat, msg, rc: Tuple[int,
                     m = None
                 if m is not None and _sig(m) != before:
                     fresh = m
+                    if until is not None:
+                        continue
                     patience_used = time.time() - start > timeout
                     if stable > 0:
                         fresh = await _settle(fresh)

@@ -22,7 +22,7 @@ def ptxt(m) -> str:
 def parse_garden(text: str) -> dict:
     """Main garden panel -> {ready, next(secs|None), used, total, free(int|None)}"""
     t = squash(text)
-    m = re.search(r"آمادهبرداشت:?(\d+)", t)
+    m = re.search(r"امادهبرداشت:?(\d+)", t)
     ready = int(m.group(1)) if m else 0
     m = re.search(r"محصولبعدی:?" + _TIMER, t)
     nxt = _secs(m) if m else None

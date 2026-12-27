@@ -85,7 +85,7 @@ def rank_parse(tab: str, text: str) -> Optional[dict]:
     if tab == "group":
         rows = parse_rank_groups(text)
     else:
-        if ("بیشتریندونهبرف" if tab == "snow" else "بیشترینآبنبات") not in flat_:
+        if ("بیشتریندونهبرف" if tab == "snow" else "بیشترینابنبات") not in flat_:
             return None
         rows = parse_rank_people(text)
     if not rows:

@@ -35,12 +35,20 @@ def is_jail_text(text: str) -> bool:
     t = squash(text)
     return ("توالانزندانیهستی" in t or "تاوقتیتویحبسی" in t
             or ("زندانمیویی" in t and "پیشیبدی" in t)
-            or ("زندانمیویی" in t and "جریمهنقدی" in t and "روشپرداخت" in t))
+            or ("زندانمیویی" in t and "جریمهنقدی" in t and ("روشپرداخت" in t or "مطمین" in t)))
+
+
+def _jail_confirm(msg) -> bool:
+    """«مطمئنی میخوای جریمه ات رو پرداخت کنی» with its ✔ / ✖ buttons (the bot may show it at once)."""
+    if msg is None:
+        return False
+    t = squash(ptxt(msg))
+    return "مطمین" in t and "جریمه" in t and _green(msg) is not None
 
 
 def is_jail_paid_text(text: str) -> bool:
     t = squash(text)
-    return "باموفقیتپرداخت" in t or "آزادیکهبری" in t
+    return "باموفقیتپرداخت" in t or "ازادیکهبری" in t
 
 
 def jail_term(text: str) -> int:
@@ -118,7 +126,7 @@ async def _jail_open(uid: int, client: TelegramClient, chat):
 
 
 def _jail_has_pay(msg) -> bool:
-    return msg is not None and (find_button(msg, "پرداخت معمولی") or find_button(msg, "پرداخت جریمه")) is not None
+    return _jail_confirm(msg) or msg is not None and (find_button(msg, "پرداخت معمولی") or find_button(msg, "پرداخت جریمه")) is not None
 
 
 async def _jail_steps(uid: int, client: TelegramClient, chat, msg) -> str:
@@ -133,16 +141,19 @@ async def _jail_steps(uid: int, client: TelegramClient, chat, msg) -> str:
                          f"page={flat(ptxt(msg))[:200]}", logging.WARNING)
         return "stuck"
 
-    async def click(rc):                                # the bot often ignores a click -> click until it answers
-        return await press_hard(uid, client, chat, msg, rc, timeout=JAIL_STEP, interval=1.5)
+    async def click(rc, until=None):                    # the bot often ignores a click -> click until it answers
+        return await press_hard(uid, client, chat, msg, rc, timeout=JAIL_STEP, until=until)
 
     alert = ""
+    direct = _jail_confirm(msg)                         # the confirm panel came at once: only ✔ is left
     rc = find_button(msg, "پرداخت جریمه")               # sometimes an extra first step; often the methods show at once
-    if rc is not None and find_button(msg, "پرداخت معمولی") is None:
+    if not direct and rc is not None and find_button(msg, "پرداخت معمولی") is None:
         msg, alert = await click(rc)
-        msg = await garden_wait(client, chat, msg, lambda m: find_button(m, "پرداخت معمولی") is not None, 6.0, uid=uid)
+        msg = await garden_wait(client, chat, msg,
+                                lambda m: find_button(m, "پرداخت معمولی") is not None or _jail_confirm(m), 6.0, uid=uid)
+        direct = _jail_confirm(msg)
     rc = find_button(msg, "پرداخت معمولی")              # pays with meow points (never the bank card)
-    if rc is None:
+    if rc is None and not direct:
         return stuck("method page", alert)
     t = squash(ptxt(msg))                               # the balance that counts is «میو پوینت هات», not «موجودی حساب»
     points = re.search(r"میوپوینتهات\D{0,6}?([\d,٬]+)", t)
@@ -152,14 +163,13 @@ async def _jail_steps(uid: int, client: TelegramClient, chat, msg) -> str:
         if fine and _num(points.group(1)) < _num(fine.group(1)):
             return "poor"
 
-    def confirm_page(m) -> bool:                        # the buttons may arrive after the text
-        return "مطمئن" in squash(ptxt(m)) and _green(m) is not None
-
-    msg, alert = await click(rc)
-    msg = await garden_wait(client, chat, msg, confirm_page, 6.0, uid=uid)
-    if not confirm_page(msg):
+    if not direct:
+        msg, alert = await click(rc, lambda m, a: _jail_confirm(m))
+        msg = await garden_wait(client, chat, msg, _jail_confirm, 6.0, uid=uid)
+    if not _jail_confirm(msg):
         return stuck("«پرداخت معمولی»", alert)
-    msg, alert = await click(_green(msg))               # ✔ (left button of the confirm panel)
+    msg, alert = await click(_green(msg),               # ✔ (left button of the confirm panel): until it is paid
+                             lambda m, a: is_jail_paid_text(ptxt(m)) or is_jail_paid_text(a))
     msg = await garden_wait(client, chat, msg, lambda m: is_jail_paid_text(ptxt(m)), 6.0, uid=uid)
     if is_jail_paid_text(ptxt(msg)) or is_jail_paid_text(alert):
         return "paid"

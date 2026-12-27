@@ -76,8 +76,8 @@ async def _bait_job(uid: int, client: TelegramClient, chat) -> None:
             failed = f"دکمه‌ی خرید {qty} پیدا نشد"
             break
         before = _sig(view)
-        # ONE click only: a repeated click here would buy twice
-        after, alert = await press_once(uid, client, chat, view, rc)
+        after, alert = await press_buy(uid, client, chat, view, rc,
+                                       lambda v, a: (v is not None and parse_bait_bought(_gb_text(v))) or parse_bait_bought(a))
         ok_ = (parse_bait_bought(_gb_text(after)) if _sig(after) != before else None) or parse_bait_bought(alert)
         if ok_ is None:
             failed = flat(alert or "جواب خرید نیومد")[:100]

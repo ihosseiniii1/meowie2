@@ -60,7 +60,8 @@ async def _bank_job(uid: int, client: TelegramClient, chat) -> None:
         rc = find_button(view, "باز کردن حساب")
         if rc is None:
             raise PanelError("دکمه‌ی «باز کردن حساب بانکی» پیدا نشد")
-        after, alert = await press_once(uid, client, chat, view, rc, timeout=20.0)   # ONE click: it costs points
+        after, alert = await press_buy(uid, client, chat, view, rc,
+                                       lambda v, a: v is not None and parse_bank_number(_gb_text(v)), timeout=20.0)
         if parse_bank_number(_gb_text(after)) is None:
             why = flat(alert)[:100] or "جواب نیومد"
             return _bank_wait(uid, "حساب باز نشد: " + why, BANK_FAIL_RETRY)

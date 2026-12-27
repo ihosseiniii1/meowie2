@@ -26,7 +26,7 @@ def parse_cooldown(text: str) -> Optional[int]:
 
 _TR_OK = "باموفقیتانتقالیافت"                      # «... با موفقیت انتقال یافت»
 _TR_BUSY = "وسطیهانتقال"                             # «الان وسط یه انتقال میویی هستی..»  (an older confirm panel is still open)
-_TR_WORDS = ("مطمئن", "انتقال", "استراحت", "صبر", "میوپوینت", "وسطیه", "تراکنش", "موجودی", "کافی")
+_TR_WORDS = ("مطمین", "انتقال", "استراحت", "صبر", "میوپوینت", "وسطیه", "تراکنش", "موجودی", "کافی")
 _NOT_OURS = ("کانال", "عضوشو", "عضوشدن", "اطلاعرسانی")      # other bots in the group (e.g. «عضو شدن در کانال ماینی»)
 TR_BOT: Dict[int, int] = {}                           # group id -> sender id of the MEOWIE bot (learned from its first transfer reply)
 
@@ -86,7 +86,7 @@ async def _meowie_msg(m, cid: Optional[int]) -> bool:
 _TR_CANCEL = "انتقالمیوییلغوشد"                   # «🐱 انتقال میویی لغو شد ❌»  (the bot gave up waiting for the green button)
 _GREEN_MARK = "✔✅☑🟢🟩"
 _RED_MARK = "❌✖✘🔴🟥⛔🚫"
-_YES_WORDS = ("تایید", "تأیید", "بله", "آره", "موافق")
+_YES_WORDS = ("تایید", "تایید", "بله", "اره", "موافق")
 _FAILISH = ("کافینیست", "نمیتونی", "خطا", "پیدانشد", "نامعتبر", "ثبتنام")
 
 
@@ -113,7 +113,7 @@ def _green(msg) -> Optional[Tuple[int, int]]:
         if any(w in t for w in _YES_WORDS) and not _is_red(t):
             return (i, j)
     txt = squash(ptxt(msg))
-    if "مطمئن" in txt or (len(cands) >= 2 and not any(w in txt for w in _FAILISH)):
+    if "مطمین" in txt or (len(cands) >= 2 and not any(w in txt for w in _FAILISH)):
         pool = [c for c in cands if not _is_red(c[2])] or cands
         i, j, _ = min(pool, key=lambda c: (c[0], c[1]))        # top-left = the green button
         return (i, j)
@@ -171,7 +171,7 @@ async def tr_clear_pending(uid: int, client: TelegramClient, chat) -> int:
     Find it (a Meowie confirm panel that answers one of OUR commands) and press cancel. -> how many were closed."""
     cid, n = _cid(chat), 0
     async for m in client.iter_messages(chat, limit=40):
-        if getattr(m, "out", False) or not all_buttons(m) or "مطمئن" not in squash(ptxt(m)):
+        if getattr(m, "out", False) or not all_buttons(m) or "مطمین" not in squash(ptxt(m)):
             continue
         if not await _meowie_msg(m, cid):
             continue
@@ -197,7 +197,7 @@ async def tr_clear_pending(uid: int, client: TelegramClient, chat) -> int:
 
 
 TR_CONFIRM_SEC = 90.0        # keep pressing the green button at most this long (the bot cancels by itself after a while)
-TR_CLICK_EVERY = 1.0         # ... one press every second
+TR_CLICK_EVERY = CLICK_EVERY  # ... as often as every other button
 _TR_INFLIGHT = [0]           # transfers running right now (several accounts may transfer in the same group)
 
 
@@ -330,7 +330,7 @@ async def _transfer_once(uid: int, client: TelegramClient, chat, cmd: str) -> Tu
     sq = squash(txt)
     if not all_buttons(reply) and _TR_BUSY not in sq and _TR_CANCEL not in sq and parse_cooldown(txt) is None:
         # the bot often adds the buttons a moment later by EDITING the message
-        reply = await wait_buttons(uid, client, chat, reply, timeout=15.0 if "مطمئن" in sq else 6.0)
+        reply = await wait_buttons(uid, client, chat, reply, timeout=15.0 if "مطمین" in sq else 6.0)
         txt = ptxt(reply)
         sq = squash(txt)
     if _TR_OK in sq:
