@@ -161,6 +161,28 @@ async def garden_wait(client: TelegramClient, chat, view, ready, seconds: float 
     return view
 
 
+async def press_to(uid: int, client: TelegramClient, chat, msg, rc, ready, stable: float = 0.0):
+    """Press AGAIN AND AGAIN until the wanted result is there: an edit that only changes something else is not enough.
+    `ready(page, alert)` sees the NEW page (None while it has not changed) and the alert."""
+    before = _sig(msg)
+    return await press_hard(uid, client, chat, msg, rc, timeout=25.0, stable=stable,
+                            until=lambda m, a: bool(ready(m if _sig(m) != before else None, a)))
+
+
+def _says(word: str):
+    return lambda m, a: word in squash((ptxt(m) if m is not None else "") + " " + (a or ""))
+
+
+def _has(key: str):
+    return lambda m, a: m is not None and find_button(m, key) is not None
+
+
+def _is_buy_page(m) -> bool:
+    """The «how many?» page of one seed (the seed LIST also says «بنویس», so it must be gone)."""
+    t = squash(ptxt(m))
+    return "ریپلای" in t or ("بنویس" in t and not parse_shop(ptxt(m))["items"])
+
+
 async def garden_to_main(uid: int, client: TelegramClient, chat, msg):
     """Walk back (red last button) until the garden main menu (کاشتن + فروشگاه بذر) shows; else reopen it."""
     for _ in range(4):
@@ -181,7 +203,7 @@ async def garden_to_main(uid: int, client: TelegramClient, chat, msg):
 async def garden_step(uid: int, client: TelegramClient, chat, msg, rc, expect: str):
     """Click, then make sure the NEXT page really arrived (the bot sometimes edits in two steps):
     returns the moment the button `expect` is there — the step-edits are followed (stable wait), no blind polling."""
-    view, alert = await press_hard(uid, client, chat, msg, rc, timeout=25.0, stable=0.8)
+    view, alert = await press_to(uid, client, chat, msg, rc, _has(expect), stable=0.8)
     for _ in range(3):
         if find_button(view, expect) is not None or "قفل" in squash(alert):
             break
@@ -199,14 +221,14 @@ async def garden_harvest(uid: int, client: TelegramClient, chat, panel):
         rc = find_button(panel, "برداشت")
         if rc is None:
             raise PanelError("دکمه‌ی برداشت پیدا نشد")
-        view, _ = await press_hard(uid, client, chat, panel, rc, timeout=25.0)
+        view, _ = await press_to(uid, client, chat, panel, rc, lambda m, a: m is not None and harvest_page(m))
         view = await garden_wait(client, chat, view, harvest_page, 6.0, uid=uid)
     rc2 = find_button(view, "برداشت همه")
     if rc2 is None:
         if not harvest_page(view):
             raise PanelError("نه دکمه‌ی «برداشت همه» پیدا شد نه دکمه‌ی عددی")
         rc2 = _number_buttons(view)[0][0]
-    after, alert = await press_hard(uid, client, chat, view, rc2, timeout=25.0, stable=0.8)   # the receipt is built piece by piece
+    after, alert = await press_to(uid, client, chat, view, rc2, _says("برداشتکردی"), stable=0.8)
     after = await garden_wait(client, chat, after, lambda m: "برداشتکردی" in squash(ptxt(m)), 10.0, uid=uid)
     txt = ptxt(after)
     if "برداشتکردی" in squash(txt):
@@ -239,9 +261,9 @@ async def garden_sell(uid: int, client: TelegramClient, chat, panel):
             if not nums:
                 raise PanelError("نه دکمه‌ی «فروش همه» پیدا شد نه دکمه‌ی عددی")
             rc2 = nums[0][0]                                    # the biggest number
-        after, alert = await press_hard(uid, client, chat, view, rc2, timeout=25.0, stable=0.6)
+        after, alert = await press_to(uid, client, chat, view, rc2, _says("فروختی"), stable=0.6)
         if "فروختی" not in squash(ptxt(after)) and find_button(after, "فروش همه") is not None:
-            after, alert = await press_hard(uid, client, chat, after, find_button(after, "فروش همه"), timeout=25.0, stable=0.6)
+            after, alert = await press_to(uid, client, chat, after, find_button(after, "فروش همه"), _says("فروختی"), stable=0.6)
         if "فروختی" in squash(ptxt(after)):
             note(uid, f"garden sold {count} crops")
             evt(uid, "GARDEN", f"sold basket ({count})")
@@ -373,11 +395,11 @@ async def _garden_buy_once(uid: int, client: TelegramClient, chat, panel):
     rc = find_button(panel, "فروشگاه بذر")
     if rc is None:
         raise PanelError("دکمه‌ی فروشگاه بذر پیدا نشد")
-    shop, _ = await press_hard(uid, client, chat, panel, rc, timeout=25.0)
     def shop_ready(m) -> bool:                                      # the buttons may arrive after the text
         its = parse_shop(ptxt(m))["items"]
         return bool(its) and seed_button(m, its, 0) is not None
 
+    shop, _ = await press_to(uid, client, chat, panel, rc, lambda m, a: m is not None and shop_ready(m))
     shop = await garden_wait(client, chat, shop, shop_ready, 6.0, uid=uid)
     info = parse_shop(ptxt(shop))
     items = info["items"]
@@ -422,8 +444,9 @@ async def _garden_buy_once(uid: int, client: TelegramClient, chat, panel):
         return None
 
     idx, it = pick
-    detail, alert = await press_hard(uid, client, chat, shop, seed_button(shop, items, idx), timeout=25.0, stable=0.6)
-    if "ریپلای" not in squash(ptxt(detail)):
+    detail, alert = await press_to(uid, client, chat, shop, seed_button(shop, items, idx),
+                                   lambda m, a: m is not None and _is_buy_page(m), stable=0.6)
+    if not _is_buy_page(detail):
         raise BuyNoReply(f"صفحه‌ی خرید بذر باز نشد {flat(alert)[:60]}")
     res = await _reply_wait(uid, client, chat, detail, str(qty))
     if res is None:
@@ -486,7 +509,7 @@ async def garden_plant(uid: int, client: TelegramClient, chat, panel):
     rc = find_button(panel, "کاشتن")
     if rc is None:
         raise PanelError("دکمه‌ی کاشتن پیدا نشد")
-    view, _ = await press_hard(uid, client, chat, panel, rc, timeout=25.0)
+    view, _ = await press_to(uid, client, chat, panel, rc, lambda m, a: m is not None and bool(_seed_buttons(m)))
     view = await garden_wait(client, chat, view, _seed_buttons, 6.0, uid=uid)   # seed rows may arrive late
     seeds = _seed_buttons(view)
     if not seeds:
@@ -494,7 +517,9 @@ async def garden_plant(uid: int, client: TelegramClient, chat, panel):
     free = parse_garden(ptxt(panel))["free"] or 0
     good = [x for x in seeds if x[1] >= max(1, free)]
     seed_rc = (good or [max(seeds, key=lambda x: x[1])])[0][0]
-    view2, _ = await press_hard(uid, client, chat, view, seed_rc, timeout=25.0, stable=0.6)
+    view2, _ = await press_to(uid, client, chat, view, seed_rc,
+                              lambda m, a: m is not None and (find_button(m, "همه کرت") is not None or "کاشتی" in squash(ptxt(m))
+                                                              or bool(_number_buttons(m)) and not _seed_buttons(m)), stable=0.6)
     view2 = await garden_wait(client, chat, view2, lambda m: find_button(m, "همه کرت") is not None or "کاشتی" in squash(ptxt(m)), 4.0, uid=uid)
     if "کاشتی" in squash(ptxt(view2)):                          # planted right away (e.g. one seed left)
         n, secs = parse_planted(ptxt(view2))
@@ -504,7 +529,7 @@ async def garden_plant(uid: int, client: TelegramClient, chat, panel):
         if _number_buttons(view2):                              # only numbers there -> plant with them
             return await garden_plant_numbers(uid, client, chat, view2)
         raise PanelError("نه دکمه‌ی «همه کرت» پیدا شد نه دکمه‌ی عددی")
-    done, alert = await press_hard(uid, client, chat, view2, rc3, timeout=25.0, stable=0.8)   # «N تا کاشتی» lands in steps
+    done, alert = await press_to(uid, client, chat, view2, rc3, _says("کاشتی"), stable=0.8)        # «N تا کاشتی»
     done = await garden_wait(client, chat, done, lambda m: parse_planted(ptxt(m))[0] is not None, 10.0, uid=uid)
     n, secs = parse_planted(ptxt(done))
     if n is None:

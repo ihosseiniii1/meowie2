@@ -429,6 +429,8 @@ async def press_hard(uid: int, client: TelegramClient, chat, msg, rc: Tuple[int,
             ck.check()
             now = time.time()
             if until is not None and until(fresh, ck.alert):
+                if stable > 0 and fresh is not msg:
+                    fresh = await wait_stable(uid, client, chat, fresh, stable)
                 break
             if now >= end:
                 break

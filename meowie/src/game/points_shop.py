@@ -69,12 +69,29 @@ async def _points_open(uid: int, client: TelegramClient, chat):
     return view
 
 
+_POINTS_RUN: Dict[int, asyncio.Lock] = {}
+_POINTS_KICKED: Dict[int, asyncio.Task] = {}
+
+
+def points_kick(uid: int) -> None:
+    """Starts the points visit of one account right now."""
+    t = _POINTS_KICKED.get(uid)
+    client = ACCOUNTS.get(uid)
+    if client is not None and (t is None or t.done()):
+        _POINTS_KICKED[uid] = spawn(_safe(uid, "points_at", "خرید میو پوینت", points_job, client), f"points-{uid}")
+
+
 async def points_job(uid: int, client: TelegramClient, chat=None) -> None:
-    await xmas_run(uid, client, _points_job)            # own garden group, else the main group (one by one)
+    async with _POINTS_RUN.setdefault(uid, asyncio.Lock()):     # the kicked task and the panel loop never overlap
+        if time.time() < float(ust(uid).get("points_at") or 0):
+            return                                              # the other one has just done this visit
+        await xmas_run(uid, client, _points_job)                # own garden group, else the main group (one by one)
 
 
 async def _points_job(uid: int, client: TelegramClient, chat) -> None:
     s = ust(uid)
+    if not s["running"]:                                 # stopped while waiting for its turn
+        return
     view = await _points_open(uid, client, chat)
     info = parse_candy_shop(_gb_text(view))             # same page layout as the candy cane shop
     timer, read_at = info["timer"], time.time()
@@ -130,7 +147,7 @@ async def _points_job(uid: int, client: TelegramClient, chat) -> None:
         msg = "منتظر شارژ دوباره"
     else:
         msg = f"برف کافی نیست ({snow} · هر کدوم {price})"
-    s["points_at"], s["points_msg"] = nxt, msg
+    s["points_at"], s["points_msg"], s["points_now"] = nxt, msg, False
     ust_save(uid)
     note(uid, "points: " + msg)
     if total or failed:

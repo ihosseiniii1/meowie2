@@ -130,6 +130,8 @@ async def panel_loop(uid: int) -> None:
             continue
         client, chat = c
         try:
+            if s["running"] and s["points_now"] and points_ok(s) and time.time() >= s["points_at"]:     # asked by hand
+                await _safe(uid, "points_at", "خرید میو پوینت", points_job, client, chat)
             if xmas_ok(s) and not s["cal_done"] and time.time() >= s["cal_at"]:
                 await _safe(uid, "cal_at", "تقویم", calendar_job, client, chat)
             if s["running"] and xmas_ok(s) and time.time() >= s["snow_at"]:
@@ -137,9 +139,9 @@ async def panel_loop(uid: int) -> None:
             due = cap_check_due(s)
             if s["running"] and due is not None and time.time() >= due:
                 await cap_job_safe(uid, client, chat)
-            if s["running"] and bait_ok(s) and time.time() >= s["bait_at"]:      # before candy: candy spends ALL snow
+            if s["running"] and not (s["points_now"] and points_ok(s)) and bait_ok(s) and time.time() >= s["bait_at"]:      # before candy: candy spends ALL snow
                 await _safe(uid, "bait_at", "خرید طعمه", bait_job, client, chat)
-            if s["running"] and candy_ok(s) and time.time() >= s["candy_at"]:
+            if s["running"] and not (s["points_now"] and points_ok(s)) and candy_ok(s) and time.time() >= s["candy_at"]:
                 await _safe(uid, "candy_at", "خرید آبنبات", candy_job, client, chat)
             if s["running"] and points_ok(s) and time.time() >= s["points_at"] and points_ready(uid):   # after both
                 await _safe(uid, "points_at", "خرید میو پوینت", points_job, client, chat)
@@ -157,11 +159,11 @@ async def panel_loop(uid: int) -> None:
             target = time.time() + 30
         else:
             target = min([s["snow_at"], s["tree_at"]] + ([] if s["cal_done"] else [s["cal_at"]])
-                         + ([s["candy_at"]] if candy_ok(s) else [])
-                         + ([s["bait_at"]] if bait_ok(s) else [])
+                         + ([s["candy_at"]] if candy_ok(s) and not (s["points_now"] and points_ok(s)) else [])
+                         + ([s["bait_at"]] if bait_ok(s) and not (s["points_now"] and points_ok(s)) else [])
                          + ([rank_next(s)] if is_owner(uid) else [])
                          + ([cap_check_due(s)] if cap_check_due(s) is not None else []))
-        if points_ok(s) and points_ready(uid):
+        if points_ok(s) and (s["points_now"] or points_ready(uid)):
             target = min(target, s["points_at"])
         if s["bank_want"]:
             target = min(target, s["bank_at"])

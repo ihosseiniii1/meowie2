@@ -116,7 +116,7 @@ async def h_candy(request: web.Request) -> web.Response:
 
 
 async def h_points(request: web.Request) -> web.Response:
-    """«میو پوینت» page: on/off switch and «همین الان» (bait and candy are still bought first)."""
+    """«میو پوینت» page: on/off switch and «همین الان» (every eligible account goes to the points shop AT ONCE)."""
     d = await body(request)
     if "enabled" in d:
         CONFIG["points_enabled"] = bool(d.get("enabled"))
@@ -126,10 +126,10 @@ async def h_points(request: web.Request) -> web.Response:
         s = ust(u)
         if points_ok(s) and u in ACCOUNTS and s["running"]:
             if d.get("now"):
-                for k in ("bait_at", "candy_at", "points_at"):
-                    s[k] = 0.0
-                    _FAILS.pop((u, k), None)
+                s["points_now"], s["points_at"] = True, 0.0
+                _FAILS.pop((u, "points_at"), None)
                 ust_save(u)
+                points_kick(u)                      # its own task: never waits behind calendar / snowball / tree
                 n += 1
             wake(u, "panel")
     bus_bump()
