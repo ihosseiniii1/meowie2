@@ -67,6 +67,7 @@ DEFAULTS: Dict[str, Any] = {
     "bank_at": 0.0,          # epoch: earliest next bank attempt (FloodWait / retry)
     "bank_no": "",           # «شماره حساب»
     "bank_msg": "",
+    "bank_type": "",         # «نوع حساب» shown on the card
     "rank_at": 0.0,          # epoch: earliest next visit to «برترین ها» (owner only)
     "rank_full_at": 0.0,     # epoch: last time all three boards were read
     "rank_sig": {},          # snow / candy counts at the last read

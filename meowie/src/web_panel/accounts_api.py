@@ -5,7 +5,7 @@
 # ===========================================================================
 FIELDS = ("fish_at", "fish_n", "fish_on", "fish_msg", "meow_on", "name", "phone", "chat", "running", "cal_day", "cal_at", "cal_done", "cal_opened", "gb_cap_at", "gb_full", "gb_full_at", "snow_at", "meow_at", "meow_n",
           "level", "need_level", "meow_bal", "throws_ok", "throws_fail", "throws_since_tree",
-          "tree_due", "tree_n", "tree_level", "candy_at", "candy_bought", "candy_spent", "candy_left", "candy_max", "candy_msg", "bait_at", "bait_bought", "bait_left", "bait_max", "bait_msg", "snow_bal", "points_at", "points_bought", "points_spent", "points_left", "points_max", "points_msg", "bank_want", "bank_at", "bank_no", "bank_msg", "garden_on", "g_premium", "g_ok", "g_small", "g_flood_until", "g_flood_kind", "g_link", "g_title", "g_at", "g_cycles", "g_buys", "g_plants", "g_harvests", "g_earn", "last")
+          "tree_due", "tree_n", "tree_level", "candy_at", "candy_bought", "candy_spent", "candy_left", "candy_max", "candy_msg", "bait_at", "bait_bought", "bait_left", "bait_max", "bait_msg", "snow_bal", "points_at", "points_bought", "points_spent", "points_left", "points_max", "points_msg", "bank_want", "bank_at", "bank_no", "bank_msg", "bank_type", "garden_on", "g_premium", "g_ok", "g_small", "g_flood_until", "g_flood_kind", "g_link", "g_title", "g_at", "g_cycles", "g_buys", "g_plants", "g_harvests", "g_earn", "last")
 STATE_KEYS = tuple(k for k in FIELDS if k not in ("name", "phone", "last", "running", "chat")) + ("gifts", "cal_log")   # فقط این‌ها از بکاپ برمی‌گردند
 
 
@@ -137,7 +137,7 @@ async def h_points(request: web.Request) -> web.Response:
 
 
 async def h_bank(request: web.Request) -> web.Response:
-    """«بانک میویی» page. No uid = every account without a number; with uid = that account (read again).
+    """«بانک میویی» page. No uid = every account without a number; with uid = that account. A saved number is never read again.
     Stopped accounts stay queued and do it as soon as they run."""
     d = await body(request)
     try:
@@ -147,7 +147,7 @@ async def h_bank(request: web.Request) -> web.Response:
     n = 0
     for u in known_uids():
         s = ust(u)
-        if (u == only) if only else not s.get("bank_no"):
+        if (not only or u == only) and not s.get("bank_no"):
             s["bank_want"], s["bank_msg"] = True, ""
             if time.time() >= float(s.get("bank_at") or 0):
                 s["bank_at"] = 0.0                  # a running FloodWait / retry wait is kept

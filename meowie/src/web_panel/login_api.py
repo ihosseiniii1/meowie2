@@ -90,9 +90,10 @@ async def adopt_client(client: TelegramClient, me, chat: str = "", autostart: bo
         async with ulock(uid):
             if state:
                 s = ust(uid)
-                for k in STATE_KEYS:
-                    if k in state:
+                for k in DEFAULTS:
+                    if k in state and k not in ("running", "chat", "name", "phone"):
                         s[k] = state[k]
+                s.update(cap_seen_at=0.0, bait_at=0.0, candy_at=0.0, points_at=0.0)
                 ust_save(uid)
             if chat:
                 await set_chat(uid, chat)

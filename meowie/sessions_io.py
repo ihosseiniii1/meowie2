@@ -329,7 +329,7 @@ def _scan_zip(name: str, data: bytes, depth: int, budget: list) -> List[Found]:
         zf = zipfile.ZipFile(io.BytesIO(data))
     except zipfile.BadZipFile:
         return [Found(source=name, error="فایل ZIP خراب است")]
-    infos = [i for i in zf.infolist() if not i.is_dir() and not _skip(i.filename)]
+    infos = [i for i in zf.infolist() if not i.is_dir() and not _skip(i.filename) and not i.filename.startswith("paneldata/")]
     if len(infos) > MAX_ENTRIES:
         return [Found(source=name, error="تعداد فایل‌های داخل ZIP بیش از حد است")]
     out: List[Found] = []
@@ -337,7 +337,7 @@ def _scan_zip(name: str, data: bytes, depth: int, budget: list) -> List[Found]:
     # --- manifest بکاپ خود پنل
     states: Dict[str, dict] = {}
     for i in infos:
-        if PurePosixPath(i.filename).name == "manifest.json" and i.file_size < 5_000_000:
+        if PurePosixPath(i.filename).name == "manifest.json" and i.file_size < 50_000_000:
             try:
                 m = json.loads(zf.read(i).decode("utf-8"))
                 if m.get("app") == MANIFEST_APP:

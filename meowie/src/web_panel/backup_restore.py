@@ -90,7 +90,36 @@ def parts_for(uid: int) -> Optional["Parts"]:
 
 def state_of(uid: int) -> dict:
     s = ust(uid)
-    return {k: s.get(k) for k in FIELDS + ("gifts", "cal_log") if k != "last"}
+    return {k: s.get(k) for k in DEFAULTS}                 # everything the panel remembers about the account
+
+
+PANEL_FILES = re.compile(r"(ranking\.json|group_logo\.json|transfer_memory\.json|logo_(main|garden)\.jpg|gift_emoji/[\w-]+\.\w+)")
+
+
+def pack_panel_files(z: "zipfile.ZipFile") -> None:
+    for p in DATA_DIR.rglob("*"):
+        rel = p.relative_to(DATA_DIR).as_posix()
+        if p.is_file() and PANEL_FILES.fullmatch(rel):
+            z.write(p, "paneldata/" + rel)
+
+
+def restore_panel_files(data: bytes) -> bool:
+    """Writes the «paneldata/» files of a panel backup back into data/ (only the known names)."""
+    n = 0
+    try:
+        with zipfile.ZipFile(io.BytesIO(data)) as z:
+            for i in z.infolist():
+                rel = i.filename[len("paneldata/"):]
+                if i.filename.startswith("paneldata/") and PANEL_FILES.fullmatch(rel) and i.file_size < 20_000_000:
+                    dst = DATA_DIR / rel
+                    dst.parent.mkdir(parents=True, exist_ok=True)
+                    dst.write_bytes(z.read(i))
+                    n += 1
+    except (zipfile.BadZipFile, OSError) as e:
+        evt(0, "IMPORT", f"panel files: {e}", logging.WARNING)
+    if n:
+        _RANK[0] = None                       # read ranking.json again
+    return n > 0
 
 
 async def h_backup(request: web.Request) -> web.Response:
@@ -126,12 +155,11 @@ async def h_backup(request: web.Request) -> web.Response:
         data, ctype, fname = zbuf.getvalue(), "application/zip", f"meowie-session-files-{stamp}.zip"
     else:
         manifest = {"app": MANIFEST_APP, "version": 1, "created": time.time(),
-                    "config": {"cmd_text": CONFIG["cmd_text"], "meow_text": CONFIG["meow_text"],
-                               "snow_fallback": CONFIG["snow_fallback"],
-                               "gg_title_tpl": CONFIG["gg_title_tpl"], "gg_title_old": CONFIG["gg_title_old"]},
+                    "config": dict(CONFIG),                              # every panel setting
                     "accounts": [{"uid": u, "name": ust(u).get("name") or "", "file": f"sessions/{u}.txt",
                                   "state": state_of(u)} for u, _ in rows]}
         with zipfile.ZipFile(zbuf, "w", zipfile.ZIP_DEFLATED) as z:
+            pack_panel_files(z)
             z.writestr("manifest.json", json.dumps(manifest, ensure_ascii=False, indent=2, default=str))
             for u, p in rows:
                 z.writestr(f"sessions/{u}.txt", to_telethon_string(p))
@@ -260,14 +288,16 @@ async def h_import(request: web.Request) -> web.Response:
     found = [f for f in found if not f.config]
     if cfgs and opts.get("restore_settings", "1") == "1":
         c = cfgs[0].config
-        try:
-            cmd, meow, snow = str(c["cmd_text"]).strip(), str(c["meow_text"]).strip(), int(c["snow_fallback"])
-            if cmd and meow and 60 <= snow <= 86400:
-                CONFIG["cmd_text"], CONFIG["meow_text"], CONFIG["snow_fallback"] = cmd, meow, snow
-                save_config()
-                restored = True
-        except (KeyError, TypeError, ValueError):
-            pass
+        for k, v in c.items():
+            old = CONFIG.get(k)
+            number = isinstance(old, (int, float)) and isinstance(v, (int, float))
+            if k in CONFIG and (isinstance(v, type(old)) or number):
+                CONFIG[k] = v
+        save_config()
+        restored = True
+    if opts.get("restore_settings", "1") == "1":
+        for _, data in files:
+            restored = restore_panel_files(data) or restored
 
     items, seen = [], set()
     for f in found:

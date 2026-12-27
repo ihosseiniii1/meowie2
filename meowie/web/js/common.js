@@ -198,7 +198,7 @@ function palRender(){
     `<button type="button" class="${i === palSel ? 'on' : ''}" data-i="${i}">${ic(r.icn, 'sm')}<span class="t">${esc(r.t)}</span><small>${r.sub ? `<bdi class="ltr">${esc(r.sub)}</bdi> · ` : ''}${r.tag}</small>${ic('chev', 'sm go')}</button>`).join('')
     || `<div class="palempty">${t('pal_empty')}</div>`;
 }
-const palIcon = p => ({points:'flake', bank:'nav-transfer', accounts:'users', fish:'nav-fish', meow:'paw', transfer:'nav-transfer', logs:'nav-logs', backup:'nav-backup', settings:'nav-settings', system:'zap', cores:'refresh', calendar:'cal', garden:'leaf', ranking:'candy-cross', tree:'tree', gift:'nav-gift', collection:'nav-gift', ggroups:'nav-ggroups', admin:'shield'})[p] || 'search';
+const palIcon = p => ({points:'flake', bank:'bank', accounts:'users', fish:'nav-fish', meow:'paw', transfer:'nav-transfer', logs:'nav-logs', backup:'nav-backup', settings:'nav-settings', system:'zap', cores:'refresh', calendar:'cal', garden:'leaf', ranking:'candy-cross', tree:'tree', gift:'nav-gift', collection:'nav-gift', ggroups:'nav-ggroups', admin:'shield'})[p] || 'search';
 function palShow(){
   if ($('#app').hidden) return;
   pal.hidden = false; palOpen_ = true; palSel = 0;

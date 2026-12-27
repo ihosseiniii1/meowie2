@@ -42,6 +42,10 @@ def _bank_wait(uid: int, why: str, secs: float) -> None:
 
 async def _bank_job(uid: int, client: TelegramClient, chat) -> None:
     s = ust(uid)
+    if s.get("bank_no"):                                # already saved: never look again
+        s["bank_want"] = False
+        ust_save(uid)
+        return
     try:
         view = await _bank_view(uid, client, chat)
     except BankLock as e:
@@ -64,6 +68,8 @@ async def _bank_job(uid: int, client: TelegramClient, chat) -> None:
         view = await _bank_view(uid, client, chat)      # «بانک میویی» again -> the account card
         number = parse_bank_number(_gb_text(view)) or parse_bank_number(_gb_text(after))
     s["bank_no"], s["bank_want"], s["bank_at"] = number, False, 0.0
+    kind = re.search(r"نوع ?حساب ?: ?([^\s:|]{2,15})", keepsp(_gb_text(view)))
+    s["bank_type"] = kind.group(1) if kind else ""
     s["bank_msg"] = "شماره حساب گرفته شد"
     ust_save(uid)
     note(uid, "bank: " + s["bank_msg"])
