@@ -5,7 +5,7 @@
 # ===========================================================================
 FIELDS = ("fish_at", "fish_n", "fish_on", "fish_msg", "meow_on", "name", "phone", "chat", "running", "cal_day", "cal_at", "cal_done", "cal_opened", "gb_cap_at", "gb_full", "gb_full_at", "snow_at", "meow_at", "meow_n",
           "level", "need_level", "meow_bal", "throws_ok", "throws_fail", "throws_since_tree",
-          "tree_due", "tree_n", "tree_level", "candy_at", "candy_bought", "candy_spent", "candy_left", "candy_max", "candy_msg", "bait_at", "bait_bought", "bait_left", "bait_max", "bait_msg", "snow_bal", "points_at", "points_bought", "points_spent", "points_left", "points_max", "points_msg", "bank_want", "bank_at", "bank_no", "bank_msg", "bank_type", "bank_op", "bank_op_at", "bank_op_msg", "garden_on", "g_premium", "g_ok", "g_small", "g_flood_until", "g_flood_kind", "g_link", "g_title", "g_at", "g_cycles", "g_buys", "g_plants", "g_harvests", "g_earn", "last")
+          "tree_due", "tree_n", "tree_level", "candy_at", "candy_bought", "candy_spent", "candy_left", "candy_max", "candy_msg", "bait_at", "bait_bought", "bait_left", "bait_max", "bait_msg", "snow_bal", "points_at", "points_bought", "points_spent", "points_left", "points_max", "points_msg", "bank_want", "bank_at", "bank_no", "bank_msg", "bank_type", "bank_op", "bank_op_at", "bank_op_msg", "bank_bal", "bank_bal_at", "garden_on", "g_premium", "g_ok", "g_small", "g_flood_until", "g_flood_kind", "g_link", "g_title", "g_at", "g_cycles", "g_buys", "g_plants", "g_harvests", "g_earn", "last")
 STATE_KEYS = tuple(k for k in FIELDS if k not in ("name", "phone", "last", "running", "chat")
                    and not k.startswith("bank_op")) + ("gifts", "cal_log")   # فقط این‌ها از بکاپ برمی‌گردند
 
@@ -171,7 +171,7 @@ async def h_bank_money(request: web.Request) -> web.Response:
         CONFIG["bank_dest"] = dest
         save_config()
     op = str(d.get("op") or "")
-    if op and op not in ("dep", "send", "cancel"):
+    if op and op not in ("dep", "send", "bal", "cancel"):
         return fail("درخواست نامعتبر")
     try:
         only = int(d.get("uid") or 0)
@@ -193,9 +193,17 @@ async def h_bank_money(request: web.Request) -> web.Response:
             continue
         if not s.get("bank_no") or (op == "send" and s["bank_no"] == dest):
             continue
+        cash = bal_of(u)
+        if op == "dep" and cash is not None and cash < BANK_MIN and not bank_pending(s):
+            s.update(bank_op="", bank_op_msg=bank_low_msg(str(s.get("bank_op_msg") or "")))
+            ust_save(u)                               # never queued: nothing worth depositing
+            continue
         if time.time() >= float(s.get("bank_op_at") or 0):
             s["bank_op_at"] = 0.0                     # a running card rest is kept
-        s.update(bank_op=op, bank_op_dest=dest if op == "send" else "", bank_op_msg="", bank_op_fail=0)
+        if op == "bal" and s.get("bank_op"):
+            continue                                  # never replaces a queued money job
+        s.update(bank_op=op, bank_op_dest=dest if op == "send" else "", bank_op_fail=0,
+                 bank_op_msg=s.get("bank_op_msg", "") if op == "bal" else "")
         _FAILS.pop((u, "bank_op_at"), None)
         ust_save(u)
         n += 1

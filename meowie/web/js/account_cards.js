@@ -132,6 +132,12 @@ function renderCounts(){
   $('#stats').hidden = !accs.length;
   const tiles = tile('users', t('st_total'), accs.length) + tile('wifi', t('st_online'), on, 'ok') + tile('play', t('st_running'), run, 'gold') + tile(bad ? 'alert' : 'check', t('st_attention'), bad, bad ? 'bad' : 'ok');
   if ($('#stats').dataset.sig !== tiles){ $('#stats').dataset.sig = tiles; $('#stats').innerHTML = tiles; }
+  const pct = n => accs.length ? Math.round(n * 100 / accs.length) : 0;
+  const donut = (p, c, cb, label) => `<div class="donut-item"><div class="donut" style="--p:${p};--c:var(${c});--cb:var(${cb})"><b>${p}%</b></div>${label}</div>`;
+  $('#donuts').hidden = !accs.length;
+  setH($('#donuts'), `<h3>${t('dn_title')}</h3><p>${t('dn_sub')}</p><div class="donuts">`
+    + donut(pct(run), '--acc2', '--okbg', t('st_running')) + donut(pct(on), '--blue', '--bluebg', t('st_online'))
+    + donut(pct(bad), '--bad', '--badbg', t('st_attention')) + `</div>`);
   $('#accSub').textContent = accs.length ? tf('acc_sub_line', {on: accs.filter(a => a.status === 'online').length, total: accs.length, run}) : t('accounts_sub');
 }
 $$('#ftabs button').forEach(b => b.onclick = () => { filter = b.dataset.f; applyFilter(); });

@@ -75,6 +75,9 @@ DEFAULTS: Dict[str, Any] = {
     "bank_op_at": 0.0,       # epoch: earliest next attempt (card rest / FloodWait / retry)
     "bank_op_msg": "",       # result / reason of waiting
     "bank_op_fail": 0,
+    "bank_bal": None,        # bank balance at the last look
+    "bank_bal_at": 0.0,
+    "bank_pend": None,       # deposit whose receipt never showed (checked against the balance)
     "rank_at": 0.0,          # epoch: earliest next visit to «برترین ها» (owner only)
     "rank_full_at": 0.0,     # epoch: last time all three boards were read
     "rank_sig": {},          # snow / candy counts at the last read

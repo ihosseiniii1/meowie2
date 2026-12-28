@@ -103,7 +103,7 @@ $('#rsMore').onclick = () => { stopImportPoll(); $('#rsSetup').hidden = false; $
 let lastLog = 0, logLines = [], logErr = 0, logFirst = true;
 const box = $('#logbox');
 const hh = t => new Date(t * 1000).toLocaleTimeString('en-GB');
-function setNavErr(){ const n = $('#nLog'); n.hidden = !logErr; n.textContent = logErr > 99 ? '99+' : logErr; }
+function setNavErr(){ for (const n of [$('#nLog'), $('#tbLog')]){ n.hidden = !logErr; n.textContent = logErr > 99 ? '99+' : logErr; } }
 function addLogLine(r){
   const stick = $('#logAuto').checked;
   const d = document.createElement('div');

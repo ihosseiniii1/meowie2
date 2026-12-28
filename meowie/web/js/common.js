@@ -44,13 +44,26 @@ function morphNode(o, n){
 }
 
 /* ---------- theme ---------- */
-function applyTheme(t){
-  document.documentElement.dataset.theme = t;
+const darkMq = matchMedia('(prefers-color-scheme: dark)');
+function applyTheme(mode){                              /* light | dark | system */
+  const t = mode === 'system' ? (darkMq.matches ? 'dark' : 'light') : mode;
+  Object.assign(document.documentElement.dataset, {theme: t, themeMode: mode});
   $$('.js-theme').forEach(b => b.innerHTML = ic(t === 'dark' ? 'sun' : 'moon'));
-  try { localStorage.setItem('meowie_theme', t); } catch {}
+  $$('[data-theme-set]').forEach(b => b.classList.toggle('on', b.dataset.themeSet === mode));
+  try { localStorage.setItem('meowie_theme', mode); } catch {}
 }
 $$('.js-theme').forEach(b => b.onclick = () => applyTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'));
-applyTheme(document.documentElement.dataset.theme || 'dark');
+$$('[data-theme-set]').forEach(b => b.onclick = () => applyTheme(b.dataset.themeSet));
+darkMq.addEventListener('change', () => { if (document.documentElement.dataset.themeMode === 'system') applyTheme('system'); });
+applyTheme(document.documentElement.dataset.themeMode || 'light');
+
+/* ---------- top bar: popovers and shortcuts ---------- */
+document.addEventListener('click', e => {
+  const opener = e.target.closest('[data-pop]'), inside = e.target.closest('.pop'), to = e.target.closest('[data-go]');
+  $$('.pop').forEach(p => { if (opener && p.id === opener.dataset.pop) p.hidden = !p.hidden; else if (p !== inside || to) p.hidden = true; });
+  if (to) go(to.dataset.go);
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape') $$('.pop').forEach(p => p.hidden = true); });
 
 /* ---------- toasts: a stack — several results can be on screen at once; click one to dismiss it ---------- */
 const toastBox = $('#toasts');
@@ -131,6 +144,7 @@ let page = 'accounts', profileUid = 0;
 function applyRole(role){
   ROLE = role === 'viewer' ? 'viewer' : 'owner';
   document.body.dataset.role = ROLE;
+  if ($('#tbName')) $('#tbName').textContent = ROLE === 'viewer' ? 'Viewer' : 'Admin';
   PAGES = isViewer() ? ['collection'] : OWNER_PAGES;
   $$('.vw-only').forEach(e => e.hidden = !isViewer());
   if (isViewer()){

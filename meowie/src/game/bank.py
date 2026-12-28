@@ -86,6 +86,24 @@ BANK_CASH_KEEP = 500_000      # this much «میو پوینت هات» (cash) al
 BANK_FEE_PCT = 2              # card-to-card fee ...
 BANK_FEE_MAX = 100_000        # ... never more than this
 BANK_OP_TRIES = 5             # failed attempts before a queued money job is dropped
+BANK_MIN = 5_000_000          # below this nothing is deposited / sent (cash is known from the last «میو» answer)
+BANK_PEND_TTL = 3600          # an unclear deposit is checked against the balance for this long
+BANK_LOW_MSG = "زیر ۵ میلیون؛ تلاش نشد"
+
+
+def bank_low_msg(old: str) -> str:
+    """A skipped account keeps showing its last successful result."""
+    return old if old.endswith(("واریز شد", "کارت به کارت شد")) else BANK_LOW_MSG
+
+
+def bank_pending(s: dict) -> Optional[dict]:
+    """A deposit whose ✔ was pressed but whose receipt never showed -> {amount, before, at}."""
+    p = s.get("bank_pend")
+    if isinstance(p, dict) and time.time() - float(p.get("at") or 0) < BANK_PEND_TTL:
+        return p
+    old = str(s.get("bank_op_msg") or "")            # left by the previous version: the amount is in the text
+    m = re.search(r"میخوای\D{0,4}?(\d[\d,٬]*)", squash(old)) if old.startswith("واریز تایید نشد") else None
+    return {"amount": _num(m.group(1)), "before": 0, "at": time.time()} if m else None
 
 
 def bank_send_amount(balance: int) -> int:
@@ -188,7 +206,22 @@ async def _bank_main(uid: int, client: TelegramClient, chat):
     number = parse_bank_number(_gb_text(view))
     if number:
         ust(uid)["bank_no"] = number
+    ust(uid)["bank_bal"], ust(uid)["bank_bal_at"] = balance, time.time()
     return view, balance
+
+
+async def _bank_confirm(uid: int, client: TelegramClient, chat, view, rc):
+    """✔ again and again (the SAME confirm message = the same transaction) until the page moves on."""
+    def done(m, a) -> bool:
+        return not _bank_confirm_page(m) or "کافی" in squash(a) or parse_bank_rest(a) is not None
+
+    alert = ""
+    for _ in range(3):                                  # the bot may repeat one alert / stay silent for a while
+        view, alert = await press_hard(uid, client, chat, view, rc, timeout=30.0, until=done)
+        view = await garden_wait(client, chat, view, lambda m: not _bank_confirm_page(m), 8.0, uid=uid)
+        if done(view, alert):
+            break
+    return await wait_stable(uid, client, chat, view, 0.6), alert
 
 
 async def _bank_close(uid: int, client: TelegramClient, chat, view) -> None:
@@ -201,13 +234,13 @@ async def _bank_deposit(uid: int, client: TelegramClient, chat) -> int:
     """Moves (cash - 500k) into the account. -> the amount deposited (0 = nothing above the reserve)."""
     why = ""
     for _ in range(3):
-        view, _bal = await _bank_main(uid, client, chat)
+        view, before = await _bank_main(uid, client, chat)
         page_ = await _bank_click(uid, client, chat, view, "واریز",
                                   lambda m: _bank_num("میوپوینتهات", _gb_text(m)) is not None)
         cash = _bank_num("میوپوینتهات", _gb_text(page_))
         bal_set(uid, cash)
         amount = cash - BANK_CASH_KEEP
-        if amount <= 0:
+        if cash < BANK_MIN:
             await _bank_close(uid, client, chat, page_)
             return 0
         ask_ = await _bank_reply(uid, client, chat, page_, str(amount))
@@ -218,18 +251,24 @@ async def _bank_deposit(uid: int, client: TelegramClient, chat) -> int:
             if rc is None:
                 raise PanelError("دکمه‌ی تایید پیدا نشد")
 
-            def done(m, a) -> bool:
-                return not _bank_confirm_page(m) or "کافی" in squash(a)
-
-            after, alert = await press_hard(uid, client, chat, ask_, rc, timeout=30.0, until=done)
-            if "بهحسابتواریز" in squash(_gb_text(after)):
-                bal_set(uid, BANK_CASH_KEEP)
+            s = ust(uid)
+            s["bank_pend"] = {"amount": amount, "before": before, "at": time.time()}
+            ust_save(uid)
+            after, alert = await _bank_confirm(uid, client, chat, ask_, rc)
+            ok_ = "بهحسابتواریز" in squash(_gb_text(after))
+            short = "کافی" in squash(_gb_text(after) + alert)
+            if not ok_ and not short:                    # no receipt: the balance tells the truth
+                _view, now_ = await _bank_main(uid, client, chat)
+                ok_ = now_ >= before + amount
+                if not ok_:
+                    raise PanelError("واریز هنوز تایید نشده؛ دوباره چک می‌شود")
+            s["bank_pend"] = None
+            if ok_:
+                s["bank_bal"] = before + amount
+                bal_set(uid, cash - amount)
                 evt(uid, "BANK", f"deposited {amount:,}")
                 return amount
-            why = alert or _gb_text(after)
-            if "کافی" not in squash(why):
-                raise PanelError("واریز تایید نشد: " + flat(why)[:100])
-            ask_ = after
+            why, ask_ = alert or _gb_text(after), after
         why = _gb_text(ask_)
         await _bank_close(uid, client, chat, ask_)       # «میو پوینت کافی نداری»: close, open again, read the cash again
     raise PanelError("واریز نشد: " + flat(why)[:100])
@@ -246,20 +285,32 @@ def _bank_op_end(uid: int, msg: str, level: int = logging.INFO) -> None:
 async def _bank_money(uid: int, client: TelegramClient, chat) -> None:
     s = ust(uid)
     op, dest = s.get("bank_op"), str(s.get("bank_op_dest") or "")
-    if op not in ("dep", "send"):
+    if op not in ("dep", "send", "bal"):
         return
     if op == "send" and (not parse_bank_dest(dest) or dest == s.get("bank_no")):
         return _bank_op_end(uid, "مقصد خالی است یا شماره‌ی خود همین اکانت است", logging.WARNING)
     try:
-        moved = await _bank_deposit(uid, client, chat)   # «send» too: the cash goes to the account first
+        if op == "bal":                                  # only look: the number on the back of the card
+            await _bank_main(uid, client, chat)
+            return _bank_op_end(uid, str(s.get("bank_op_msg") or "") or "موجودی خوانده شد")
+        moved, pend = 0, bank_pending(s)
+        if pend:                                         # did the last ✔ go through after all?
+            _view, now_ = await _bank_main(uid, client, chat)
+            s["bank_pend"] = None
+            if now_ >= pend["before"] + pend["amount"]:
+                moved = pend["amount"]
+                bal_set(uid, BANK_CASH_KEEP)
+        cash = bal_of(uid)                               # from the last «میو» answer (None = never read: look)
+        if not moved and (cash is None or cash >= BANK_MIN):
+            moved = await _bank_deposit(uid, client, chat)   # «send» too: the cash goes to the account first
         if op == "dep":
-            return _bank_op_end(uid, f"{moved:,} واریز شد" if moved else "پول نقد بیشتر از ۵۰۰k نیست")
+            return _bank_op_end(uid, f"{moved:,} واریز شد" if moved else bank_low_msg(str(s.get("bank_op_msg") or "")))
         view, balance = await _bank_main(uid, client, chat)
         if dest == s.get("bank_no"):
             return _bank_op_end(uid, "مقصد شماره‌ی خود همین اکانت است", logging.WARNING)
         amount = bank_send_amount(balance)
-        if amount <= 0:
-            return _bank_op_end(uid, "موجودی حساب برای کارت به کارت کافی نیست")
+        if balance < BANK_MIN:
+            return _bank_op_end(uid, BANK_LOW_MSG)
         form = await _bank_click(uid, client, chat, view, "کارت به کارت",
                                  lambda m: "شمارهحسابمقصدرو" in squash(_gb_text(m)))
         ask_ = await _bank_reply(uid, client, chat, form, f"{amount} {dest}")
@@ -291,14 +342,18 @@ async def _bank_money(uid: int, client: TelegramClient, chat) -> None:
     # from here on the job is NEVER repeated by itself: an unclear result must not send money twice
     _bank_op_end(uid, f"در حال تایید کارت به کارت {amount:,}")
 
-    def done(m, a) -> bool:                              # the ✔ is pressed again and again until the page moves on
-        return not _bank_confirm_page(m) or parse_bank_rest(a) is not None
-
-    after, alert = await press_hard(uid, client, chat, ask_, rc, timeout=30.0, until=done)
-    after = await wait_stable(uid, client, chat, after, 0.6)
+    after, alert = await _bank_confirm(uid, client, chat, ask_, rc)
     rest = parse_bank_rest(_gb_text(after))
     rest = parse_bank_rest(alert) if rest is None else rest
-    if "تراکنشموفقیت" in squash(_gb_text(after)):
+    ok_ = "تراکنشموفقیت" in squash(_gb_text(after))
+    if not ok_ and rest is None:                         # no receipt: did the money leave the account?
+        try:
+            _view, now_ = await _bank_main(uid, client, chat)
+            ok_ = now_ <= balance - amount
+        except (PanelError, BankRest):
+            pass
+    if ok_:
+        s["bank_bal"] = max(0, balance - amount - min(BANK_FEE_MAX, -(-amount * BANK_FEE_PCT // 100)))
         _bank_op_end(uid, f"{amount:,} کارت به کارت شد")
         await notify(uid, f"💳 کارت به کارت انجام شد: `{amount:,}` ← `{dest}`")
     elif rest is not None:                               # the bot refused: nothing was sent, try after the rest

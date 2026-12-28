@@ -33,6 +33,15 @@ function bankCard(a){
     + `<g fill="#f2d58a" font-size="16" font-weight="600" direction="ltr"><text x="32" y="210">${esc(who)}</text><text x="220" y="210">${+a.level || '—'}</text>`
     + `<text x="286" y="210">${esc(a.bank_type || (a.bank_no ? 'عادی' : '—'))}</text></g></svg>`;
 }
+/* the back of the card (shown on hover): the bank balance at the last look */
+function bankBack(a){
+  const known = a.bank_bal != null, at = +a.bank_bal_at || 0;
+  return `<svg viewBox="0 0 420 240" aria-hidden="true"><rect width="420" height="240" fill="#141414"/>`
+    + `<rect x="9" y="9" width="402" height="222" rx="14" fill="none" stroke="#8a6d2a"/><rect y="30" width="420" height="42" fill="#050505"/>`
+    + `<text x="210" y="112" fill="#a48a4c" font-size="15" text-anchor="middle" direction="rtl">موجودی حساب</text>`
+    + `<text x="210" y="157" fill="#f6e2a6" font-size="36" font-weight="700" text-anchor="middle" font-family="monospace" direction="ltr">${known ? (+a.bank_bal).toLocaleString('en-US') : '—'}</text>`
+    + `<text x="210" y="196" fill="#8f7a45" font-size="12" text-anchor="middle" direction="rtl">${known && at ? 'آخرین بررسی: ' + new Date(at * 1000).toLocaleString('fa-IR', {month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'}) : 'هنوز خوانده نشده'}</text></svg>`;
+}
 function renderBank(){
   if (page !== 'bank') return;
   const have = accs.filter(a => a.bank_no).length;
@@ -44,6 +53,7 @@ function renderBank(){
   $('#bkDep').disabled = !have;
   $('#bkSend').disabled = !have || !dest;
   $('#bkStop').disabled = !accs.some(a => a.bank_op);
+  $('#bkBal').disabled = !have;
   setH($('#bkList'), accs.map(a => {
     if (a.bank_no){
       const wait = a.bank_op && +a.bank_op_at > Date.now() / 1000 ? ` · <b class="ltr" data-ts="${+a.bank_op_at}">${fmtLeft(a.bank_op_at)}</b>` : '';
@@ -51,8 +61,9 @@ function renderBank(){
       const acts = a.bank_op ? `<button type="button" class="btn sm" data-op="cancel" data-uid="${a.uid}">${t('cancel')}</button>`
         : `<button type="button" class="btn sm" data-op="dep" data-uid="${a.uid}">${t('bank_dep')}</button>`
           + `<button type="button" class="btn sm" data-op="send" data-uid="${a.uid}" ${dest && dest !== a.bank_no ? '' : 'disabled'}>${t('bank_send_all')}</button>`;
-      return `<div class="bk-item" data-key="${a.uid}"><button type="button" class="bk-card" data-copy="${esc(a.bank_no)}" title="${t('bank_copy')}">${bankCard(a)}</button>
-        <div class="bk-foot"><small>${st}</small>${acts}</div></div>`;
+      const bal = a.bank_bal == null ? '' : `<b>${t('bank_bal')}: <span class="ltr">${(+a.bank_bal).toLocaleString('en-US')}</span></b><br>`;
+      return `<div class="bk-item" data-key="${a.uid}"><button type="button" class="bk-card" data-copy="${esc(a.bank_no)}" title="${t('bank_copy')}"><span class="bk-flip">${bankCard(a)}${bankBack(a)}</span></button>
+        <div class="bk-foot"><small>${bal}${st}</small>${acts}</div></div>`;
     }
     const run = a.running && a.status === 'online';
     const state = !a.bank_want ? t('bank_none') : !run ? t('bank_wait_run')
@@ -82,6 +93,7 @@ $('#bkSave').onclick = async () => { const i = $('#bkDest'); if (await bankMoney
 $('#bkDep').onclick = () => bankAsk('dep', 0);
 $('#bkSend').onclick = () => bankAsk('send', 0);
 $('#bkStop').onclick = () => bankAsk('cancel', 0);
+$('#bkBal').onclick = () => bankAsk('bal', 0);
 $('#bkList').addEventListener('click', e => {
   const o = e.target.closest('button[data-op]');
   if (o){ if (!o.disabled) bankAsk(o.dataset.op, +o.dataset.uid); return; }
