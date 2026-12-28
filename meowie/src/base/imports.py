@@ -29,6 +29,7 @@ import collections
 import difflib
 import zlib
 import contextlib
+import datetime
 import functools
 import gzip
 import hashlib

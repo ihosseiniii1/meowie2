@@ -142,9 +142,14 @@ ADMIN_PASSWORD="یک-پسورد-قوی" python app.py
 `parse_meow_wait, parse_meow_points, probe_unlock, meow_job`
 
 ### `src/game/garden.py`
-باغچه: خرید بذر، کاشت، برداشت، فروش
+باغچه: خواندن صفحه‌ها، انتخاب چت و زمان‌بندی اکانت‌ها
 
-`ptxt, parse_garden, parse_price, seed_order, parse_shop, parse_planted, _seed_buttons, wait_buttons, garden_to_main, garden_step, garden_harvest, garden_sell, _reply_wait, BuyNoReply, garden_buy, _garden_buy_once, garden_plant, garden_job, _garden_job, _garden_active, garden_run_lock, _garden_one, _NoLock, _own_group, garden_dest, garden_ready, _garden_scope, garden_where_chat, garden_chat, _garden_run, garden_coordinator`
+`ptxt, parse_garden, parse_price, seed_order, parse_shop, parse_planted, _seed_buttons, wait_buttons, garden_wait, press_to, all_button, garden_step, seed_button, _number_buttons, garden_dest, garden_ready, garden_where_chat, garden_chat, _garden_run, garden_coordinator`
+
+### `src/game/garden_engine.py`
+چرخه‌ی باغچه (برداشت، فروش، کاشت، خرید): ایونت‌محور، بدون مکث ثابت، ۳ تلاش ← پنل جدید، لاگ زمان (`TIMING`). راهنما: `INSTALL_GARDEN.md`.
+
+`g_click, g_open, g_main, g_harvest, g_sell, g_shop, g_buy, g_plant, _g_cycle, garden_job`
 
 ### `src/game/giftbox_open.py`
 باز کردن گیفت باکس و آیکون گیفت‌ها
@@ -248,11 +253,11 @@ API اکانت‌ها، تنظیمات و عملیات — `h_status` حداکث
 ## باغچه‌ی بزرگ، دکمه‌ها و اولویت owner
 - دکمه‌ها با **متن** پیدا می‌شوند نه جا: `find_button` (اول برچسب دقیق)، `seed_button` (نام بذر → شماره → جا)، `garden_to_main` با `_back_button`.
 - `garden_wait(client, chat, view, ready, seconds, uid, quiet)`: رویدادکش؛ تا کامل شدن صفحه‌ای که ربات مرحله‌ای ادیت می‌کند صبر می‌کند (ادیت‌ها را با `wait_stable` دنبال می‌کند تا صفحه‌ی نهایی خوانده شود، نه صفحه‌ی نیمه‌کاره).
-- کاشت تا پر شدن همه‌ی کرت‌ها تکرار می‌شود (`GARDEN_FILL_TRIES`)؛ تعداد خرید: همه‌ی موجودی فروشگاه («مونده»)، محدود به امتیاز. ترتیب خرید: بذر ۱ تا ۵ (`GARDEN_SEED_PREF`)؛ بعدی وقتی خریده می‌شود که قبلی تمام شده و هنوز کرت خالی است.
+- تعداد خرید: فقط به اندازه‌ی کرت‌های خالی، محدود به موجودی فروشگاه و امتیاز. ترتیب خرید: بذر ۱ تا ۵ (`GARDEN_SEED_PREF`)؛ بعدی وقتی خریده می‌شود که قبلی تمام شده و هنوز کرت خالی است.
 - «فقط بذر بالای 200k» (`g_premium`، هر اکانت جدا، پیش‌فرض خاموش؛ از پروفایل یا صفحه‌ی «باغچه میویی»): فقط قیمت بیشتر از `GARDEN_PREMIUM_OVER`، گرون‌ترین اول (`seed_order`)؛ اگر نبود تا تازه شدن فروشگاه صبر می‌کند. بذرهای موجود همچنان کاشته می‌شوند. عملیات: `gprem-on/off/toggle`.
 - `is_owner` (در `text_and_buttons.py`): اکانت owner در صف میو، `xmas_lane`، باغچه، گیفت و اتصال اولیه منتظر نمی‌ماند.
-- برداشت: اگر فقط یک محصول آماده باشد و دکمه‌ی «برداشت همه» نباشد، `garden_harvest` دکمه‌ی عددی همان کرت را می‌زند.
-- اگر دکمه‌ی «همه کرت» نبود، `garden_plant_numbers` دکمه‌های عددی (`_number_buttons`) را یکی‌یکی می‌زند.
+- برداشت (`g_harvest`): اگر فقط یک محصول آماده باشد و دکمه‌ی «برداشت همه» نباشد، دکمه‌ی عددی همان کرت را می‌زند.
+- اگر دکمه‌ی «همه کرت» نبود، بزرگ‌ترین دکمه‌ی عددی (`_number_buttons`) زده می‌شود.
 
 ## رنگ‌ها
 - آیکون کاشی‌های آمار رنگ وضعیت خود کاشی را می‌گیرد (`.stat.ok/.bad/.gold`)؛ رنگ آواتار اکانت‌ها فقط در طیف آبی-بنفش است (`hue` در `account_cards.js`).

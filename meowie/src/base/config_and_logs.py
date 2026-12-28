@@ -104,7 +104,11 @@ CONFIG: Dict[str, Any] = {
     "candy_enabled": _env_bool("CANDY_ENABLED", True),   # درخت گروه: buy candy canes with snow + donate (accounts at the gift box limit)
     "points_enabled": _env_bool("POINTS_ENABLED", True),  # buy meow points with the snow left after bait + candy
     "bait_buy": _env_bool("BAIT_BUY", True),             # ماهی: buy bait with snow after every shop recharge
-    "garden_where": "own",                                 # where the garden works by default: own (the account's garden group) | main
+    "garden_where": _env_str("GARDEN_WHERE", "own"),       # own (the account's garden group) | main (TARGET_CHAT)
+    "garden_seed": _env_str("GARDEN_SEED", ""),            # seed name or shop number 1..N; empty = automatic
+    "garden_sell_at": _env_int("GARDEN_SELL_AT", 50),      # sell from this basket count (0 = only when full / at the time)
+    "garden_sell_time": _env_str("GARDEN_SELL_TIME", ""),  # daily sale HH:MM, Tehran time
+    "garden_reply_timeout": _env_str("GARDEN_REPLY_TIMEOUT", "4"),   # seconds per try
     "auto_optimize": False,                                # free RAM by itself when the server memory gets high
     "auto_opt_pct": 85,
     "panel_owner_id": _env_str("PANEL_OWNER_ID", "338266658"),   # only this Telegram id may use .activeALL / .stopALL

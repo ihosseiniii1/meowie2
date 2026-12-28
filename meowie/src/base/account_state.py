@@ -80,6 +80,11 @@ DEFAULTS: Dict[str, Any] = {
     "cal_unlocked": 0,   # highest day the calendar header has shown as released
     "cal_log": {},       # calendar history: day -> {"at": epoch, "text": the bot's reward answer}
     "g_at": 0.0,         # epoch: when to visit the garden again
+    "g_sell_day": "",    # day of the last scheduled sale
+    "g_sell_block": "",  # day the daily sell limit was reached
+    "g_seed_id": {},     # name / icon of the wanted seed, learned from the shop
+    "g_bought_at": 0.0,  # a purchase not yet seen on the plant page
+    "g_mute": 0,         # unanswered rounds in a row (growing pause)
     "g_cycles": 0,       # planting rounds left from the last seed purchase (0 -> go to the seed shop)
     "g_buys": 0,         # seed purchases
     "g_plants": 0,       # planting rounds
