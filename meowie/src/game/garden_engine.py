@@ -52,8 +52,14 @@ def g_is_main(m) -> bool:
 
 
 def g_back(m) -> Optional[Tuple[int, int]]:
-    for i, j, b in reversed(list(all_buttons(m))):
-        if not getattr(b, "url", None) and any(w in squash(getattr(b, "text", "")) for w in _BACK_WORDS):
+    """The red back button: by its word / arrow, else (it is often ONLY an icon) a lone last button without any text."""
+    btns = [(i, j, b) for i, j, b in all_buttons(m) if not getattr(b, "url", None)]
+    for i, j, b in reversed(btns):
+        if any(w in squash(getattr(b, "text", "")) for w in _BACK_WORDS):
+            return (i, j)
+    if btns:
+        i, j, b = btns[-1]
+        if sum(1 for x in btns if x[0] == i) == 1 and not re.search(r"[^\W_]", getattr(b, "text", "") or ""):
             return (i, j)
     return None
 
@@ -373,9 +379,14 @@ async def g_buy(uid: int, client, chat, panel, need: int):
     return await g_main(uid, client, chat, back), None
 
 
+def g_no_seeds(m) -> bool:
+    return "بذرینداری" in squash(ptxt(m))
+
+
 async def g_plant_page(uid: int, client, chat, panel):
     view, _ = await g_page(uid, client, chat, panel, "کاشتن",
-                           lambda m, a: bool(_seed_buttons(m)) or (not g_is_main(m) and g_back(m) is not None),
+                           lambda m, a: bool(_seed_buttons(m)) or g_no_seeds(m)
+                           or (not g_is_main(m) and g_back(m) is not None),
                            "plant-page")
     return view
 
@@ -445,7 +456,7 @@ async def _g_cycle(uid: int, client, chat) -> None:
                     s["g_bought_at"] = 0
                     panel = await g_plant(uid, client, chat, view, rc)
                     continue
-                if time.time() - float(s.get("g_bought_at") or 0) < 600:
+                if not g_no_seeds(view) and time.time() - float(s.get("g_bought_at") or 0) < 600:
                     raise PanelError("بذر خریده‌شده در صفحه‌ی کاشت دیده نشد؛ دوباره نمی‌خرم")
                 panel = await g_main(uid, client, chat, view)
                 panel, shop_at = await g_buy(uid, client, chat, panel, free)

@@ -7,7 +7,6 @@
 # ===========================================================================
 SHOP_ITEMS = (                       # state key, squashed name on the shop line, button text, label
     ("bait", "طعمه", "طعمه", "طعمه"),
-    ("cat", "پیشیخیابونی", "پیشی خیابونی", "پیشی خیابونی"),
     ("candy", "ابنباتعصایی", "آبنبات عصایی", "آبنبات"),
     ("points", "میوپوینت", "میو پوینت", "میو پوینت"),
 )
@@ -35,14 +34,11 @@ def parse_brain(text: str) -> dict:
 
 
 def shop_wants(s: dict) -> List[str]:
-    """The items this account may buy. Candy / cat / points only after the gift box limit: before that the snow
+    """The items this account may buy (never «پیشی خیابونی»). Candy / points only after the gift box limit: before that the snow
     belongs to the gift boxes."""
     out = []
     if bait_ok(s):
         out.append("bait")
-    capped = float(s.get("gb_cap_at") or 0) > 0 and xmas_ok(s)
-    if capped and CONFIG.get("cat_enabled", True):
-        out.append("cat")
     if candy_ok(s):
         out.append("candy")
     if points_ok(s):
