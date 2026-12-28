@@ -123,6 +123,45 @@ function applyFilter(){
   $('#emptyAct').hidden = !none;
   $$('#ftabs button').forEach(b => b.classList.toggle('on', b.dataset.f === filter));
 }
+/* the donuts: how many, WHICH accounts are the exception (tap = its page), a shortcut to the filtered list + money */
+function renderInsights(run, on, bad){
+  const total = accs.length, box = $('#donuts');
+  box.hidden = !total;
+  if (!total) return;
+  const num = v => +String(v ?? '').replace(/\D/g, '') || 0, full = n => n.toLocaleString('en-US');
+  const card = (n, c, cb, label, others, othersT, okT, f) => {
+    const p = Math.round(n * 100 / total);
+    const chips = others.slice(0, 3).map(a => `<button type="button" class="chip" data-uid="${a.uid}">${esc(a.name || a.uid)}</button>`).join('')
+      + (others.length > 3 ? `<span class="chip more">+${others.length - 3}</span>` : '');
+    return `<div class="donut-item" data-key="${f}">
+      <button type="button" class="donut" data-filter="${f}" title="${t('dn_show')}" style="--p:${p};--c:var(${c});--cb:var(${cb})"><b><span>${n}<i>/${total}</i></span><small>${p}%</small></b></button>
+      <strong>${label}</strong>
+      <div class="dn-note">${others.length ? `<span>${othersT}: ${others.length}</span><div class="chips">${chips}</div>` : `<span class="good">✓ ${okT}</span>`}</div></div>`;
+  };
+  const cash = accs.reduce((s, a) => s + num(a.meow_bal), 0), bank = accs.reduce((s, a) => s + (+a.bank_bal || 0), 0);
+  const read = accs.filter(a => a.bank_bal != null).length, ready = accs.filter(a => num(a.meow_bal) >= 5e6).length;
+  const money = (label, value, note) => `<button type="button" class="money" data-money><small>${label}</small><b class="ltr">${value}</b><em>${note}</em></button>`;
+  setH(box, `<h3>${t('dn_title')}</h3><p>${t('dn_sub')}</p><div class="donuts">`
+    + card(run, '--acc2', '--okbg', t('st_running'), accs.filter(a => !isRun(a)), t('f_stop'), t('dn_all_run'), 'run')
+    + card(on, '--blue', '--bluebg', t('st_online'), accs.filter(a => a.status !== 'online'), t('dn_offline'), t('dn_all_on'), 'all')
+    + card(bad, '--bad', '--badbg', t('st_attention'), accs.filter(isBad), t('dn_check'), t('dn_all_ok'), 'bad')
+    + `</div><div class="moneys">`
+    + money(t('dn_cash'), full(cash), t('dn_cash_n'))
+    + money(t('dn_bank'), read ? full(bank) : '—', tf('dn_bank_n', {n: read, total}))
+    + money(t('dn_ready'), ready, t('dn_ready_n'))
+    + `</div>`);
+}
+$('#donuts').addEventListener('click', e => {
+  const chip = e.target.closest('[data-uid]'), ring = e.target.closest('[data-filter]');
+  if (chip) go('accounts/' + chip.dataset.uid);
+  else if (e.target.closest('[data-money]')) go('bank');
+  else if (ring){
+    /* «running» / «online» at 100% have no exception to show: the whole list */
+    const f = ring.dataset.filter;
+    filter = f === 'run' && accs.some(a => !isRun(a)) ? 'stop' : f === 'run' ? 'all' : f;
+    applyFilter(); $('#ftabs').scrollIntoView({behavior: 'smooth', block: 'start'});
+  }
+});
 function renderCounts(){
   const bad = accs.filter(isBad).length, run = accs.filter(isRun).length;
   $('#cAll').textContent = accs.length; $('#cRun').textContent = run; $('#cStop').textContent = accs.filter(a => !isRun(a)).length;
@@ -132,12 +171,7 @@ function renderCounts(){
   $('#stats').hidden = !accs.length;
   const tiles = tile('users', t('st_total'), accs.length) + tile('wifi', t('st_online'), on, 'ok') + tile('play', t('st_running'), run, 'gold') + tile(bad ? 'alert' : 'check', t('st_attention'), bad, bad ? 'bad' : 'ok');
   if ($('#stats').dataset.sig !== tiles){ $('#stats').dataset.sig = tiles; $('#stats').innerHTML = tiles; }
-  const pct = n => accs.length ? Math.round(n * 100 / accs.length) : 0;
-  const donut = (p, c, cb, label) => `<div class="donut-item"><div class="donut" style="--p:${p};--c:var(${c});--cb:var(${cb})"><b>${p}%</b></div>${label}</div>`;
-  $('#donuts').hidden = !accs.length;
-  setH($('#donuts'), `<h3>${t('dn_title')}</h3><p>${t('dn_sub')}</p><div class="donuts">`
-    + donut(pct(run), '--acc2', '--okbg', t('st_running')) + donut(pct(on), '--blue', '--bluebg', t('st_online'))
-    + donut(pct(bad), '--bad', '--badbg', t('st_attention')) + `</div>`);
+  renderInsights(run, on, bad);
   $('#accSub').textContent = accs.length ? tf('acc_sub_line', {on: accs.filter(a => a.status === 'online').length, total: accs.length, run}) : t('accounts_sub');
 }
 $$('#ftabs button').forEach(b => b.onclick = () => { filter = b.dataset.f; applyFilter(); });

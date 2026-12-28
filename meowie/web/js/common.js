@@ -52,8 +52,19 @@ function applyTheme(mode){                              /* light | dark | system
   $$('[data-theme-set]').forEach(b => b.classList.toggle('on', b.dataset.themeSet === mode));
   try { localStorage.setItem('meowie_theme', mode); } catch {}
 }
-$$('.js-theme').forEach(b => b.onclick = () => applyTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'));
-$$('[data-theme-set]').forEach(b => b.onclick = () => applyTheme(b.dataset.themeSet));
+/* the new theme spreads as a circle from the pressed button (View Transitions; plain switch where unsupported) */
+function switchTheme(mode, from){
+  const now = document.documentElement.dataset.theme;
+  const next = mode === 'system' ? (darkMq.matches ? 'dark' : 'light') : mode;
+  if (next === now || !document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) return applyTheme(mode);
+  const b = from.getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2;
+  const r = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+  document.startViewTransition(() => applyTheme(mode)).ready.then(() => document.documentElement.animate(
+    {clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${r}px at ${x}px ${y}px)`]},
+    {duration: 700, easing: 'cubic-bezier(.65,0,.25,1)', pseudoElement: '::view-transition-new(root)'})).catch(() => {});
+}
+$$('.js-theme').forEach(b => b.onclick = () => switchTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark', b));
+$$('[data-theme-set]').forEach(b => b.onclick = () => switchTheme(b.dataset.themeSet, b));
 darkMq.addEventListener('change', () => { if (document.documentElement.dataset.themeMode === 'system') applyTheme('system'); });
 applyTheme(document.documentElement.dataset.themeMode || 'light');
 
