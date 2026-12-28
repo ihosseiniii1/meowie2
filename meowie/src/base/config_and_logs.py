@@ -102,6 +102,7 @@ CONFIG: Dict[str, Any] = {
     "viewer_last": 0.0,                                    # epoch of the last viewer login
     "viewer_ip": "",
     "candy_enabled": _env_bool("CANDY_ENABLED", True),   # درخت گروه: buy candy canes with snow + donate (accounts at the gift box limit)
+    "bank_dest": "",                                      # بانک میویی: saved destination of «کارت به کارت»
     "points_enabled": _env_bool("POINTS_ENABLED", True),  # buy meow points with the snow left after bait + candy
     "bait_buy": _env_bool("BAIT_BUY", True),             # ماهی: buy bait with snow after every shop recharge
     "garden_where": _env_str("GARDEN_WHERE", "own"),       # own (the account's garden group) | main (TARGET_CHAT)

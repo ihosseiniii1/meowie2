@@ -143,6 +143,8 @@ async def panel_loop(uid: int) -> None:
                 await _safe(uid, "shop_at", "فروشگاه", shop_job, client, chat)
             if s["running"] and s["bank_want"] and time.time() >= s["bank_at"]:
                 await _safe(uid, "bank_at", "بانک میویی", bank_job, client, chat)
+            if s["running"] and s["bank_op"] and time.time() >= s["bank_op_at"]:
+                await _safe(uid, "bank_op_at", "واریز / کارت به کارت", bank_money_job, client, chat)
             if s["running"] and xmas_ok(s) and time.time() >= s["tree_at"]:
                 await _safe(uid, "tree_at", "درخت گروه", tree_job, client, chat)
             if (s["running"] and is_owner(uid) and xmas_ok(s) and time.time() >= s["rank_at"]     # after the tree job
@@ -160,6 +162,8 @@ async def panel_loop(uid: int) -> None:
         target = min(target, shop_next(uid))
         if s["bank_want"]:
             target = min(target, s["bank_at"])
+        if s["bank_op"]:
+            target = min(target, s["bank_op_at"])
         await sleep_until(uid, "panel", target)
 
 

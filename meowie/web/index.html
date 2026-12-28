@@ -273,6 +273,16 @@
             <button class="btn pri" id="bkAll" type="button"><svg class="ic sm"><use href="#i-play"/></svg><span data-i="bank_on">فعال‌سازی بانک</span></button>
             <button class="btn" id="bkCopy" type="button"><svg class="ic sm"><use href="#i-copy"/></svg><span data-i="bank_copy_all">کپی همه</span></button></div>
           <div class="hint" data-i="bank_hint">باز کردن حساب ۵٬۰۰۰ میو پوینت هزینه دارد و سطح ۴ می‌خواهد.</div>
+          <div class="bk-bar bk-money">
+            <input id="bkDest" type="text" inputmode="numeric" dir="ltr" autocomplete="off" data-ip="bank_dest_ph" placeholder="شماره حساب مقصد">
+            <button class="btn" id="bkSave" type="button" data-i="bank_dest_save">ذخیره‌ی مقصد</button>
+          </div>
+          <div class="bk-bar">
+            <button class="btn pri" id="bkDep" type="button" data-i="bank_dep_all">واریز به حساب خودم</button>
+            <button class="btn pri" id="bkSend" type="button" data-i="bank_send_all">کارت به کارت</button>
+            <button class="btn ghost" id="bkStop" type="button" data-i="bank_stop">لغو صف</button>
+          </div>
+          <div class="hint" data-i="bank_money_hint">همیشه ۵۰۰k میو پوینت نقد روی اکانت می‌ماند. کارت به کارت اول نقدی را واریز می‌کند و بعد کل موجودی حساب (منهای کارمزد ۲٪، حداکثر ۱۰۰k) را به مقصد می‌فرستد.</div>
           <div class="bk-list" id="bkList"></div>
         </div>
       </section>

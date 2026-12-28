@@ -5,8 +5,9 @@
 # ===========================================================================
 FIELDS = ("fish_at", "fish_n", "fish_on", "fish_msg", "meow_on", "name", "phone", "chat", "running", "cal_day", "cal_at", "cal_done", "cal_opened", "gb_cap_at", "gb_full", "gb_full_at", "snow_at", "meow_at", "meow_n",
           "level", "need_level", "meow_bal", "throws_ok", "throws_fail", "throws_since_tree",
-          "tree_due", "tree_n", "tree_level", "candy_at", "candy_bought", "candy_spent", "candy_left", "candy_max", "candy_msg", "bait_at", "bait_bought", "bait_left", "bait_max", "bait_msg", "snow_bal", "points_at", "points_bought", "points_spent", "points_left", "points_max", "points_msg", "bank_want", "bank_at", "bank_no", "bank_msg", "bank_type", "garden_on", "g_premium", "g_ok", "g_small", "g_flood_until", "g_flood_kind", "g_link", "g_title", "g_at", "g_cycles", "g_buys", "g_plants", "g_harvests", "g_earn", "last")
-STATE_KEYS = tuple(k for k in FIELDS if k not in ("name", "phone", "last", "running", "chat")) + ("gifts", "cal_log")   # فقط این‌ها از بکاپ برمی‌گردند
+          "tree_due", "tree_n", "tree_level", "candy_at", "candy_bought", "candy_spent", "candy_left", "candy_max", "candy_msg", "bait_at", "bait_bought", "bait_left", "bait_max", "bait_msg", "snow_bal", "points_at", "points_bought", "points_spent", "points_left", "points_max", "points_msg", "bank_want", "bank_at", "bank_no", "bank_msg", "bank_type", "bank_op", "bank_op_at", "bank_op_msg", "garden_on", "g_premium", "g_ok", "g_small", "g_flood_until", "g_flood_kind", "g_link", "g_title", "g_at", "g_cycles", "g_buys", "g_plants", "g_harvests", "g_earn", "last")
+STATE_KEYS = tuple(k for k in FIELDS if k not in ("name", "phone", "last", "running", "chat")
+                   and not k.startswith("bank_op")) + ("gifts", "cal_log")   # فقط این‌ها از بکاپ برمی‌گردند
 
 
 def known_uids() -> List[int]:
@@ -64,6 +65,7 @@ async def h_status(request: web.Request) -> web.Response:
                              "garden_enabled": bool(CONFIG.get("garden_enabled", True)),
                              "candy_enabled": bool(CONFIG.get("candy_enabled", True)),
                              "points_enabled": bool(CONFIG.get("points_enabled", True)),
+                             "bank_dest": CONFIG.get("bank_dest", ""),
                              "owner_id": CONFIG.get("owner_id", ""), "owner_amount": CONFIG.get("owner_amount", "100k"),
                              "owner_times": int(CONFIG.get("owner_times") or 1),
                              "owner_mode": CONFIG.get("owner_mode", "each"), "owner_per": CONFIG.get("owner_per", "50k"),
@@ -156,6 +158,50 @@ async def h_bank(request: web.Request) -> web.Response:
             wake(u, "panel")
     bus_bump()
     return ok(total=n)
+
+
+async def h_bank_money(request: web.Request) -> web.Response:
+    """{dest} = save the destination · {op: "dep" | "send" | "cancel", uid?} = queue / cancel (no uid = every account)."""
+    d = await body(request)
+    if "dest" in d:
+        raw = str(d.get("dest") or "").strip()
+        dest = parse_bank_dest(raw)
+        if raw and not dest:
+            return fail("شماره حساب باید ۱۲ رقم (یا ۶ رقم DIAMOND) باشد")
+        CONFIG["bank_dest"] = dest
+        save_config()
+    op = str(d.get("op") or "")
+    if op and op not in ("dep", "send", "cancel"):
+        return fail("درخواست نامعتبر")
+    try:
+        only = int(d.get("uid") or 0)
+    except (TypeError, ValueError):
+        return fail("uid نامعتبر")
+    dest = str(CONFIG.get("bank_dest") or "")
+    if op == "send" and not dest:
+        return fail("اول شماره حساب مقصد را ذخیره کن")
+    n = 0
+    for u in known_uids() if op else ():
+        s = ust(u)
+        if only and u != only:
+            continue
+        if op == "cancel":
+            if s.get("bank_op"):
+                s.update(bank_op="", bank_op_at=0.0, bank_op_msg="لغو شد", bank_op_fail=0)
+                ust_save(u)
+                n += 1
+            continue
+        if not s.get("bank_no") or (op == "send" and s["bank_no"] == dest):
+            continue
+        if time.time() >= float(s.get("bank_op_at") or 0):
+            s["bank_op_at"] = 0.0                     # a running card rest is kept
+        s.update(bank_op=op, bank_op_dest=dest if op == "send" else "", bank_op_msg="", bank_op_fail=0)
+        _FAILS.pop((u, "bank_op_at"), None)
+        ust_save(u)
+        n += 1
+        wake(u, "panel")
+    bus_bump()
+    return ok(total=n, dest=dest)
 
 
 async def h_logs(request: web.Request) -> web.Response:

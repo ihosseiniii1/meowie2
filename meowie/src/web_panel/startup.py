@@ -56,6 +56,7 @@ def build_app() -> web.Application:
     r.add_post("/api/candy", h_candy)
     r.add_post("/api/points", h_points)
     r.add_post("/api/bank", h_bank)
+    r.add_post("/api/bank/money", h_bank_money)
     r.add_get("/api/phone", h_phone_country)
     r.add_get("/api/collection", h_collection)
     r.add_post("/api/giftbox", h_giftbox)

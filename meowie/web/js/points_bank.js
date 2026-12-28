@@ -39,8 +39,21 @@ function renderBank(){
   $('#bkCount').textContent = tf('bank_count', {n: have, total: accs.length});
   $('#bkCopy').disabled = !have;
   $('#bkAll').disabled = have === accs.length;
+  const dest = settings.bank_dest || '', inp = $('#bkDest');
+  if (document.activeElement !== inp && !inp.dataset.dirty) inp.value = dest;
+  $('#bkDep').disabled = !have;
+  $('#bkSend').disabled = !have || !dest;
+  $('#bkStop').disabled = !accs.some(a => a.bank_op);
   setH($('#bkList'), accs.map(a => {
-    if (a.bank_no) return `<div class="bk-item" data-key="${a.uid}"><button type="button" class="bk-card" data-copy="${esc(a.bank_no)}" title="${t('bank_copy')}">${bankCard(a)}</button></div>`;
+    if (a.bank_no){
+      const wait = a.bank_op && +a.bank_op_at > Date.now() / 1000 ? ` · <b class="ltr" data-ts="${+a.bank_op_at}">${fmtLeft(a.bank_op_at)}</b>` : '';
+      const st = a.bank_op ? (esc(a.bank_op_msg || t('bank_queued')) + wait + (a.running ? '' : ' · ' + t('bank_wait_run'))) : esc(a.bank_op_msg || '');
+      const acts = a.bank_op ? `<button type="button" class="btn sm" data-op="cancel" data-uid="${a.uid}">${t('cancel')}</button>`
+        : `<button type="button" class="btn sm" data-op="dep" data-uid="${a.uid}">${t('bank_dep')}</button>`
+          + `<button type="button" class="btn sm" data-op="send" data-uid="${a.uid}" ${dest && dest !== a.bank_no ? '' : 'disabled'}>${t('bank_send_all')}</button>`;
+      return `<div class="bk-item" data-key="${a.uid}"><button type="button" class="bk-card" data-copy="${esc(a.bank_no)}" title="${t('bank_copy')}">${bankCard(a)}</button>
+        <div class="bk-foot"><small>${st}</small>${acts}</div></div>`;
+    }
     const run = a.running && a.status === 'online';
     const state = !a.bank_want ? t('bank_none') : !run ? t('bank_wait_run')
       : +a.bank_at > Date.now() / 1000 ? `${esc(a.bank_msg || t('bank_queued'))} · <b class="ltr" data-ts="${+a.bank_at}">${fmtLeft(a.bank_at)}</b>` : t('bank_queued');
@@ -54,7 +67,24 @@ $('#ptOn').onchange = async () => { try { await api('/api/points', 'POST', {enab
 $('#ptNow').onclick = async () => { try { const r = await api('/api/points', 'POST', {now: true}); toast(r.total ? tf('candy_queued', {n: r.total}) : t('candy_none'), !r.total); } catch(e){ toast(e.message, true); } };
 $('#bkAll').onclick = () => askBank(0);
 $('#bkCopy').onclick = () => copyText(accs.filter(a => a.bank_no).map(a => `${a.name || a.uid}: ${a.bank_no}`).join('\n'));
+async function bankMoney(data){
+  try { const r = await api('/api/bank/money', 'POST', data); settings.bank_dest = r.dest; if (data.op) toast(tf('bank_started', {n: r.total}), !r.total); else toast(t('saved')); }
+  catch(e){ toast(e.message, true); return false; }
+  refresh(); return true;
+}
+async function bankAsk(op, uid){
+  if (op === 'send' && !await ask({title: t('bank_send_all'), text: tf('bank_send_q', {d: settings.bank_dest}),
+      actions: [{label: t('bank_send_yes'), value: true, cls: 'pri'}, {label: t('cancel'), value: null, cls: 'ghost'}]})) return;
+  bankMoney(uid ? {op, uid} : {op});
+}
+$('#bkDest').oninput = e => { e.target.dataset.dirty = '1'; };
+$('#bkSave').onclick = async () => { const i = $('#bkDest'); if (await bankMoney({dest: i.value})){ delete i.dataset.dirty; renderBank(); } };
+$('#bkDep').onclick = () => bankAsk('dep', 0);
+$('#bkSend').onclick = () => bankAsk('send', 0);
+$('#bkStop').onclick = () => bankAsk('cancel', 0);
 $('#bkList').addEventListener('click', e => {
+  const o = e.target.closest('button[data-op]');
+  if (o){ if (!o.disabled) bankAsk(o.dataset.op, +o.dataset.uid); return; }
   const c = e.target.closest('button[data-copy]'), b = e.target.closest('button[data-bank]');
   if (c) copyText(c.dataset.copy); else if (b && !b.disabled) askBank(+b.dataset.bank);
 });

@@ -70,6 +70,11 @@ DEFAULTS: Dict[str, Any] = {
     "bank_no": "",           # «شماره حساب»
     "bank_msg": "",
     "bank_type": "",         # «نوع حساب» shown on the card
+    "bank_op": "",           # queued money job: "dep" (واریز) | "send" (کارت به کارت)
+    "bank_op_dest": "",      # destination account of the queued «کارت به کارت»
+    "bank_op_at": 0.0,       # epoch: earliest next attempt (card rest / FloodWait / retry)
+    "bank_op_msg": "",       # result / reason of waiting
+    "bank_op_fail": 0,
     "rank_at": 0.0,          # epoch: earliest next visit to «برترین ها» (owner only)
     "rank_full_at": 0.0,     # epoch: last time all three boards were read
     "rank_sig": {},          # snow / candy counts at the last read
