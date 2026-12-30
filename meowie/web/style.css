@@ -1150,3 +1150,9 @@ button.bk-card:hover,button.bk-card:focus-visible{box-shadow:0 18px 34px -18px r
 .tp-grid button:hover{background:color-mix(in srgb,#12c384 18%,transparent)}
 .tp-grid button.on{background:linear-gradient(135deg,#12c384,#059b64);color:#fff}
 @media (max-width:860px){.bk-wd .tp{width:100%;display:flex;flex-direction:column;align-items:center}.bk-wd .tp-pop{position:static;width:100%;max-width:320px;margin-top:10px}.bk-wd .tp-pop[hidden]{display:none}}
+
+/* sidebar logo: on the right in Persian, left in English */
+[dir=rtl] .side .brand{align-items:flex-end}
+
+/* the theme / language buttons stay above the login panels */
+.auth-tools{z-index:10}
