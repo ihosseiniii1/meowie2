@@ -12,7 +12,7 @@ GARDEN_PLANT_GAP = 1           # seconds added to the growth timer
 GARDEN_SHOP_GAP = 2            # seconds added to the «بذرهای تازه» timer
 GARDEN_FILL_TRIES = 8         # planting passes per round (several seed types may be needed for a big garden)
 GARDEN_NUMBER_PRESSES = 60    # safety cap for planting by number buttons
-GARDEN_PREMIUM_OVER = 200_000    # «فقط بذر گرون»: per account (g_premium, OFF by default) -> buy only seeds priced ABOVE this
+GARDEN_PREMIUM_OVER = 200_000    # «فقط بذر گرون»: per account (g_premium, OFF by default) -> buy only seeds priced this much or more
 
 
 def ptxt(m) -> str:
@@ -45,10 +45,10 @@ def parse_price(line: str) -> Optional[int]:
 
 
 def seed_order(items: list, premium: bool) -> List[int]:
-    """Which shop items to try, in order. Premium: only price > GARDEN_PREMIUM_OVER, the most expensive first."""
+    """Which shop items to try, in order. Premium: only price >= GARDEN_PREMIUM_OVER, the most expensive first."""
     if not premium:
         return [i for i in GARDEN_SEED_PREF if i < len(items)]
-    good = [i for i, it in enumerate(items) if (it["price"] or 0) > GARDEN_PREMIUM_OVER]
+    good = [i for i, it in enumerate(items) if (it["price"] or 0) >= GARDEN_PREMIUM_OVER]
     return sorted(good, key=lambda i: -items[i]["price"])
 
 

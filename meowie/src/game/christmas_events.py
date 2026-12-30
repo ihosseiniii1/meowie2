@@ -5,7 +5,8 @@
 #   · account with its OWN garden group  -> the command goes to that group (all such accounts work at the same time)
 #   · account without a garden group     -> the main group, and those accounts go ONE BY ONE (global lane)
 # ===========================================================================
-_XMAS_LANE: List[Optional[asyncio.Lock]] = [None]
+XMAS_PARALLEL = max(1, _env_int("XMAS_PARALLEL", 5))
+_XMAS_LANE: List[Optional[asyncio.Semaphore]] = [None]
 
 
 def _xmas_own(uid: int) -> bool:
@@ -26,12 +27,12 @@ async def xmas_chat(uid: int, client: TelegramClient) -> Tuple[Any, bool]:
 
 @contextlib.asynccontextmanager
 async def xmas_lane(uid: int):
-    """Main group: one account at a time. The owner goes straight in."""
+    """Main group: XMAS_PARALLEL accounts at once (each on its own panel). The owner goes straight in."""
     if is_owner(uid):
         yield
         return
     if _XMAS_LANE[0] is None:
-        _XMAS_LANE[0] = asyncio.Lock()
+        _XMAS_LANE[0] = asyncio.Semaphore(XMAS_PARALLEL)
     async with _XMAS_LANE[0]:
         yield
 
@@ -53,9 +54,9 @@ async def xmas_run(uid: int, client: TelegramClient, fn) -> Any:
     for attempt in (1, 2):
         own = _xmas_own(uid)
         try:
-            async with xmas_session(uid, client) as xchat:
-                assert_may_send(uid, xchat)
-                async with plock(uid):
+            async with plock(uid):                     # the account first: a busy one must not hold a shared slot
+                async with xmas_session(uid, client) as xchat:
+                    assert_may_send(uid, xchat)
                     return await fn(uid, client, xchat)
         except GroupTooSmall as e:
             if own and attempt == 1:
@@ -358,9 +359,9 @@ def parse_tree_level(text: str) -> Optional[int]:
 async def tree_job(uid: int, client: TelegramClient, chat=None) -> None:
     """Candy canes are ALWAYS donated to the tree of the MAIN group, never to the account's own garden group."""
     main = await get_chat(uid, client)
-    async with xmas_lane(uid):                        # main group: one account at a time (owner: at once)
-        assert_may_send(uid, main)
-        async with plock(uid):
+    async with plock(uid):
+        async with xmas_lane(uid):                    # main group: a few accounts at once (owner: at once)
+            assert_may_send(uid, main)
             await _tree_job(uid, client, main)
 
 

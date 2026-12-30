@@ -139,7 +139,7 @@ function renderInsights(run, on, bad){
       <div class="dn-note">${others.length ? `<span>${othersT}: ${others.length}</span><div class="chips">${chips}</div>` : `<span class="good">✓ ${okT}</span>`}</div></div>`;
   };
   const cash = accs.reduce((s, a) => s + num(a.meow_bal), 0), bank = accs.reduce((s, a) => s + (+a.bank_bal || 0), 0);
-  const read = accs.filter(a => a.bank_bal != null).length, ready = accs.filter(a => num(a.meow_bal) >= 5e6).length;
+  const read = accs.filter(a => a.bank_bal != null).length, ready = accs.filter(a => num(a.meow_bal) >= 1e6).length;
   const money = (label, value, note) => `<button type="button" class="money" data-money><small>${label}</small><b class="ltr">${value}</b><em>${note}</em></button>`;
   setH(box, `<h3>${t('dn_title')}</h3><p>${t('dn_sub')}</p><div class="donuts">`
     + card(run, '--acc2', '--okbg', t('st_running'), accs.filter(a => !isRun(a)), t('f_stop'), t('dn_all_run'), 'run')

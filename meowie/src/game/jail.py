@@ -13,6 +13,8 @@ JAIL: set = set()               # accounts that are in jail right now (all their
 _JAIL_NUDGE: Dict[int, asyncio.Event] = {}      # a new notice / a manual payment wakes the waiting release at once
 _JAIL_PAID: set = set()                         # the success message was seen (e.g. paid by hand)
 _JAIL_SEEN: Dict[int, collections.deque] = {}   # notices that already started / woke a release (edits don't count twice)
+_JAIL_OWN: Dict[int, collections.deque] = {}    # ids of the «زندان میویی» the panel typed itself (any other one is by hand)
+_JAIL_SENDING: set = set()                      # the panel is typing it this very moment (id not known yet)
 
 
 _JAIL_TASKS: Dict[int, asyncio.Task] = {}       # uid -> running release (so «stop» can cancel it)
@@ -48,7 +50,7 @@ def _jail_confirm(msg) -> bool:
 
 def is_jail_paid_text(text: str) -> bool:
     t = squash(text)
-    return "باموفقیتپرداخت" in t or "ازادیکهبری" in t
+    return "باموفقیتپرداخت" in t or "ازادیکهبری" in t or "زندانینیستی" in t      # «پیشی خوب و نازی هستی پس زندانی نیستی»
 
 
 def jail_term(text: str) -> int:
@@ -61,7 +63,8 @@ async def jail_watch(uid: int, client: TelegramClient, m) -> bool:
     """Called for every incoming message. True = it is a jail notice (nothing else should handle it)."""
     text = getattr(m, "raw_text", None) or ""
     paid = uid in JAIL and is_jail_paid_text(text)
-    if not paid and not is_jail_text(text):
+    pay_panel = not paid and (find_button(m, "پرداخت جریمه") or find_button(m, "پرداخت معمولی")) is not None
+    if not paid and not pay_panel and not is_jail_text(text):
         return False
     if getattr(m, "out", False) or not getattr(m, "reply_to_msg_id", None):
         return False
@@ -72,6 +75,9 @@ async def jail_watch(uid: int, client: TelegramClient, m) -> bool:
     mine = await m.get_reply_message()
     if mine is None or not getattr(mine, "out", False):     # somebody else's jail notice
         return False
+    cmd = squash(getattr(mine, "raw_text", "") or "") == squash(JAIL_CMD)
+    if pay_panel and not cmd and not is_jail_text(text):    # a payment button counts only under «زندان میویی»
+        return False
     if paid:                            # the waiter of our own payment still needs this message -> not consumed
         _JAIL_PAID.add(uid)
         _JAIL_NUDGE.setdefault(uid, asyncio.Event()).set()
@@ -79,8 +85,10 @@ async def jail_watch(uid: int, client: TelegramClient, m) -> bool:
     key = (getattr(m, "chat_id", None), m.id)
     seen = _JAIL_SEEN.setdefault(uid, collections.deque(maxlen=50))
     if uid in JAIL:
-        # the release reads its own jail panels: only a notice for something ELSE than its command wakes it
-        if key not in seen and squash(getattr(mine, "raw_text", "") or "") != squash(JAIL_CMD):
+        # the release reads the answers to its OWN commands itself; anything else (another job's notice, or
+        # «زندان میویی» typed by hand) wakes it to pay right now
+        ours = cmd and (uid in _JAIL_SENDING or mine.id in _JAIL_OWN.get(uid, ()))
+        if key not in seen and not ours:
             seen.append(key)
             _JAIL_NUDGE.setdefault(uid, asyncio.Event()).set()
         return False
@@ -108,7 +116,8 @@ async def _jail_open(uid: int, client: TelegramClient, chat):
 
     async def pred(m) -> bool:
         return (bool(sid[0]) and m.id != sid[0] and await own_reply(m, sid[0])
-                and bool(getattr(m, "reply_markup", None) or getattr(m, "buttons", None)))
+                and bool(getattr(m, "reply_markup", None) or getattr(m, "buttons", None)
+                         or is_jail_paid_text(ptxt(m))))                # «زندانی نیستی» has no button
 
     async def poll():
         async for m in client.iter_messages(chat, min_id=sid[0], limit=20):
@@ -118,7 +127,12 @@ async def _jail_open(uid: int, client: TelegramClient, chat):
 
     w = Waiter(uid, pred, _cid(chat))
     try:
-        sid[0] = (await send_fix(uid, client, chat, JAIL_CMD)).id
+        _JAIL_SENDING.add(uid)
+        try:
+            sid[0] = (await send_fix(uid, client, chat, JAIL_CMD)).id
+            _JAIL_OWN.setdefault(uid, collections.deque(maxlen=20)).append(sid[0])
+        finally:
+            _JAIL_SENDING.discard(uid)
         m = await w.wait(20, poll, guard=1.2, poll_every=4.0)
     finally:
         w.close()
@@ -133,6 +147,8 @@ async def _jail_steps(uid: int, client: TelegramClient, chat, msg) -> str:
     """One payment attempt on the panel `msg`. -> «paid» · «poor» (not enough points) · «nopanel» · «stuck»"""
     if not _jail_has_pay(msg):
         msg = await _jail_open(uid, client, chat)
+    if msg is not None and not _jail_has_pay(msg) and is_jail_paid_text(ptxt(msg)):
+        return "paid"                                   # already free
     if not _jail_has_pay(msg):
         return "nopanel"
 
@@ -192,15 +208,22 @@ async def jail_pay(uid: int, client: TelegramClient, chat, panel=None) -> str:
 
 
 async def _jail_chat(uid: int, client: TelegramClient, chat):
-    """Where the fine is paid: the chat of the notice if this account may write there, else (the jail came from a
-    manual command in some other chat) the main group, else the account's own garden group."""
+    """Every account pays in its OWN garden group. Only without one: the chat of the notice when this account may
+    write there, else the main group."""
     cid, own = _cid(chat), _gg_peer(ust(uid).get("g_gid"))
+    if _own_group(uid):
+        if cid == own:
+            return chat
+        try:
+            return await _gg_entity(client, int(ust(uid)["g_gid"]), ust(uid).get("g_link") or "")
+        except (asyncio.CancelledError, FloodWaitError, *DEAD_ERRORS):
+            raise
+        except Exception as e:
+            evt(uid, "JAIL", f"own group unusable ({type(e).__name__}) -> main group", logging.WARNING)
     main = _main_cid(uid)
     if cid is None or cid == own or (cid not in _gg_peer_owners() and (main is None or cid == main)):
         return chat
-    if ust(uid).get("chat"):
-        return await get_chat(uid, client)
-    return await _gg_entity(client, int(ust(uid)["g_gid"]), ust(uid).get("g_link") or "") if own else chat
+    return await get_chat(uid, client) if ust(uid).get("chat") else chat
 
 
 async def jail_release(uid: int, client: TelegramClient, chat, panel=None, term: int = JAIL_TERM) -> None:
@@ -233,6 +256,10 @@ async def jail_release(uid: int, client: TelegramClient, chat, panel=None, term:
                 paid = True
                 break
             nopanel = nopanel + 1 if result == "nopanel" else 0
+            if nopanel == JAIL_NO_PANEL - 1 and _cid(target) != _cid(chat):
+                with contextlib.suppress(ForeignChatError):     # the own group gave no panel: try where the notice was
+                    assert_may_send(uid, chat)
+                    target = chat
             if nopanel >= JAIL_NO_PANEL:
                 evt(uid, "JAIL", "no payment panel -> back to work (a new notice starts paying again)", logging.WARNING)
                 break

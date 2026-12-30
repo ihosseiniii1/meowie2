@@ -282,7 +282,7 @@ $('#pwEye').onclick = () => {
 };
 $('#loginForm').addEventListener('submit', async e => {
   e.preventDefault();
-  $('#loginErr').textContent = ''; $('#loginBtn').disabled = true;
+  $('#loginErr').textContent = ''; $('#loginBtn').disabled = true; $('#loginBtn').classList.add('busy');
   try {
     const r = await api('/api/auth/login', 'POST', {password: $('#pw').value});
     $('#pw').value = '';
@@ -295,8 +295,10 @@ $('#loginForm').addEventListener('submit', async e => {
     const f = $('#loginForm');                       /* the card shakes so «wrong password» is felt, not only read */
     f.classList.remove('shake'); void f.offsetWidth; f.classList.add('shake');
   }
-  $('#loginBtn').disabled = false;
+  $('#loginBtn').disabled = false; $('#loginBtn').classList.remove('busy');
 });
+['keydown', 'keyup'].forEach(ev => $('#pw').addEventListener(ev, e => { if (e.getModifierState) $('#capsHint').hidden = !e.getModifierState('CapsLock'); }));
+$('#pw').addEventListener('input', () => { $('#loginErr').textContent = ''; });
 $$('.js-out').forEach(b => b.onclick = async () => { try { await api('/api/auth/logout', 'POST'); } catch{} showLogin(); });
 
 /* big numbers: 1151514 -> 1.151M · 1658887500 -> 1.658B (cut, never rounded up); below a million as it is */

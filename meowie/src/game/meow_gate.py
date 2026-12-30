@@ -1,17 +1,17 @@
 
 
 # ===========================================================================
-# MEOW GATE   (میو در موج‌های ۵ تایی: تا هر ۵ تا نتیجه نگیرند، ۵ تای بعدی نمی‌فرستند)
+# MEOW GATE   (at most MEOW_BATCH meows at once; a finished one frees its place for the next account immediately)
 # ===========================================================================
-MEOW_BATCH = max(1, _env_int("MEOW_BATCH", 5))
-MEOW_GATHER = 0.5                       # a short moment so accounts that are due together share one wave
+MEOW_BATCH = max(1, _env_int("MEOW_BATCH", 10))
+MEOW_GATHER = 0.1                       # a short moment so accounts that are due together share one wave
 _MG_WAIT: "dict[int, asyncio.Future]" = {}      # uid -> future, in arrival order
 _MG_ACTIVE: set = set()                         # accounts of the running wave
 _MG_PUMP: list = [None]
 
 
 def _mg_kick() -> None:
-    if _MG_ACTIVE or not _MG_WAIT:
+    if len(_MG_ACTIVE) >= MEOW_BATCH or not _MG_WAIT:
         return
     if _MG_PUMP[0] is None or _MG_PUMP[0].done():
         _MG_PUMP[0] = spawn(_mg_release(), "meow-gate")
@@ -19,9 +19,7 @@ def _mg_kick() -> None:
 
 async def _mg_release() -> None:
     await asyncio.sleep(MEOW_GATHER)
-    if _MG_ACTIVE:
-        return
-    for uid in list(_MG_WAIT)[:MEOW_BATCH]:
+    for uid in list(_MG_WAIT)[:max(0, MEOW_BATCH - len(_MG_ACTIVE))]:
         fut = _MG_WAIT.pop(uid)
         if not fut.done():
             _MG_ACTIVE.add(uid)

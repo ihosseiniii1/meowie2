@@ -112,7 +112,7 @@ async def meow_loop(uid: int) -> None:
             continue
         try:
             if time.time() >= s["meow_at"]:
-                async with meow_turn(uid):              # waves of MEOW_BATCH accounts
+                async with meow_turn(uid):              # at most MEOW_BATCH at once
                     if s["running"] and s["meow_on"]:
                         await _safe(uid, "meow_at", "میو", meow_job, c[0], c[1])
         except DEAD_ERRORS:
@@ -141,10 +141,6 @@ async def panel_loop(uid: int) -> None:
                 await cap_job_safe(uid, client, chat)
             if s["running"] and time.time() >= shop_next(uid):              # bait, cat, candy, points: one visit
                 await _safe(uid, "shop_at", "فروشگاه", shop_job, client, chat)
-            if s["running"] and s["bank_want"] and time.time() >= s["bank_at"]:
-                await _safe(uid, "bank_at", "بانک میویی", bank_job, client, chat)
-            if s["running"] and s["bank_op"] and time.time() >= s["bank_op_at"]:
-                await _safe(uid, "bank_op_at", "واریز / کارت به کارت", bank_money_job, client, chat)
             if s["running"] and xmas_ok(s) and time.time() >= s["tree_at"]:
                 await _safe(uid, "tree_at", "درخت گروه", tree_job, client, chat)
             if (s["running"] and is_owner(uid) and xmas_ok(s) and time.time() >= s["rank_at"]     # after the tree job
@@ -160,11 +156,34 @@ async def panel_loop(uid: int) -> None:
                          + ([rank_next(s)] if is_owner(uid) else [])
                          + ([cap_check_due(s)] if cap_check_due(s) is not None else []))
         target = min(target, shop_next(uid))
-        if s["bank_want"]:
-            target = min(target, s["bank_at"])
-        if s["bank_op"]:
-            target = min(target, s["bank_op_at"])
         await sleep_until(uid, "panel", target)
+
+
+async def bank_loop(uid: int) -> None:
+    """Account number, deposit / card-to-card and the nightly withdraw, each exactly when its own time comes."""
+    s = ust(uid)
+    while s["running"] and uid in ACCOUNTS:
+        jobs = []                                        # (due, state key, title, job)
+        wd = bank_wd_due(uid)
+        if wd is not None:
+            jobs.append((wd, "wd_at", "برداشت شبانه", bank_withdraw_job))
+        if s["bank_want"]:
+            jobs.append((s["bank_at"], "bank_at", "بانک میویی", bank_job))
+        if s["bank_op"]:
+            jobs.append((s["bank_op_at"], "bank_op_at", "واریز / کارت به کارت", bank_money_job))
+        due = min(jobs, key=lambda j: j[0], default=None)
+        if due is None or due[0] > time.time():
+            await sleep_until(uid, "bank", due[0] if due else time.time() + 30)
+            continue
+        c = await _ctx(uid)
+        if c is None:
+            continue
+        try:
+            await _safe(uid, due[1], due[2], due[3], c[0], c[1])
+        except DEAD_ERRORS:
+            await handle_dead(uid)
+            return
+        await asyncio.sleep(0.2)
 
 
 async def _guard(uid: int, name: str, fn) -> None:
@@ -186,7 +205,8 @@ async def worker(uid: int) -> None:
     evt(uid, "RUN", "started")
     try:
         # the garden is run by the global garden_coordinator (batches of 5 accounts), not per account
-        await asyncio.gather(_guard(uid, "meow", meow_loop), _guard(uid, "panel", panel_loop), _guard(uid, "fish", fish_loop))
+        await asyncio.gather(_guard(uid, "meow", meow_loop), _guard(uid, "panel", panel_loop), _guard(uid, "fish", fish_loop),
+                             _guard(uid, "bank", bank_loop))
     finally:
         evt(uid, "RUN", "stopped")
 
@@ -293,7 +313,7 @@ def _render_qr_png(url: str) -> Optional[bytes]:
             box(x + 1, y + 1, 5, 1.2, "white")
             box(x + 2, y + 2, 3, 0.9, "black")
 
-        # the MEOWIE logo (assets/qr_logo.png = logo.svg as a picture), cut to a circle
+        # the MEOWIE logo (assets/qr_logo.png), cut to a circle
         size = int(hole * 2)
         logo = Image.open(_ROOT / "assets" / "qr_logo.png").convert("RGB").resize((size, size), Image.LANCZOS)
         mask = Image.new("L", (size, size), 0)

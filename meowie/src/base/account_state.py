@@ -77,6 +77,11 @@ DEFAULTS: Dict[str, Any] = {
     "bank_op_fail": 0,
     "bank_bal": None,        # bank balance at the last look
     "bank_bal_at": 0.0,
+    "bank_new_until": 0.0,   # «حساب تازه است»: card to card is possible after this
+    "wd_at": 0.0,            # epoch: next nightly withdraw
+    "wd_for": "",            # the clock time wd_at was made for
+    "wd_fail": 0,
+    "wd_msg": "",
     "bank_pend": None,       # deposit whose receipt never showed (checked against the balance)
     "rank_at": 0.0,          # epoch: earliest next visit to «برترین ها» (owner only)
     "rank_full_at": 0.0,     # epoch: last time all three boards were read

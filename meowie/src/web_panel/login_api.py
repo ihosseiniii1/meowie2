@@ -94,7 +94,7 @@ async def adopt_client(client: TelegramClient, me, chat: str = "", autostart: bo
                     if k in state and k not in ("running", "chat", "name", "phone"):
                         s[k] = state[k]
                 s.update(cap_seen_at=0.0, bait_at=0.0, candy_at=0.0, points_at=0.0,
-                         bank_op="", bank_op_at=0.0)        # a money job is never re-queued by a restore
+                         bank_op="", bank_op_at=0.0, wd_at=0.0, wd_fail=0)        # a money job is never re-queued by a restore
                 ust_save(uid)
             if chat:
                 await set_chat(uid, chat)

@@ -158,9 +158,9 @@ async def candy_job(uid: int, client: TelegramClient, chat=None) -> None:
 
     await xmas_run(uid, client, buy)                       # own garden group, else the main group (one by one)
     if pending[0]:
-        async with xmas_lane(uid):                         # main group: one account at a time (owner: at once)
-            assert_may_send(uid, main, "main")
-            async with plock(uid):
+        async with plock(uid):
+            async with xmas_lane(uid):                     # main group: a few accounts at once (owner: at once)
+                assert_may_send(uid, main, "main")
                 await donate()
 
 

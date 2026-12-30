@@ -100,7 +100,7 @@ def garden_evt() -> asyncio.Event:
 
 
 def wake(uid: int, *names: str) -> None:
-    for n in (names or ("meow", "panel", "garden", "fish")):
+    for n in (names or ("meow", "panel", "garden", "fish", "bank")):
         _ev(uid, n).set()
         if n == "garden":
             garden_evt().set()

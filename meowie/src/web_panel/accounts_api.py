@@ -5,7 +5,7 @@
 # ===========================================================================
 FIELDS = ("fish_at", "fish_n", "fish_on", "fish_msg", "meow_on", "name", "phone", "chat", "running", "cal_day", "cal_at", "cal_done", "cal_opened", "gb_cap_at", "gb_full", "gb_full_at", "snow_at", "meow_at", "meow_n",
           "level", "need_level", "meow_bal", "throws_ok", "throws_fail", "throws_since_tree",
-          "tree_due", "tree_n", "tree_level", "candy_at", "candy_bought", "candy_spent", "candy_left", "candy_max", "candy_msg", "bait_at", "bait_bought", "bait_left", "bait_max", "bait_msg", "snow_bal", "points_at", "points_bought", "points_spent", "points_left", "points_max", "points_msg", "bank_want", "bank_at", "bank_no", "bank_msg", "bank_type", "bank_op", "bank_op_at", "bank_op_msg", "bank_bal", "bank_bal_at", "garden_on", "g_premium", "g_ok", "g_small", "g_flood_until", "g_flood_kind", "g_link", "g_title", "g_at", "g_cycles", "g_buys", "g_plants", "g_harvests", "g_earn", "last")
+          "tree_due", "tree_n", "tree_level", "candy_at", "candy_bought", "candy_spent", "candy_left", "candy_max", "candy_msg", "bait_at", "bait_bought", "bait_left", "bait_max", "bait_msg", "snow_bal", "points_at", "points_bought", "points_spent", "points_left", "points_max", "points_msg", "bank_want", "bank_at", "bank_no", "bank_msg", "wd_at", "wd_msg", "bank_type", "bank_op", "bank_op_at", "bank_op_msg", "bank_bal", "bank_bal_at", "garden_on", "g_premium", "g_ok", "g_small", "g_flood_until", "g_flood_kind", "g_link", "g_title", "g_at", "g_cycles", "g_buys", "g_plants", "g_harvests", "g_earn", "last")
 STATE_KEYS = tuple(k for k in FIELDS if k not in ("name", "phone", "last", "running", "chat")
                    and not k.startswith("bank_op")) + ("gifts", "cal_log")   # فقط این‌ها از بکاپ برمی‌گردند
 
@@ -66,6 +66,8 @@ async def h_status(request: web.Request) -> web.Response:
                              "candy_enabled": bool(CONFIG.get("candy_enabled", True)),
                              "points_enabled": bool(CONFIG.get("points_enabled", True)),
                              "bank_dest": CONFIG.get("bank_dest", ""),
+                             "bank_wd_on": bool(CONFIG.get("bank_wd_on", True)),
+                             "bank_wd_time": "%02d:%02d" % bank_wd_clock(),
                              "owner_id": CONFIG.get("owner_id", ""), "owner_amount": CONFIG.get("owner_amount", "100k"),
                              "owner_times": int(CONFIG.get("owner_times") or 1),
                              "owner_mode": CONFIG.get("owner_mode", "each"), "owner_per": CONFIG.get("owner_per", "50k"),
@@ -155,7 +157,7 @@ async def h_bank(request: web.Request) -> web.Response:
                 s["bank_at"] = 0.0                  # a running FloodWait / retry wait is kept
             ust_save(u)
             n += 1
-            wake(u, "panel")
+            wake(u, "bank")
     bus_bump()
     return ok(total=n)
 
@@ -170,6 +172,21 @@ async def h_bank_money(request: web.Request) -> web.Response:
             return fail("شماره حساب باید ۱۲ رقم (یا ۶ رقم DIAMOND) باشد")
         CONFIG["bank_dest"] = dest
         save_config()
+    if "wd_on" in d or "wd_time" in d:                   # the nightly withdraw
+        if "wd_time" in d:
+            raw = str(d.get("wd_time") or "").strip().translate(_DIGITS)
+            m = re.fullmatch(r"(\d{1,2}):(\d{2})", raw)
+            if not m or int(m[1]) > 23 or int(m[2]) > 59:
+                return fail("ساعت باید به شکل 00:00 باشد")
+            CONFIG["bank_wd_time"] = "%02d:%02d" % (int(m[1]), int(m[2]))
+        if "wd_on" in d:
+            CONFIG["bank_wd_on"] = bool(d.get("wd_on"))
+        save_config()
+        for u in known_uids():
+            ust(u)["wd_at"] = 0.0                        # planned again from the new setting
+            ust(u)["wd_fail"] = 0
+            ust_save(u)
+            wake(u, "bank")
     op = str(d.get("op") or "")
     if op and op not in ("dep", "send", "bal", "cancel"):
         return fail("درخواست نامعتبر")
@@ -195,10 +212,12 @@ async def h_bank_money(request: web.Request) -> web.Response:
             continue
         cash = bal_of(u)
         if op == "dep" and cash is not None and cash < BANK_MIN and not bank_pending(s):
-            s.update(bank_op="", bank_op_msg=bank_low_msg(str(s.get("bank_op_msg") or "")))
+            s.update(bank_op="", bank_op_msg=bank_low_msg(str(s.get("bank_op_msg") or ""), cash))
             ust_save(u)                               # never queued: nothing worth depositing
             continue
-        if time.time() >= float(s.get("bank_op_at") or 0):
+        new_until = float(s.get("bank_new_until") or 0)
+        waiting_new = bool(new_until) and float(s.get("bank_op_at") or 0) == new_until + BANK_NEW_AFTER
+        if time.time() >= float(s.get("bank_op_at") or 0) or (waiting_new and op != "send"):
             s["bank_op_at"] = 0.0                     # a running card rest is kept
         if op == "bal" and s.get("bank_op"):
             continue                                  # never replaces a queued money job
@@ -207,7 +226,7 @@ async def h_bank_money(request: web.Request) -> web.Response:
         _FAILS.pop((u, "bank_op_at"), None)
         ust_save(u)
         n += 1
-        wake(u, "panel")
+        wake(u, "bank")
     bus_bump()
     return ok(total=n, dest=dest)
 
