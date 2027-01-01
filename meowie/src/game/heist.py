@@ -61,6 +61,13 @@ def hs_save() -> None:
     bus_bump()
 
 
+def hs_log(team: dict, text: str) -> None:
+    """«رویدادهای اخیر» of the heist page (newest first, 40 kept)"""
+    ev = hs_data().setdefault("events", [])
+    ev.insert(0, {"t": time.time(), "team": team.get("name", ""), "text": str(text)[:160]})
+    del ev[40:]
+
+
 def hs_team_of(uid: int) -> Optional[dict]:
     for t in hs_data()["teams"]:
         if uid in t["members"]:
@@ -492,6 +499,7 @@ def hs_form() -> None:
                       "next": {k: 0.0 for k, *_ in HEIST_LOCS}, "hold": 0.0, "msg": "", "wins": 0, "fails": 0,
                       "earned": 0, "skills_v": HEIST_SKILLS_VER})
         evt(host, "HEIST", f"new team {name}: {members}")
+        hs_log(teams[-1], "تیم ساخته شد")
         made = True
     if made:
         hs_save()
@@ -584,6 +592,7 @@ async def hs_setup(team: dict) -> None:
     team["ready"], team["msg"] = True, ""
     hs_save()
     evt(host, "HEIST", f"team {name} is ready ({title})")
+    hs_log(team, "تیم آماده شد")
 
 
 async def hs_disband(team: dict) -> None:
@@ -758,6 +767,7 @@ async def _hs_play(team: dict, mid: int, msg):
                 evt(actor, "HEIST", f"alarm: safes start over ({taken} -> {done} items)")
                 tried.clear()
                 extra = 0
+                hs_log(team, "آژیر زده شد؛ صندوق‌ها از اول")
             taken = done
             closed = [(i, j) for i, j, b in all_buttons(msg) if "صندوق" in squash(b.text) and (i, j) not in tried]
             stop = _hb(msg, "کافیه")
@@ -820,6 +830,7 @@ async def hs_run(team: dict, loc: tuple) -> None:
         team["msg"] = f"در حال سرقت {label}"
         hs_save()
         mid = msg.id
+        hs_log(team, f"سرقت {label} آغاز شد")
         try:
             await _hs_join(team, mid)
             started = True
@@ -838,6 +849,7 @@ async def hs_run(team: dict, loc: tuple) -> None:
             team["fails"] += 1
             team["next"][key] = time.time() + 600
             team["msg"] = f"❌ {label}: " + flat(page)[-160:]
+        hs_log(team, team["msg"])
         evt(lead, "HEIST", f"team {team['name']} · {key}: {team['msg']}",
             logging.INFO if result == "win" else logging.WARNING)
         await hs_upgrade_team(team)
@@ -870,6 +882,7 @@ async def _hs_team_task(team: dict) -> None:
         team["hold"] = time.time() + 90
         team["msg"] = str(e)[:160] if isinstance(e, PanelError) else f"{type(e).__name__}: {e}"[:160]
         evt(team["members"][0], "HEIST", f"team {team['name']}: {team['msg']}", logging.WARNING)
+        hs_log(team, team["msg"])
     finally:
         hs_save()
 
@@ -924,12 +937,13 @@ def heist_view() -> dict:
             "locs": [{"key": k, "need": need, "open": level >= need, "next": float(t["next"].get(k) or 0)}
                      for k, _label, _rest, need in HEIST_LOCS],
             "members": [{"uid": u, "name": ust(u).get("name") or str(u), "role": i + 1, "host": u == t["host"],
-                         "level": int(ust(u).get("hs_level") or 0)} for i, u in enumerate(t["members"])]})
+                         "level": int(ust(u).get("hs_level") or 0),
+                         "skill": int((ust(u).get("hs_skills") or [0, 0, 0, 0])[i])} for i, u in enumerate(t["members"])]})
     taken = {u for t in hs_data()["teams"] for u in t["members"]}
     free = [u for u in list(ACCOUNTS) if u not in taken]
     return {"on": bool(CONFIG.get("heist_on")), "boxes": int(CONFIG.get("heist_boxes") or 3),
             "boxes_on": bool(CONFIG.get("heist_boxes_on", True)),
-            "rename": bool(CONFIG.get("heist_rename", True)), "teams": teams, "free": len(free),
+            "rename": bool(CONFIG.get("heist_rename", True)), "teams": teams, "events": hs_data().get("events", []), "free": len(free),
             "eligible": sum(1 for u in free if ust(u)["running"] and _own_group(u))}
 
 

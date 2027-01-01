@@ -328,17 +328,20 @@
 
       <section class="page" data-page="heist" hidden>
         <div class="ph"><div><h1 data-i="nav_heist">سرقت میویی</h1><p data-i="hs_sub">تیم‌های ۴ نفره خودکار ساخته می‌شوند و هر وقت سرقت آماده باشد، قبل از هر کار دیگری آن را انجام می‌دهند.</p></div></div>
+        <div id="hsKpi" class="hs-kpi"></div>
+        <div class="hs-cols">
+          <div class="hs-box"><div class="hs-bh"><h2 data-i="hs_teams">وضعیت تیم‌ها</h2><small id="hsCount"></small></div><div class="hs-list" id="hsList"></div></div>
+          <div class="hs-box"><div class="hs-bh"><h2 data-i="hs_events">رویدادهای اخیر</h2></div><div id="hsEvents" class="hs-events"></div></div>
+        </div>
         <div class="card sec">
           <div class="bk-bar">
             <label class="sw"><input type="checkbox" id="hsOn"><span data-i="hs_on">سرقت خودکار</span></label>
             <label class="sw"><input type="checkbox" id="hsRename"><span data-i="hs_rename">تغییر اسم اکانت‌ها به «NAME | 1..4»</span></label>
+            <label class="sw"><input type="checkbox" id="hsBoxesOn"><span data-i="hs_boxes_on">محدودیت تعداد صندوقِ پر</span></label>
           </div>
-          <label class="sw"><input type="checkbox" id="hsBoxesOn"><span data-i="hs_boxes_on">محدودیت تعداد صندوقِ پر</span></label>
           <div class="bk-bar"><label for="hsBoxes" data-i="hs_boxes">صندوقِ پر قبل از «کافیه»</label>
-            <input id="hsBoxes" type="number" min="1" max="9" dir="ltr" class="hs-num">
-            <b id="hsCount"></b></div>
+            <input id="hsBoxes" type="number" min="1" max="9" dir="ltr" class="hs-num"></div>
           <div class="hint" data-i="hs_hint">عضو هر تیم باید روشن باشد و گروه باغچه‌اش آماده باشد. گروه یکی از چهار نفر «… | THEFT» می‌شود و سرقت آن‌جا بازی می‌شود. ترتیب: سوپرمارکت (هر ۲ ساعت)، بانک (هر ۵ ساعت، سطح ۳)، جواهری (هر ۸ ساعت، سطح ۵).</div>
-          <div class="hs-list" id="hsList"></div>
         </div>
       </section>
 
