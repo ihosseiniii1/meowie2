@@ -1,0 +1,763 @@
+# ===========================================================================
+# HEIST   («سرقت میویی»)
+# Teams of 4 accounts, fixed roles (join order = «NAME | 1..4»):
+#   1 قفل باز کن (شاه کلید) · 2 دزد وسایل (قدرت پنگول) · 3 جا به جایی (سرعت فرار) · 4 راننده (رانندگی)
+# One member's garden group becomes the team's «… | THEFT» group and the whole heist is played on the ONE panel
+# that member 1 opened there.  A heist has priority over everything: the members' other jobs are stopped while it runs.
+# Every stage is state driven: read the page -> ONE click -> wait for the page to change -> read again.
+# ===========================================================================
+HEIST_CMD = "سرقت میویی"
+HEIST_FILE = DATA_DIR / "heist.json"
+# key, text on the location button, rest after a successful heist, skill level every member needs  (order = priority)
+HEIST_LOCS = (("super", "سوپرمارکت", 2 * 3600, 0), ("bank", "بانک", 5 * 3600, 3), ("jewel", "جواهر", 8 * 3600, 5))
+HEIST_SKILLS = ("شاهکلید", "قدرتپنگول", "سرعتفرار", "رانندگی")          # squashed, in role order
+HEIST_ROLES = ("قفلبازکن", "دزدوسایل", "جابهجاییوسایل", "راننده")        # squashed, as the lobby writes them
+HEIST_NAMES = ("ALEX", "MAX", "LEO", "NOVA", "ZED", "ACE", "REX", "FOX", "SKY", "NEO", "AXEL", "BLAZE", "ECHO", "FINN",
+               "JADE", "KAI", "LUNA", "MILO", "NICO", "ONYX", "PIKE", "RAVEN", "SAGE", "TANK", "VOLT", "WOLF", "YUKI",
+               "ZARA", "ATLAS", "BOLT", "CLEO", "DUKE", "ENZO", "FLINT", "GHOST", "HAWK", "IVY", "JINX", "KODA", "LYNX",
+               "MARS", "NYX", "ORION", "PHOENIX", "QUINN", "RYDER", "STORM", "TITAN", "VIPER", "ZEUS")
+HEIST_STAGE_LIMIT = 420          # one heist never takes longer than this
+HEIST_CLICK_WAIT = 2.5           # a click without any visible change is repeated after this
+HEIST_GUARD_STUCK = 30.0         # the guard never leaves -> keep what was already moved
+HEIST_BUSY: set = set()          # accounts whose other jobs are stopped for a heist
+_HS: Optional[dict] = None
+_HS_TASKS: Dict[str, asyncio.Task] = {}
+_HS_ENT: Dict[Tuple[int, int], Any] = {}
+_HS_FAIL_WORDS = ("شکست", "دستگیر", "ناموفق", "گیرافتاد", "پلیسرسید", "پلیسارسیدن", "لورفت", "باختی")
+
+
+class HeistLock(GardenLock):
+    """«سرقت میویی» itself is level locked."""
+
+
+class HeistAbort(PanelError):
+    pass
+
+
+# ---------- teams on disk ----------
+def hs_data() -> dict:
+    global _HS
+    if _HS is None:
+        _HS = {"teams": []}
+        try:
+            d = json.loads(HEIST_FILE.read_text(encoding="utf-8"))
+            if isinstance(d, dict) and isinstance(d.get("teams"), list):
+                _HS = d
+        except (OSError, ValueError):
+            pass
+    return _HS
+
+
+def hs_save() -> None:
+    try:
+        tmp = HEIST_FILE.with_suffix(".tmp")
+        tmp.write_text(json.dumps(hs_data(), ensure_ascii=False, indent=1), encoding="utf-8")
+        os.replace(tmp, HEIST_FILE)
+    except OSError as e:
+        log.error(f"save heist: {e}")
+    bus_bump()
+
+
+def hs_team_of(uid: int) -> Optional[dict]:
+    for t in hs_data()["teams"]:
+        if uid in t["members"]:
+            return t
+    return None
+
+
+def heist_cid(uid: int) -> Optional[int]:
+    """Peer id of the THEFT group of this account's team (it may read and write there)."""
+    t = hs_team_of(uid)
+    return _gg_peer(t["gid"]) if t else None
+
+
+def heist_host_title(uid: int) -> str:
+    t = hs_team_of(uid)
+    return str(ust(uid).get("g_title") or "") if t and t.get("ready") and t["host"] == uid else ""
+
+
+def _theft_title(title: str) -> str:
+    new, n = re.subn(r"(?i)GARDEN\s*$", "THEFT", title or "")
+    if n or re.search(r"(?i)THEFT\s*$", title or ""):
+        return new
+    return f"{title} | THEFT"
+
+
+# ---------- stopping / restarting the other jobs ----------
+async def heist_pause(uids: List[int]) -> None:
+    tasks = []
+    for u in uids:
+        HEIST_BUSY.add(u)
+        t = WORKERS.pop(u, None)
+        if t is not None and not t.done():
+            t.cancel()
+            tasks.append(t)
+        g = _G_TASKS.get(u)
+        if g is not None and not g.done():
+            g.cancel()
+            tasks.append(g)
+    if tasks:
+        await asyncio.wait(tasks, timeout=10)
+
+
+def heist_resume(uids: List[int]) -> None:
+    for u in uids:
+        if u not in HEIST_BUSY:
+            continue
+        HEIST_BUSY.discard(u)
+        if u in ACCOUNTS and ust(u)["running"]:
+            start_worker(u)
+            wake(u)
+    garden_evt().set()
+
+
+# ---------- reading pages ----------
+def _hs_labels(msg) -> list:
+    return [squash(getattr(b, "text", "")) for _, _, b in all_buttons(msg)]
+
+
+def _hb(msg, key: str) -> Optional[Tuple[int, int]]:
+    for i, j, b in all_buttons(msg):
+        if key in squash(getattr(b, "text", "")):
+            return (i, j)
+    return None
+
+
+def hs_stage(msg) -> str:
+    t, labels = squash(ptxt(msg)), _hs_labels(msg)
+    if "باموفقیتتموم" in t:
+        return "win"
+    if any("پیوستن" in x or "شروعسرقتمیویی" in x for x in labels):
+        return "lobby"
+    if "معما" in t:
+        return "safe"
+    if "دزدیدهشده" in t:
+        return "boxes"
+    if "دوربین" in t or "منتقلشده" in t:
+        return "move"
+    if "رانندگیوفرار" in t and any(x == "وسط" or "وسط" in x for x in labels):
+        return "drive"
+    if any(w in t for w in _HS_FAIL_WORDS) or not labels:
+        return "fail"
+    return "?"
+
+
+def _hs_pair(text: str, key: str) -> Tuple[int, int]:
+    """(done, total) of «… : 1 / 4» — whichever way round the two numbers are written."""
+    m = re.search(key + r"\D{0,8}?(\d+)/(\d+)", text)
+    if not m:
+        return 0, 0
+    a, b = int(m.group(1)), int(m.group(2))
+    return min(a, b), max(a, b)
+
+
+def hs_answer(text: str) -> str:
+    """'معما : 41024 + 27635' -> '68659'"""
+    m = re.search(r"معما:?(\d+)([+\-−×*x÷/])(\d+)", squash(text))
+    if not m:
+        return ""
+    a, op, b = int(m.group(1)), m.group(2), int(m.group(3))
+    if op in "+":
+        return str(a + b)
+    if op in "-−":
+        return str(abs(a - b))
+    if op in "×*x":
+        return str(a * b)
+    return str(a // b) if b else ""
+
+
+def hs_filled(text: str) -> str:
+    """digits already typed: 'ورودی : [6][8][_]' -> '68'"""
+    t = squash(text)
+    if "ورودی" not in t:
+        return ""
+    return "".join(re.findall(r"\d", t.split("ورودی", 1)[1].split("تارسیدن")[0]))
+
+
+def hs_lane(text: str) -> str:
+    """the lane the warning does NOT mention"""
+    lines = (text or "").split("\n")
+    warn = next((x for x in lines if "⚠" in x), "") or next((x for x in lines if re.search("بسته|میخ|پلیسه|خراب", x)), "")
+    w = squash(warn)
+    return next((x for x in ("وسط", "راست", "چپ") if x not in w), "وسط")
+
+
+def hs_duration(text: str) -> Optional[int]:
+    t = squash(text)
+    m = re.search(_TIMER, t)
+    if m:
+        return _secs(m)
+    total = 0
+    for word, k in (("ساعت", 3600), ("دقیقه", 60), ("ثانیه", 1)):
+        x = re.search(r"(\d+)" + word, t)
+        total += int(x.group(1)) * k if x else 0
+    return total or None
+
+
+def hs_page_wait(text: str) -> Optional[int]:
+    """a REMAINING time written on a page (never the fixed «زمان استراحت : 2:00:00»)"""
+    for line in (text or "").split("\n"):
+        t = squash(line)
+        if "استراحت:" in t or "پلیس" in t:
+            continue
+        if any(w in t for w in ("باقی", "مونده", "مانده", "دیگه", "بعداز", "صبرکن")):
+            d = hs_duration(line)
+            if d:
+                return d
+    return None
+
+
+# ---------- clicking ----------
+async def _hs_view(uid: int, client: TelegramClient, chat, mid: int):
+    m = await client.get_messages(chat, ids=mid)
+    if m is None:
+        raise HeistAbort("پنل سرقت پیدا نشد")
+    return m
+
+
+async def _hs_click(uid: int, client: TelegramClient, chat, msg, rc, key=_sig, wait: float = HEIST_CLICK_WAIT):
+    """ONE click (rc None = only watch), then follow the edits until `key` changes or `wait` is over.
+    -> (newest page, alert)"""
+    before, last = key(msg), msg
+
+    async def pred(m) -> bool:
+        return getattr(m, "id", None) == msg.id
+
+    w = Waiter(uid, pred, _cid(chat))
+    ck = _Clicker(uid)
+    try:
+        if rc is not None:
+            ck.fire(msg, rc)
+        end = time.time() + wait
+        while time.time() < end:
+            ck.check()
+            got = await w.wait(max(0.05, min(0.7, end - time.time())))
+            if got is None:
+                if ck.alert and not any(x in squash(ck.alert) for x in _CAL_BUSY):
+                    end = min(end, time.time() + 0.5)
+                continue
+            last = await _full(client, chat, got)
+            w.reset()
+            if key(last) != before:
+                return last, ck.alert
+        return await _hs_view(uid, client, chat, msg.id), ck.alert
+    finally:
+        w.close()
+        ck.close()
+
+
+async def _hs_until(uid: int, client: TelegramClient, chat, msg, button: str, done, tries: int = 8):
+    """Press the button with `button` in its label again and again until done(page).  -> (page, last alert)"""
+    alert = ""
+    for _ in range(tries):
+        if done(msg):
+            break
+        rc = _hb(msg, button)
+        msg, a = await _hs_click(uid, client, chat, msg, rc)
+        alert = a or alert
+        if alert and hs_duration(alert) and not done(msg):
+            break
+    return msg, alert
+
+
+async def _hs_chat(uid: int, team: dict):
+    key = (uid, team["gid"])
+    ent = _HS_ENT.get(key)
+    if ent is None:
+        ent = _HS_ENT[key] = await _gg_entity(ACCOUNTS[uid], int(team["gid"]), ust(team["host"]).get("g_link") or "")
+    return ent
+
+
+async def _hs_open(uid: int, client: TelegramClient, chat):
+    """types «سرقت میویی» and reads level / skill points from the answer"""
+    _PANELS.pop((uid, _cid(chat), HEIST_CMD), None)
+    try:
+        msg = await open_panel(uid, client, chat, HEIST_CMD, HeistLock)
+    finally:
+        _PANELS.pop((uid, _cid(chat), HEIST_CMD), None)
+    msg = await wait_stable(uid, client, chat, msg, 0.4, 6.0)
+    hs_read_home(uid, ptxt(msg))
+    return msg
+
+
+def hs_read_home(uid: int, text: str) -> None:
+    t = squash(text)
+    s = ust(uid)
+    m = re.search(r"سطحمهارت:?(\d+)", t)
+    if m:
+        s["hs_level"] = int(m.group(1))
+    if "مهارتها" in t:
+        p = re.search(r"مهارتپوینتها:?(\d+)", t)
+        s["hs_points"] = int(p.group(1)) if p else 0
+    ust_save(uid)
+
+
+# ---------- skills ----------
+def hs_plus(msg, skill: str) -> Optional[Tuple[int, int]]:
+    """the «+» next to `skill`; None = that skill is full.  The «−» is never returned."""
+    for i, row in enumerate(getattr(msg, "buttons", None) or []):
+        labels = [squash(getattr(b, "text", "")) for b in row]
+        at = next((j for j, x in enumerate(labels) if skill in x), None)
+        if at is None:
+            continue
+        for j, x in enumerate(labels):
+            if j != at and ("+" in x or "➕" in x):
+                return (i, j)
+        if at + 1 < len(row) and not any(c in labels[at + 1] for c in ("-", "−", "–", "➖")):
+            return (i, at + 1)
+        return None
+    return None
+
+
+async def hs_upgrade(uid: int, role: int) -> None:
+    """In the account's OWN garden group: spend every skill point on the skill of its role."""
+    client = ACCOUNTS.get(uid)
+    if client is None:
+        return
+    async with plock(uid):
+        chat = await garden_chat(uid, client)
+        msg = await _hs_open(uid, client, chat)
+        s = ust(uid)
+        if not s.get("hs_points"):
+            return
+        msg, _ = await _hs_until(uid, client, chat, msg, "مدیریتمهارت", lambda m: _hb(m, HEIST_SKILLS[0]) is not None)
+        for _n in range(40):
+            rc = hs_plus(msg, HEIST_SKILLS[role])
+            if rc is None or not s.get("hs_points"):
+                break
+            before = s["hs_points"]
+            msg, alert = await _hs_click(uid, client, chat, msg, rc)
+            hs_read_home(uid, ptxt(msg))
+            if s["hs_points"] >= before and alert and not any(x in squash(alert) for x in _CAL_BUSY):
+                evt(uid, "HEIST", f"skill upgrade refused: {alert}")
+                break
+        evt(uid, "HEIST", f"skills upgraded, {s.get('hs_points')} point(s) left")
+
+
+async def hs_upgrade_team(team: dict) -> None:
+    res = await asyncio.gather(*[hs_upgrade(u, i) for i, u in enumerate(team["members"])], return_exceptions=True)
+    for u, r in zip(team["members"], res):
+        if isinstance(r, Exception):
+            evt(u, "HEIST", f"upgrade: {type(r).__name__}: {r}", logging.WARNING)
+    team["upgrade"] = False
+    hs_save()
+
+
+# ---------- teams ----------
+def hs_form() -> None:
+    """Every 4 free accounts (running, own garden group ready) become a permanent team, picked at random."""
+    teams = hs_data()["teams"]
+    taken = {u for t in teams for u in t["members"]}
+    free = [u for u in list(ACCOUNTS) if u not in taken and ust(u)["running"] and _own_group(u)]
+    if len(free) < 4:
+        return
+    random.shuffle(free)
+    used = {t["name"] for t in teams}
+    while len(free) >= 4:
+        members = [free.pop() for _ in range(4)]
+        host = random.choice(members)
+        name = random.choice([n for n in HEIST_NAMES if n not in used] or [f"TEAM{len(teams) + 1}"])
+        used.add(name)
+        teams.append({"id": secrets.token_hex(4), "name": name, "members": members, "host": host,
+                      "gid": int(ust(host)["g_gid"]), "ready": False, "upgrade": True, "renamed": [], "orig": {},
+                      "next": {k: 0.0 for k, *_ in HEIST_LOCS}, "hold": 0.0, "msg": "", "wins": 0, "fails": 0,
+                      "earned": 0})
+        evt(host, "HEIST", f"new team {name}: {members}")
+    hs_save()
+
+
+async def hs_setup(team: dict) -> None:
+    """profile names, the THEFT group, everybody inside it"""
+    from telethon.tl.functions.account import UpdateProfileRequest
+    name, host = team["name"], team["host"]
+    for i, u in enumerate(team["members"], 1):
+        if not CONFIG.get("heist_rename", True) or u in team["renamed"]:
+            continue
+        client = ACCOUNTS[u]
+        me = await client.get_me()
+        team["orig"].setdefault(str(u), [me.first_name or "", me.last_name or ""])
+        await client(UpdateProfileRequest(first_name=f"{name} | {i}", last_name=""))
+        ust(u)["name"] = f"{name} | {i}"
+        ust_save(u)
+        team["renamed"].append(u)
+        hs_save()
+    s = ust(host)
+    gid, link = int(team["gid"]), s.get("g_link") or ""
+    title = _theft_title(s.get("g_title") or name)
+    if title != s.get("g_title"):
+        actor = s.get("g_creator") if s.get("g_creator") in ACCOUNTS else host
+        client = ACCOUNTS[actor]
+        try:
+            await _title_set(client, await _gg_entity(client, gid, link), title)
+        except tgerr.ChatNotModifiedError:
+            pass
+        s["g_title"] = title
+        ust_save(host)
+    kind, val = parse_invite(link)
+    for u in team["members"]:
+        if u != host and gid not in (ust(u).get("g_joined") or []):
+            status, _ = await join_fast(ACCOUNTS[u], kind, val)
+            if status == "pending":
+                raise HeistAbort("درخواست عضویت در گروه THEFT تأیید نشده")
+            _gg_mark_joined(u, gid)
+        await _hs_chat(u, team)
+    team["ready"], team["msg"] = True, ""
+    hs_save()
+    evt(host, "HEIST", f"team {name} is ready ({title})")
+
+
+async def hs_disband(team: dict) -> None:
+    """give the old profile names and the GARDEN title back and remove the team"""
+    from telethon.tl.functions.account import UpdateProfileRequest
+    task = _HS_TASKS.pop(team["id"], None)
+    if task is not None and not task.done():
+        task.cancel()
+        await asyncio.wait([task], timeout=10)
+    if team in hs_data()["teams"]:
+        hs_data()["teams"].remove(team)
+    hs_save()
+    for u in team["members"]:
+        client, old = ACCOUNTS.get(u), team["orig"].get(str(u))
+        if client is None or not old or u not in team["renamed"]:
+            continue
+        try:
+            await client(UpdateProfileRequest(first_name=old[0], last_name=old[1]))
+            ust(u)["name"] = old[0]
+            ust_save(u)
+        except Exception as e:
+            evt(u, "HEIST", f"old name not restored: {type(e).__name__}", logging.WARNING)
+    host = team["host"]
+    s = ust(host)
+    title = re.sub(r"(?i)THEFT\s*$", "GARDEN", s.get("g_title") or "")
+    actor = s.get("g_creator") if s.get("g_creator") in ACCOUNTS else host
+    client = ACCOUNTS.get(actor)
+    if client is not None and title and title != s.get("g_title"):
+        try:
+            await _title_set(client, await _gg_entity(client, int(team["gid"]), s.get("g_link") or ""), title)
+            s["g_title"] = title
+            ust_save(host)
+        except Exception as e:
+            evt(host, "HEIST", f"group title not restored: {type(e).__name__}", logging.WARNING)
+
+
+def hs_unready(team: dict) -> str:
+    for u in team["members"]:
+        who = ust(u).get("name") or u
+        c = ACCOUNTS.get(u)
+        if c is None or not c.is_connected():
+            return f"منتظر «{who}»: آفلاین است"
+        if not ust(u)["running"]:
+            return f"منتظر «{who}»: اتوماسیونش خاموش است"
+        if u in JAIL:
+            return f"منتظر «{who}»: در زندان است"
+    return ""
+
+
+def hs_level(team: dict) -> int:
+    return min((int(ust(u).get("hs_level") or 0) for u in team["members"]), default=0)
+
+
+def hs_due(team: dict) -> Optional[tuple]:
+    """the most important location that can be robbed now: super market, then bank, then jewelry"""
+    now, level = time.time(), hs_level(team)
+    for loc in HEIST_LOCS:
+        if level >= loc[3] and float(team["next"].get(loc[0]) or 0) <= now:
+            return loc
+    return None
+
+
+# ---------- one heist ----------
+async def _hs_lobby(team: dict, loc: tuple, lead: int, client: TelegramClient, chat):
+    """member 1 opens the panel and picks the location. -> the lobby page, or None (resting / locked)"""
+    key, label = loc[0], loc[1]
+    msg = await _hs_open(lead, client, chat)
+    if hs_stage(msg) == "lobby":
+        return msg
+    msg, alert = await _hs_until(lead, client, chat, msg, "شروعسرقت", lambda m: "جایسرقت" in squash(ptxt(m)))
+    wait = hs_duration(alert) if alert else hs_page_wait(ptxt(msg))
+    rc = None
+    for i, j, b in all_buttons(msg):
+        x = squash(getattr(b, "text", ""))
+        if label in x and "🔒" not in x and "سطحمهارت" not in x:
+            rc = (i, j)
+    if rc is not None:
+        msg, a = await _hs_until(lead, client, chat, msg, label, lambda m: hs_stage(m) == "lobby", tries=5)
+        if hs_stage(msg) == "lobby":
+            return msg
+        alert = a or alert
+        wait = (hs_duration(alert) if alert else None) or hs_page_wait(ptxt(msg))
+    team["next"][key] = time.time() + (wait or (1800 if rc is None else 300)) + 2
+    team["msg"] = flat(alert)[:120] if alert else ("" if wait else f"صفحه‌ی {label} باز نشد")
+    evt(lead, "HEIST", f"{key}: not available ({'wait ' + str(wait) + 's' if wait else flat(alert or ptxt(msg))[:160]})")
+    return None
+
+
+async def _hs_cancel(lead: int, client: TelegramClient, chat, mid: int) -> None:
+    with contextlib.suppress(Exception):
+        msg = await _hs_view(lead, client, chat, mid)
+        rc = _hb(msg, "انصراف")
+        if rc is not None:
+            await _hs_click(lead, client, chat, msg, rc)
+
+
+async def _hs_join(team: dict, mid: int) -> None:
+    """members 2, 3, 4 join one after the other: the join order decides the role"""
+    for role, u in enumerate(team["members"][1:], 1):
+        client = ACCOUNTS[u]
+        chat = await _hs_chat(u, team)
+        msg = await _hs_view(u, client, chat, mid)
+        msg, alert = await _hs_until(u, client, chat, msg, "پیوستن",
+                                     lambda m, r=role: HEIST_ROLES[r] in squash(ptxt(m)), tries=6)
+        if HEIST_ROLES[role] not in squash(ptxt(msg)):
+            raise HeistAbort(f"«{ust(u).get('name')}» نتوانست بپیوندد{': ' + flat(alert)[:80] if alert else ''}")
+
+
+async def _hs_play(team: dict, mid: int, msg):
+    """msg = member 1's view of the lobby, after everybody joined.  -> ("win" | "fail", last page text)"""
+    actor = team["members"][0]
+    client, chat = ACCOUNTS[actor], await _hs_chat(actor, team)
+    msg, alert = await _hs_until(actor, client, chat, await _hs_view(actor, client, chat, mid), "شروعسرقتمیویی",
+                                 lambda m: hs_stage(m) != "lobby", tries=8)
+    if hs_stage(msg) == "lobby":
+        raise HeistAbort("سرقت شروع نشد" + (": " + flat(alert)[:80] if alert else ""))
+    want_boxes = max(1, min(9, int(CONFIG.get("heist_boxes") or 3)))
+    end = time.time() + HEIST_STAGE_LIMIT
+    tried: set = set()
+    extra, unknown, guard = 0, 0, 0.0
+    while time.time() < end:
+        stage = hs_stage(msg)
+        if stage in ("win", "fail"):
+            return stage, ptxt(msg)
+        role = {"safe": 0, "boxes": 1, "move": 2, "drive": 3}.get(stage)
+        if role is None:                                    # a page in between two stages: watch it
+            unknown += 1
+            if unknown > 8:
+                evt(actor, "HEIST", f"unknown page: {flat(ptxt(msg))[:300]} | {_hs_labels(msg)}", logging.WARNING)
+                return "fail", ptxt(msg)
+            msg, _ = await _hs_click(actor, client, chat, msg, None, wait=3.0)
+            continue
+        unknown = 0
+        if team["members"][role] != actor:
+            actor = team["members"][role]
+            client, chat = ACCOUNTS[actor], await _hs_chat(actor, team)
+            msg = await _hs_view(actor, client, chat, mid)
+            continue
+
+        if stage == "safe":
+            answer, have = hs_answer(ptxt(msg)), hs_filled(ptxt(msg))
+            zero = next(((i, j) for i, j, b in all_buttons(msg) if squash(b.text) == "0"), None)
+            if not answer or zero is None:
+                evt(actor, "HEIST", f"safe not readable: {flat(ptxt(msg))[:200]}", logging.WARNING)
+                msg, _ = await _hs_click(actor, client, chat, msg, None, wait=2.0)
+                continue
+            if have == answer:
+                rc = (zero[0], zero[1] + 1)                                  # ✔ is right of 0
+            elif answer.startswith(have):
+                rc = next(((i, j) for i, j, b in all_buttons(msg) if squash(b.text) == answer[len(have)]), None)
+            else:
+                rc = (zero[0], zero[1] - 1)                                  # trash is left of 0
+            msg, _ = await _hs_click(actor, client, chat, msg, rc,
+                                     key=lambda m: (hs_stage(m), hs_filled(ptxt(m))))
+
+        elif stage == "boxes":
+            found = sum(1 for x in _hs_labels(msg) if "الماس" in x or "طلا" in x)
+            done, total = _hs_pair(squash(ptxt(msg)), "دزدیدهشده")
+            closed = [(i, j) for i, j, b in all_buttons(msg) if "صندوق" in squash(b.text) and (i, j) not in tried]
+            stop = _hb(msg, "کافیه")
+            if stop is not None and (found >= want_boxes + extra or not closed or (total and done >= total)):
+                msg, alert = await _hs_click(actor, client, chat, msg, stop, key=hs_stage)
+                if hs_stage(msg) == "boxes" and alert and not any(x in squash(alert) for x in _CAL_BUSY):
+                    extra += 1                                               # the bot wants more items
+            elif closed:
+                rc = random.choice(closed)
+                before = _btn_text(msg, rc)
+                msg, _ = await _hs_click(actor, client, chat, msg, rc,
+                                         key=lambda m, r=rc: (hs_stage(m), _btn_text(m, r), _hs_labels(m)))
+                if _btn_text(msg, rc) != before or hs_stage(msg) != "boxes":
+                    tried.add(rc)
+            else:
+                msg, _ = await _hs_click(actor, client, chat, msg, None, wait=2.0)
+
+        elif stage == "move":
+            t = squash(ptxt(msg))
+            done, total = _hs_pair(t, "منتقلشده[^\\d]*?")
+            safe = "مسیرامنه" in t
+            left = re.search(r"تارسیدنپلیسها:?(\d+):(\d+)", t)
+            stop, move = _hb(msg, "کافیه"), _hb(msg, "جابه")
+            guard = 0.0 if safe else (guard or time.time())
+            give_up = done and ((guard and time.time() - guard > HEIST_GUARD_STUCK)
+                                or (not safe and left and int(left[1]) * 60 + int(left[2]) <= 12))
+            key = lambda m: (hs_stage(m), _hs_pair(squash(ptxt(m)), "منتقلشده[^\\d]*?"), "مسیرامنه" in squash(ptxt(m)))
+            if stop is not None and ((total and done >= total) or give_up):
+                msg, _ = await _hs_click(actor, client, chat, msg, stop, key=hs_stage)
+            elif safe and move is not None:
+                msg, _ = await _hs_click(actor, client, chat, msg, move, key=key)
+            else:                                                            # the guard is there: never press
+                msg, _ = await _hs_click(actor, client, chat, msg, None, key=key, wait=2.0)
+
+        else:                                                                # drive
+            lane = hs_lane(ptxt(msg))
+            rc = next(((i, j) for i, j, b in all_buttons(msg) if lane in squash(b.text)), None)
+            msg, _ = await _hs_click(actor, client, chat, msg, rc, wait=4.0)
+    return "fail", "زمان تمام شد"
+
+
+async def hs_run(team: dict, loc: tuple) -> None:
+    key, label, rest, _need = loc
+    members = team["members"]
+    lead = members[0]
+    paused: List[int] = []
+    started = False
+    try:
+        await heist_pause([lead])
+        paused.append(lead)
+        client, chat = ACCOUNTS[lead], await _hs_chat(lead, team)
+        msg = await _hs_lobby(team, loc, lead, client, chat)
+        if msg is None:
+            return
+        await heist_pause(members[1:])                      # the heist is on: everybody drops what they do
+        paused += members[1:]
+        team["msg"] = f"در حال سرقت {label}"
+        hs_save()
+        mid = msg.id
+        try:
+            await _hs_join(team, mid)
+            started = True
+            result, page = await _hs_play(team, mid, msg)
+        except HeistAbort:
+            await _hs_cancel(lead, client, chat, mid)
+            raise
+        if result == "win":
+            m = re.search(r"دستمزدهرپیشی:?([\d,٬]+)", squash(page))
+            share = _num(m.group(1)) if m else 0
+            team["wins"] += 1
+            team["earned"] += (share or 0) * 4
+            team["next"][key] = time.time() + rest + 3
+            team["msg"] = f"✅ {label}: دستمزد هر پیشی {share:,}" if share else f"✅ {label} موفق"
+        else:
+            team["fails"] += 1
+            team["next"][key] = time.time() + 600
+            team["msg"] = f"❌ {label}: " + flat(page)[-160:]
+        evt(lead, "HEIST", f"team {team['name']} · {key}: {team['msg']}",
+            logging.INFO if result == "win" else logging.WARNING)
+        await hs_upgrade_team(team)
+    finally:
+        if not started:
+            evt(lead, "HEIST", f"team {team['name']} · {key}: not started", logging.DEBUG)
+        heist_resume(paused)
+        hs_save()
+
+
+async def _hs_team_task(team: dict) -> None:
+    try:
+        if not team.get("ready"):
+            await hs_setup(team)
+            return
+        if team.get("upgrade"):
+            await hs_upgrade_team(team)
+            return
+        loc = hs_due(team)
+        if loc:
+            await hs_run(team, loc)
+    except asyncio.CancelledError:
+        raise
+    except FloodWaitError as e:
+        sec = int(getattr(e, "seconds", 60) or 60) + 2
+        team["hold"], team["msg"] = time.time() + sec, f"تلگرام گفت {sec} ثانیه صبر کن"
+    except HeistLock as e:
+        team["hold"], team["msg"] = time.time() + 3600, f"سرقت از سطح {e.level} باز میشه"
+    except Exception as e:
+        team["hold"] = time.time() + 90
+        team["msg"] = str(e)[:160] if isinstance(e, PanelError) else f"{type(e).__name__}: {e}"[:160]
+        evt(team["members"][0], "HEIST", f"team {team['name']}: {team['msg']}", logging.WARNING)
+    finally:
+        hs_save()
+
+
+async def heist_coordinator() -> None:
+    while True:
+        try:
+            await asyncio.sleep(1.5)
+            if not CONFIG.get("heist_on"):
+                continue
+            hs_form()
+            known = set(known_uids())
+            for team in list(hs_data()["teams"]):
+                task = _HS_TASKS.get(team["id"])
+                if task is not None and not task.done():
+                    continue
+                if any(u not in known for u in team["members"]):      # an account was removed: build again
+                    await hs_disband(team)
+                    continue
+                if time.time() < float(team.get("hold") or 0):
+                    continue
+                if team.get("ready") and not team.get("upgrade") and not hs_due(team):
+                    continue
+                why = hs_unready(team)
+                if why:
+                    if team.get("msg") != why:
+                        team["msg"] = why
+                        hs_save()
+                    continue
+                _HS_TASKS[team["id"]] = spawn(_hs_team_task(team), f"heist-{team['id']}")
+        except asyncio.CancelledError:
+            raise
+        except Exception as e:
+            evt(0, "CRASH", f"heist coordinator: {type(e).__name__}: {e}", logging.ERROR)
+
+
+# ---------- web panel ----------
+def heist_view() -> dict:
+    teams = []
+    for t in hs_data()["teams"]:
+        task = _HS_TASKS.get(t["id"])
+        level = hs_level(t)
+        teams.append({
+            "id": t["id"], "name": t["name"], "ready": t.get("ready", False), "msg": t.get("msg", ""),
+            "busy": bool(task and not task.done()), "wins": t.get("wins", 0), "fails": t.get("fails", 0),
+            "earned": t.get("earned", 0), "level": level, "group": str(ust(t["host"]).get("g_title") or ""),
+            "locs": [{"key": k, "need": need, "open": level >= need, "next": float(t["next"].get(k) or 0)}
+                     for k, _label, _rest, need in HEIST_LOCS],
+            "members": [{"uid": u, "name": ust(u).get("name") or str(u), "role": i + 1, "host": u == t["host"],
+                         "level": int(ust(u).get("hs_level") or 0)} for i, u in enumerate(t["members"])]})
+    taken = {u for t in hs_data()["teams"] for u in t["members"]}
+    free = [u for u in list(ACCOUNTS) if u not in taken]
+    return {"on": bool(CONFIG.get("heist_on")), "boxes": int(CONFIG.get("heist_boxes") or 3),
+            "rename": bool(CONFIG.get("heist_rename", True)), "teams": teams, "free": len(free),
+            "eligible": sum(1 for u in free if ust(u)["running"] and _own_group(u))}
+
+
+async def h_heist_get(request: web.Request) -> web.Response:
+    return okz(**heist_view())
+
+
+async def h_heist_set(request: web.Request) -> web.Response:
+    d = await body(request)
+    if "boxes" in d:
+        try:
+            n = int(d["boxes"])
+        except (TypeError, ValueError):
+            return fail("عدد نامعتبر است")
+        if not 1 <= n <= 9:
+            return fail("تعداد صندوق باید بین ۱ تا ۹ باشد")
+        CONFIG["heist_boxes"] = n
+    for k, name in (("on", "heist_on"), ("rename", "heist_rename")):
+        if k in d:
+            CONFIG[name] = bool(d[k])
+    if any(k in d for k in ("on", "rename", "boxes")):
+        save_config()
+    if d.get("action"):
+        team = next((t for t in hs_data()["teams"] if t["id"] == d.get("team")), None)
+        if team is None:
+            return fail("تیم پیدا نشد", 404)
+        if d["action"] == "now":
+            team["hold"] = 0.0
+            team["next"] = {k: 0.0 for k, *_ in HEIST_LOCS}
+            team["msg"] = ""
+            hs_save()
+        elif d["action"] == "disband":
+            await hs_disband(team)
+        else:
+            return fail("درخواست نامعتبر")
+    bus_bump()
+    return okz(**heist_view())

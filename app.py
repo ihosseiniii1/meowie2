@@ -32,6 +32,7 @@ game/meow
 game/fish
 game/garden
 game/garden_engine
+game/heist
 game/giftbox_open
 game/giftbox_buy
 telegram/account_worker

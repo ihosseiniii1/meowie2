@@ -121,6 +121,8 @@ async def _logo_wanted(g: dict) -> Tuple[str, str]:
     title = ""
     if kind == "main":
         title = str(CONFIG.get("main_title") or "")
+    elif heist_host_title(g["owner"]):                   # the «… | THEFT» group of a heist team keeps its name
+        title = heist_host_title(g["owner"])
     elif CONFIG.get("gg_title_tpl"):
         u = g["owner"]
         client = ACCOUNTS.get(u)

@@ -567,7 +567,7 @@ def is_garden_group(ent) -> bool:
     title = str(getattr(ent, "title", "") or "").strip().casefold()
     if not title or title == str(CONFIG.get("main_title") or "").strip().casefold():
         return False
-    return title.endswith("| garden") or any(title in gg_title_names(u) for u in list(_ST))
+    return title.endswith(("| garden", "| theft")) or any(title in gg_title_names(u) for u in list(_ST))
 
 
 async def get_chat(uid: int, client: TelegramClient):

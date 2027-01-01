@@ -46,7 +46,7 @@ async def game_ent(uid: int, client: TelegramClient):
 
 def _foreign_garden(uid: int, cid: int) -> bool:
     """True when `cid` is the garden group of ANOTHER account"""
-    if cid == game_cid():
+    if cid == game_cid() or cid == heist_cid(uid):        # the team's THEFT group
         return False
     o = _gg_peer_owners().get(cid)
     return o is not None and o != uid
@@ -81,7 +81,7 @@ def assert_may_send(uid: int, chat, scope: str = "any") -> None:
         ok_ = cid == own or ((not is_garden) and (main is None or cid == main))
     if scope == "game":
         ok_ = cid == game_cid()
-    elif scope == "any" and cid == game_cid():
+    elif scope == "any" and (cid == game_cid() or (uid in HEIST_BUSY and cid == heist_cid(uid))):
         ok_ = True
     if not ok_:
         evt(uid, "BLOCK", f"send to {cid} refused (scope={scope}, own={own}, main={main})", logging.WARNING)

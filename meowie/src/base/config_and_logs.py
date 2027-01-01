@@ -104,6 +104,9 @@ CONFIG: Dict[str, Any] = {
     "candy_enabled": _env_bool("CANDY_ENABLED", True),   # درخت گروه: buy candy canes with snow + donate (accounts at the gift box limit)
     "bank_wd_on": True,                                   # nightly «برداشت» bank -> wallet
     "bank_wd_time": "00:00",                              # Tehran time
+    "heist_on": False,                                    # سرقت میویی: teams of 4
+    "heist_boxes": 3,                                     # boxes with loot before «کافیه»
+    "heist_rename": True,                                 # profile names «NAME | 1..4»
     "bank_dest": "",                                      # بانک میویی: saved destination of «کارت به کارت»
     "points_enabled": _env_bool("POINTS_ENABLED", True),  # buy meow points with the snow left after bait + candy
     "bait_buy": _env_bool("BAIT_BUY", True),             # ماهی: buy bait with snow after every shop recharge

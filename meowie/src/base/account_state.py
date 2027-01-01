@@ -82,6 +82,8 @@ DEFAULTS: Dict[str, Any] = {
     "wd_for": "",            # the clock time wd_at was made for
     "wd_fail": 0,
     "wd_msg": "",
+    "hs_level": 0,           # «سطح مهارت» of the heist
+    "hs_points": 0,          # unspent «مهارت پوینت»
     "bank_pend": None,       # deposit whose receipt never showed (checked against the balance)
     "rank_at": 0.0,          # epoch: earliest next visit to «برترین ها» (owner only)
     "rank_full_at": 0.0,     # epoch: last time all three boards were read

@@ -14,6 +14,9 @@ async def _safe(uid: int, key: str, title: str, fn, *args) -> None:
     """Runs one job. Never raises (except cancel / dead session); failures back off 20s -> 10min."""
     s = ust(uid)
     fk = (uid, key)
+    if uid in HEIST_BUSY:                               # a heist comes before everything
+        s[key] = time.time() + 5
+        return
     if uid in JAIL:                                     # nothing works while jailed
         s[key] = time.time() + 10
         return
@@ -212,6 +215,8 @@ async def worker(uid: int) -> None:
 
 
 def start_worker(uid: int) -> None:
+    if uid in HEIST_BUSY:                               # started again when the heist is over
+        return
     t = WORKERS.get(uid)
     if t and not t.done():
         return

@@ -120,6 +120,7 @@
       <a class="owner-only" data-p="tree"><svg class="ic"><use href="#i-tree"/></svg><span data-i="nav_tree">درخت گروه</span><span class="n" id="nTree">0</span></a>
       <a class="owner-only" data-p="points"><svg class="ic"><use href="#i-flake"/></svg><span data-i="nav_points">میو پوینت</span></a>
       <a class="owner-only" data-p="bank"><svg class="ic"><use href="#i-bank"/></svg><span data-i="nav_bank">بانک میویی</span></a>
+      <a class="owner-only" data-p="heist"><svg class="ic"><use href="#i-users"/></svg><span data-i="nav_heist">سرقت میویی</span></a>
       <a class="owner-only" data-p="ranking"><svg class="ic"><use href="#i-candy-cross"/></svg><span data-i="nav_ranking">RANKING</span></a>
       <a class="owner-only" data-p="ggroups"><svg class="ic"><use href="#i-nav-ggroups"/></svg><span data-i="nav_ggroups">گروه‌های باغچه</span></a>
       <div class="navl owner-only" data-i="nav_sec_gifts">گیفت‌ها</div>
@@ -322,6 +323,21 @@
           </div>
           <div class="hint" data-i="bank_money_hint">همیشه ۵۰۰k میو پوینت نقد روی اکانت می‌ماند. زیر ۱ میلیون تلاشی نمی‌شود. کارت به کارت اول نقدی را واریز می‌کند و بعد کل موجودی حساب (منهای کارمزد ۲٪، حداکثر ۱۰۰k) را به مقصد می‌فرستد.</div>
           <div class="bk-list" id="bkList"></div>
+        </div>
+      </section>
+
+      <section class="page" data-page="heist" hidden>
+        <div class="ph"><div><h1 data-i="nav_heist">سرقت میویی</h1><p data-i="hs_sub">تیم‌های ۴ نفره خودکار ساخته می‌شوند و هر وقت سرقت آماده باشد، قبل از هر کار دیگری آن را انجام می‌دهند.</p></div></div>
+        <div class="card sec">
+          <div class="bk-bar">
+            <label class="sw"><input type="checkbox" id="hsOn"><span data-i="hs_on">سرقت خودکار</span></label>
+            <label class="sw"><input type="checkbox" id="hsRename"><span data-i="hs_rename">تغییر اسم اکانت‌ها به «NAME | 1..4»</span></label>
+          </div>
+          <div class="bk-bar"><label for="hsBoxes" data-i="hs_boxes">صندوقِ پر قبل از «کافیه»</label>
+            <input id="hsBoxes" type="number" min="1" max="9" dir="ltr" class="hs-num">
+            <b id="hsCount"></b></div>
+          <div class="hint" data-i="hs_hint">عضو هر تیم باید روشن باشد و گروه باغچه‌اش آماده باشد. گروه یکی از چهار نفر «… | THEFT» می‌شود و سرقت آن‌جا بازی می‌شود. ترتیب: سوپرمارکت (هر ۲ ساعت)، بانک (هر ۵ ساعت، سطح ۳)، جواهری (هر ۸ ساعت، سطح ۵).</div>
+          <div class="hs-list" id="hsList"></div>
         </div>
       </section>
 

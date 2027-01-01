@@ -169,6 +169,18 @@ ADMIN_PASSWORD="یک-پسورد-قوی" python app.py
 
 `_gb_start, _gb_press, _gb_is_box_page, parse_snow, snow_note, _gb_presskip, snow_gate, gb_cap_hit, gb_check_shop, _gb_shop, _gb_buy, gb_start_all, gb_sweep, giftbox_one, _gb_shop_flow, giftbox_check, GiftJob, run_giftbox, h_collection, h_giftbox, h_giftbox_reset_cap, h_giftbox_cancel`
 
+### `src/game/heist.py`
+«سرقت میویی» (صفحه‌ی `/heist`، `web/js/heist.js`، `GET/POST /api/heist`). پیش‌فرض خاموش (`heist_on`).
+- **تیم:** هر ۴ اکانتِ روشن با گروه باغچه‌ی آماده، رندوم و دائمی (`data/heist.json`؛ در بکاپ نیست). اسم پروفایل‌ها `NAME | 1..4` (`heist_rename`) و گروه باغچه‌ی یکی از اعضا `… | THEFT`؛ «انحلال» اسم‌ها را برمی‌گرداند.
+- **نقش‌ها (ترتیب پیوستن):** ۱ شاه کلید/گاوصندوق، ۲ قدرت پنگول/صندوق‌ها، ۳ سرعت فرار/جابه‌جایی، ۴ رانندگی. فقط `+` مهارت خودِ نقش زده می‌شود (`hs_plus`)، هیچ‌وقت `−`.
+- **بازی:** همه روی همان پنلی که نفر ۱ باز کرده؛ وضعیت‌محور (خواندن صفحه ← یک کلیک ← انتظار تغییر): `_hs_play`. صندوق‌ها تا `heist_boxes` صندوق پر (پیش‌فرض ۳). با نگهبان هیچ‌وقت جابه‌جا نمی‌کند.
+- **مکان‌ها و اولویت (`HEIST_LOCS`):** سوپرمارکت (۲س) ← بانک (۵س، سطح ۳ همه) ← جواهری (۸س، سطح ۵ همه).
+- **اولویت بر همه‌ی کارها:** `heist_pause` ورکر و دور باغچه‌ی اعضا را لغو می‌کند (`HEIST_BUSY`) و `heist_resume` دوباره راه می‌اندازد.
+- گروه THEFT برای اعضای تیم «گروه بیگانه» نیست (`heist_cid` در `_foreign_garden` / `assert_may_send`).
+- متن‌های شکست سرقت و صفحه‌ی بانک/جواهری از روی نمونه‌ی واقعی دیده نشده‌اند؛ صفحه‌ی ناشناخته با تگ `HEIST` در لاگ ثبت می‌شود.
+
+توابع: `hs_data, hs_save, hs_team_of, heist_cid, heist_host_title, heist_pause, heist_resume, hs_stage, hs_answer, hs_filled, hs_lane, hs_duration, hs_page_wait, _hs_click, _hs_until, _hs_open, hs_plus, hs_upgrade, hs_form, hs_setup, hs_disband, hs_due, _hs_lobby, _hs_join, _hs_play, hs_run, heist_coordinator, heist_view, h_heist_get, h_heist_set`
+
 ### `src/telegram/account_worker.py`
 کارگر هر اکانت، ورود QR، خروج، خاموش شدن — بعد از لود/ورود هر اکانت `auto_unblock_bots` اجرا می‌شود؛ `shutdown` نشست‌های پنل را هم روی دیسک می‌گذارد (`sessions_flush(force=True)`)
 

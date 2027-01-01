@@ -406,7 +406,8 @@ async def garden_coordinator() -> None:
     while True:
         try:
             now = time.time()
-            act = [u for u in list(ACCOUNTS) if ust(u)["running"] and _garden_active(ust(u)) and garden_ready(u)[0]]
+            act = [u for u in list(ACCOUNTS) if ust(u)["running"] and u not in HEIST_BUSY
+                   and _garden_active(ust(u)) and garden_ready(u)[0]]
             free = [u for u in act if u not in _G_BUSY]
             for u in sorted((u for u in free if ust(u)["g_at"] <= now), key=lambda u: (not is_owner(u), ust(u)["g_at"])):
                 _G_BUSY.add(u)

@@ -1156,3 +1156,14 @@ button.bk-card:hover,button.bk-card:focus-visible{box-shadow:0 18px 34px -18px r
 
 /* the theme / language buttons stay above the login panels */
 .auth-tools{z-index:10}
+/* heist */
+.bk-bar input.hs-num{width:84px;max-width:84px;flex:none;text-align:center}
+.hs-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(330px,100%),1fr));gap:14px;margin-top:14px}
+.hs-team{display:flex;flex-direction:column;gap:10px;padding:14px;border-radius:18px;border:1px solid var(--line);background:var(--surface2)}
+.hs-head{display:flex;justify-content:space-between;gap:10px;align-items:center;min-width:0}.hs-head b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hs-tag{font-size:11.5px;color:var(--mut);flex:none}.hs-tag.on{color:var(--ok);font-weight:700}
+.hs-members{display:grid;gap:6px}.hs-members .trow{background:var(--surface)}
+.hs-locs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.hs-loc{padding:8px;border-radius:12px;background:var(--surface);border:1px solid var(--line);text-align:center;font-size:12.5px}
+.hs-loc small{display:block;color:var(--mut);margin-bottom:2px}.hs-loc.off{opacity:.55}
+.hs-team .bk-bar{margin:0}
