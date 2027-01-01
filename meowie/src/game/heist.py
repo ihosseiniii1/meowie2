@@ -20,7 +20,7 @@ HEIST_STAGE_LIMIT = 420          # one heist never takes longer than this
 HEIST_CLICK_WAIT = 2.5           # a click without any visible change is repeated after this
 HEIST_GUARD_STUCK = 30.0         # the guard never leaves -> keep what was already moved
 HEIST_BUSY: set = set()          # accounts whose other jobs are stopped for a heist
-HEIST_SKILLS_VER = 2             # teams saved by an older version check their skill points once again
+HEIST_SKILLS_VER = 3             # teams saved by an older version check their skill points once again
 _HS_SCAN: Dict[int, asyncio.Task] = {}
 _HS_SCAN_HOLD: Dict[int, float] = {}
 _HS: Optional[dict] = None
@@ -362,6 +362,25 @@ async def hs_scan(uid: int) -> None:
         evt(uid, "HEIST", f"skill check: {type(e).__name__}: {e}", logging.WARNING)
 
 
+def hs_unchosen(msg, role: int) -> bool:
+    """the skill page of an account without a skill: four name buttons and no «+» / «−» beside them"""
+    signs = any(c in x for x in _hs_labels(msg) for c in ("+", "➕", "➖", "−"))
+    levels = hs_skill_levels(ptxt(msg))
+    return not signs and _hb(msg, HEIST_SKILLS[role]) is not None and (levels is None or levels[role] <= 1)
+
+
+async def _hs_choose(uid: int, client: TelegramClient, chat, msg, role: int):
+    """press the skill of the role (and «تایید» if the bot asks).  -> newest page"""
+    msg, alert = await _hs_click(uid, client, chat, msg, _hb(msg, HEIST_SKILLS[role]), wait=4.0)
+    ok = next((rc for rc in (_hb(msg, k) for k in ("تایید", "تأیید", "بله")) if rc is not None), None)
+    if ok is not None:
+        msg, a = await _hs_click(uid, client, chat, msg, ok, wait=4.0)
+        alert = a or alert
+    evt(uid, "HEIST", f"skill chosen: {HEIST_SKILLS[role]} | {flat(alert or '')[:80]} | "
+                      f"{flat(ptxt(msg))[:200]} | {_hs_labels(msg)}")
+    return msg
+
+
 async def hs_upgrade(uid: int, role: int) -> None:
     """In the account's OWN garden group: open the skill page and spend every point on the skill of its role."""
     client = ACCOUNTS.get(uid)
@@ -372,6 +391,11 @@ async def hs_upgrade(uid: int, role: int) -> None:
         # the points are written on the skill page only: always go in and look
         msg = await _hs_skill_page(uid, client, chat, await _hs_open(uid, client, chat))
         s = ust(uid)
+        if hs_unchosen(msg, role):
+            msg = await _hs_choose(uid, client, chat, msg, role)
+            hs_read_home(uid, ptxt(msg))
+            if _hb(msg, HEIST_SKILLS[role]) is None:        # another page came up: open the skill page again
+                msg = await _hs_skill_page(uid, client, chat, await _hs_open(uid, client, chat))
         spent = 0
         for _n in range(40):
             rc = hs_plus(msg, HEIST_SKILLS[role])
@@ -422,7 +446,8 @@ def hs_pick(levels: Dict[int, List[int]]) -> Optional[List[int]]:
     if len(pool) < 4:
         return None
     members: List[Optional[int]] = [None] * 4
-    main = {u: (levels[u].index(max(levels[u])) if max(levels[u]) > 0 else None) for u in pool}
+    # one ▪ is where everybody starts: only a higher bar shows which skill an account already has
+    main = {u: (levels[u].index(max(levels[u])) if max(levels[u]) > 1 else None) for u in pool}
     for role in range(4):
         best = [u for u in pool if main[u] == role]
         if best:
@@ -604,8 +629,10 @@ def hs_unready(team: dict) -> str:
     for u in team["members"]:
         who = ust(u).get("name") or u
         c = ACCOUNTS.get(u)
-        if c is None or not c.is_connected():
-            return f"منتظر «{who}»: آفلاین است"
+        if c is None:
+            return f"منتظر «{who}»: هنوز بارگذاری نشده"
+        if not c.is_connected():
+            return f"منتظر «{who}»: در حال اتصال دوباره"
         if not ust(u)["running"]:
             return f"منتظر «{who}»: اتوماسیونش خاموش است"
         if u in JAIL:
@@ -681,6 +708,8 @@ async def _hs_play(team: dict, mid: int, msg):
     if hs_stage(msg) == "lobby":
         raise HeistAbort("سرقت شروع نشد" + (": " + flat(alert)[:80] if alert else ""))
     want_boxes = max(1, min(9, int(CONFIG.get("heist_boxes") or 3)))
+    if not CONFIG.get("heist_boxes_on", True):
+        want_boxes = 99                                     # no limit: only «all taken / nothing closed» stops
     end = time.time() + HEIST_STAGE_LIMIT
     tried: dict = {}                                        # opened safe -> its label while it was closed
     extra, unknown, guard, taken = 0, 0, 0.0, 0
@@ -867,11 +896,7 @@ async def heist_coordinator() -> None:
                     continue
                 if team.get("ready") and not team.get("upgrade") and not hs_due(team):
                     continue
-                why = hs_unready(team)
-                if why:
-                    if team.get("msg") != why:
-                        team["msg"] = why
-                        hs_save()
+                if hs_unready(team):                                  # shown live by heist_view, never stored
                     continue
                 _HS_TASKS[team["id"]] = spawn(_hs_team_task(team), f"heist-{team['id']}")
         except asyncio.CancelledError:
@@ -886,9 +911,15 @@ def heist_view() -> dict:
     for t in hs_data()["teams"]:
         task = _HS_TASKS.get(t["id"])
         level = hs_level(t)
+        busy = bool(task and not task.done())
+        msg = t.get("msg", "")
+        if msg.startswith("منتظر «"):                         # a stale line saved by an older version
+            msg = ""
+        pending = not t.get("ready") or t.get("upgrade") or hs_due(t)
+        wait = hs_unready(t) if pending and not busy else ""  # the state NOW, gone as soon as it is over
         teams.append({
-            "id": t["id"], "name": t["name"], "ready": t.get("ready", False), "msg": t.get("msg", ""),
-            "busy": bool(task and not task.done()), "wins": t.get("wins", 0), "fails": t.get("fails", 0),
+            "id": t["id"], "name": t["name"], "ready": t.get("ready", False), "msg": wait or msg,
+            "busy": busy, "wins": t.get("wins", 0), "fails": t.get("fails", 0),
             "earned": t.get("earned", 0), "level": level, "group": str(ust(t["host"]).get("g_title") or ""),
             "locs": [{"key": k, "need": need, "open": level >= need, "next": float(t["next"].get(k) or 0)}
                      for k, _label, _rest, need in HEIST_LOCS],
@@ -897,6 +928,7 @@ def heist_view() -> dict:
     taken = {u for t in hs_data()["teams"] for u in t["members"]}
     free = [u for u in list(ACCOUNTS) if u not in taken]
     return {"on": bool(CONFIG.get("heist_on")), "boxes": int(CONFIG.get("heist_boxes") or 3),
+            "boxes_on": bool(CONFIG.get("heist_boxes_on", True)),
             "rename": bool(CONFIG.get("heist_rename", True)), "teams": teams, "free": len(free),
             "eligible": sum(1 for u in free if ust(u)["running"] and _own_group(u))}
 
@@ -915,10 +947,10 @@ async def h_heist_set(request: web.Request) -> web.Response:
         if not 1 <= n <= 9:
             return fail("تعداد صندوق باید بین ۱ تا ۹ باشد")
         CONFIG["heist_boxes"] = n
-    for k, name in (("on", "heist_on"), ("rename", "heist_rename")):
+    for k, name in (("on", "heist_on"), ("rename", "heist_rename"), ("boxes_on", "heist_boxes_on")):
         if k in d:
             CONFIG[name] = bool(d[k])
-    if any(k in d for k in ("on", "rename", "boxes")):
+    if any(k in d for k in ("on", "rename", "boxes", "boxes_on")):
         save_config()
     if d.get("action"):
         team = next((t for t in hs_data()["teams"] if t["id"] == d.get("team")), None)

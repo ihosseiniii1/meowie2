@@ -13,6 +13,7 @@ function hsWhen(l){
 function renderHeist(){
   if (page !== 'heist' || !heist) return;
   $('#hsOn').checked = heist.on; $('#hsRename').checked = heist.rename;
+  $('#hsBoxesOn').checked = heist.boxes_on; $('#hsBoxes').disabled = !heist.boxes_on;
   if (document.activeElement !== $('#hsBoxes')) $('#hsBoxes').value = heist.boxes;
   $('#hsCount').textContent = tf('hs_count', {n: heist.teams.length, free: heist.free, ok: heist.eligible});
   setH($('#hsList'), heist.teams.map(tm => `<div class="hs-team" data-key="${tm.id}">
@@ -35,6 +36,7 @@ $('#hsOn').onchange = async e => {
   hsSet({on});
 };
 $('#hsRename').onchange = e => hsSet({rename: e.target.checked});
+$('#hsBoxesOn').onchange = e => hsSet({boxes_on: e.target.checked});
 $('#hsBoxes').onchange = e => hsSet({boxes: +e.target.value});
 $('#hsList').addEventListener('click', async e => {
   const b = e.target.closest('button[data-hs]'); if (!b) return;
