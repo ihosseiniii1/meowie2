@@ -151,7 +151,7 @@ const OWNER_PAGES = ['accounts', 'transfer', 'ggroups', 'tree', 'gift', 'collect
 let ROLE = 'owner';
 const isViewer = () => ROLE === 'viewer';
 let PAGES = OWNER_PAGES;
-let page = 'accounts', profileUid = 0;
+let page = 'accounts', profileUid = 0, teamId = '';
 function applyRole(role){
   ROLE = role === 'viewer' ? 'viewer' : 'owner';
   document.body.dataset.role = ROLE;
@@ -169,11 +169,13 @@ function route(){
   const p = old || location.pathname.slice(1);
   const one = !isViewer() && p.match(/^accounts\/(\d+)$/);
   profileUid = one ? +one[1] : 0;
-  page = one ? 'profile' : PAGES.includes(p) ? p : PAGES[0];
-  const path = '/' + (one ? p : page);
+  const team = !isViewer() && p.match(/^heist\/([0-9a-f]+)$/);
+  teamId = team ? team[1] : '';
+  page = one ? 'profile' : team ? 'team' : PAGES.includes(p) ? p : PAGES[0];
+  const path = '/' + (one || team ? p : page);
   if (old || location.pathname !== path) history.replaceState(null, '', path);
   $$('.page').forEach(s => s.hidden = s.dataset.page !== page);
-  $$('#nav a').forEach(a => a.classList.toggle('on', a.dataset.p === (page === 'profile' ? 'accounts' : page)));
+  $$('#nav a').forEach(a => a.classList.toggle('on', a.dataset.p === (page === 'profile' ? 'accounts' : page === 'team' ? 'heist' : page)));
   closePop(); palClose(); window.scrollTo(0, 0); document.querySelector('.mainwrap').scrollTop = 0;
   if (page === 'cores') setTimeout(loadCores, 0);
   if (page === 'logs'){ logErr = 0; setNavErr(); box.scrollTop = box.scrollHeight; }
@@ -223,7 +225,7 @@ function palRender(){
     `<button type="button" class="${i === palSel ? 'on' : ''}" data-i="${i}">${ic(r.icn, 'sm')}<span class="t">${esc(r.t)}</span><small>${r.sub ? `<bdi class="ltr">${esc(r.sub)}</bdi> · ` : ''}${r.tag}</small>${ic('chev', 'sm go')}</button>`).join('')
     || `<div class="palempty">${t('pal_empty')}</div>`;
 }
-const palIcon = p => ({heist:'users', points:'flake', bank:'bank', accounts:'users', fish:'nav-fish', meow:'paw', transfer:'nav-transfer', logs:'nav-logs', backup:'nav-backup', settings:'nav-settings', system:'zap', cores:'refresh', calendar:'cal', garden:'leaf', ranking:'candy-cross', tree:'tree', gift:'nav-gift', collection:'nav-gift', ggroups:'nav-ggroups', admin:'shield'})[p] || 'search';
+const palIcon = p => ({heist:'heist', points:'points', bank:'bank', accounts:'users', fish:'nav-fish', meow:'paw', transfer:'nav-transfer', logs:'nav-logs', backup:'nav-backup', settings:'nav-settings', system:'zap', cores:'refresh', calendar:'cal', garden:'leaf', ranking:'candy-cross', tree:'tree', gift:'nav-gift', collection:'nav-gift', ggroups:'nav-ggroups', admin:'shield'})[p] || 'search';
 function palShow(){
   if ($('#app').hidden) return;
   pal.hidden = false; palOpen_ = true; palSel = 0;

@@ -110,31 +110,104 @@ def _malloc_arenas(n: int = 2) -> None:
         pass
 
 
-def run_optimize(why: str = "manual") -> dict:
-    """Frees what is safe to free: dead Python objects, panel log history, de-duplication memo, unused heap pages.
-    Nothing about the accounts / sessions / jobs is touched."""
+def _gc_tune() -> None:
+    """Far fewer garbage-collector pauses (CPU): the default runs after every 700 new objects."""
     import gc
+    gc.set_threshold(20000, 20, 20)
+    try:
+        import ctypes
+        libc = ctypes.CDLL("libc.so.6")
+        libc.mallopt(-3, 128 * 1024)          # M_MMAP_THRESHOLD: big buffers go back to the OS when freed
+        libc.mallopt(-1, 128 * 1024)          # M_TRIM_THRESHOLD
+    except Exception:
+        pass
+
+
+def _prune_inbox() -> int:
+    """remembered messages that are too old to matter, and everything of accounts that are gone"""
+    gone, now = 0, time.time()
+    for uid in list(INBOX):
+        d = INBOX[uid]
+        if uid not in ACCOUNTS:
+            gone += len(INBOX.pop(uid))
+            continue
+        while d and now - d[0][0] > INBOX_TTL:
+            d.popleft()
+            gone += 1
+    return gone
+
+
+def _dedupe_entities() -> int:
+    """Telethon keeps a new row whenever a name / username changes. One row per (id, access hash) is enough."""
+    removed = 0
+    for client in list(ACCOUNTS.values()):
+        try:
+            rows = client.session._entities
+            best: dict = {}
+            for row in rows:
+                old = best.get(row[:2])
+                if old is None or (row[2] and not old[2]):
+                    best[row[:2]] = row
+            if len(best) < len(rows):
+                removed += len(rows) - len(best)
+                client.session._entities = set(best.values())
+        except Exception:
+            continue
+    return removed
+
+
+def _drop_caches() -> int:
+    """everything that is simply computed / read again when it is needed"""
+    import importlib, linecache
+    n = squash.cache_info().currsize + keepsp.cache_info().currsize
+    squash.cache_clear()
+    keepsp.cache_clear()
+    for cache in (_LOG_SEEN, _CAL_CACHE, _FIND_LOG, _ADMIN_CACHE):
+        n += len(cache)
+        cache.clear()
+    re.purge()
+    linecache.clearcache()
+    importlib.invalidate_caches()
+    getattr(sys, "_clear_internal_caches", getattr(sys, "_clear_type_cache", lambda: None))()
+    return n
+
+
+def run_optimize(why: str = "manual") -> dict:
+    """Frees what is safe to free: every rebuildable cache, old messages, duplicate Telegram entities, panel log
+    history, dead Python objects and unused heap pages. Accounts, sessions and jobs are not touched.
+    why="idle" is the light round that runs by itself (caches stay warm, nothing is logged)."""
+    import gc
+    light = why == "idle"
     before = mem_stats()
     t0 = time.time()
-    dropped = 0
-    while len(LOGBUF) > 300:
-        LOGBUF.popleft()
-        dropped += 1
-    _LOG_SEEN.clear()
+    dropped = caches = entities = 0
+    inbox = _prune_inbox()
+    if not light:
+        while len(LOGBUF) > 200:
+            LOGBUF.popleft()
+            dropped += 1
+        caches = _drop_caches()
+        entities = _dedupe_entities()
     flush_states()
-    collected = sum(gc.collect(g) for g in (0, 1, 2))
+    gc.unfreeze()
+    collected = gc.collect()
+    gc.freeze()                       # what survived lives as long as the program: never scan it again (CPU)
     trimmed = _malloc_trim()
     after = mem_stats()
     res = {"at": time.time(), "why": why, "ms": int((time.time() - t0) * 1000), "objects": collected,
-           "logs": dropped, "trim": trimmed, "used_before": before["used"], "used_after": after["used"],
+           "logs": dropped, "caches": caches, "inbox": inbox, "entities": entities, "trim": trimmed,
+           "used_before": before["used"], "used_after": after["used"],
            "rss_before": before["rss"], "rss_after": after["rss"], "freed": max(0, before["rss"] - after["rss"])}
-    SYS_INFO["opt_at"], SYS_INFO["opt_last"] = res["at"], res
-    evt(0, "SYSTEM", f"بهینه‌سازی رم ({why}): پروسه {before['rss'] >> 20}MiB → {after['rss'] >> 20}MiB · {res['ms']}ms")
+    if not light:
+        SYS_INFO["opt_at"], SYS_INFO["opt_last"] = res["at"], res
+        evt(0, "SYSTEM", f"بهینه‌سازی ({why}): پروسه {before['rss'] >> 20}MiB → {after['rss'] >> 20}MiB · {res['ms']}ms")
     return res
 
 
 async def sys_sampler() -> None:
     prev = None
+    _gc_tune()
+    booted, idle_at = False, time.time()
     while True:
         t0 = time.monotonic()
         await asyncio.sleep(3.0)
@@ -151,6 +224,12 @@ async def sys_sampler() -> None:
             if (CONFIG.get("auto_optimize") and mem["limited"] and now - SYS_INFO["opt_at"] > 120
                     and mem["used"] * 100 >= mem["limit"] * int(CONFIG.get("auto_opt_pct") or 85)):
                 run_optimize("auto")
+            if not booted and now - SYS_INFO["boot"] > 150:             # all accounts are loaded by now
+                booted = True
+                run_optimize("boot")
+            elif now - idle_at > 600:
+                idle_at = now
+                run_optimize("idle")
         except asyncio.CancelledError:
             raise
         except Exception as e:

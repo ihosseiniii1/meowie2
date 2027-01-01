@@ -140,7 +140,7 @@ function renderSys(j){
     + tile('target', t('sys_t_botlat'), pf.panel_lat ? pf.panel_lat + ' s' : '—') + tile('refresh', t('sys_t_retype'), `${pf.cmd_retyped || 0} / ${pf.cmd_sent || 0}`) + tile('zap', t('sys_t_gbskip'), `${pf.gb_skip_snow || 0} / ${pf.gb_skip_cap || 0}`)
     + tile('clock', t('sys_t_uptime'), fmtUp(j.uptime)));
   const lo = j.last_opt;
-  $('#sysOptR').innerHTML = lo ? tf('opt_last', {why: lo.why === 'auto' ? t('opt_auto_why') : t('opt_manual_why'), before: bdi(fmtB(lo.rss_before)), after: bdi(fmtB(lo.rss_after)), objects: lo.objects, ms: bdi(lo.ms + 'ms')}) : t('opt_never');
+  $('#sysOptR').innerHTML = lo ? tf('opt_last', {why: lo.why === 'manual' ? t('opt_manual_why') : t('opt_auto_why'), before: bdi(fmtB(lo.rss_before)), after: bdi(fmtB(lo.rss_after)), objects: lo.objects, ms: bdi(lo.ms + 'ms')}) + '<br>' + tf('opt_more', {c: lo.caches, i: lo.inbox, e: lo.entities, l: lo.logs}) : t('opt_never');
   /* one honest line about the overall health of the panel */
   const bad = j.lag > 500 ? tf('health_lag', {ms: j.lag})
     : m.limited && mp >= 92 ? t('health_mem')

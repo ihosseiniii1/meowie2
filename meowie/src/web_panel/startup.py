@@ -11,6 +11,7 @@ def build_app() -> web.Application:
               "logs", "backup", "settings", "cores", "calendar", "garden", "ranking", "points", "bank", "heist"):                # every page of the panel has its own address
         r.add_get(f"/{p}", h_index)
     r.add_get(r"/accounts/{uid:\d+}", h_index)                  # one account
+    r.add_get(r"/heist/{tid:[0-9a-f]+}", h_index)              # one heist team
     r.add_get("/font.woff2", h_font)
     r.add_get("/lottie.js", h_lottie)
     r.add_get("/api/emoji/{eid}", h_emoji)
