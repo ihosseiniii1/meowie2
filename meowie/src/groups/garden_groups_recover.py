@@ -3,7 +3,7 @@
 # ===========================================================================
 # GARDEN GROUPS RECOVERY   (دیتا پرید؟ گروه هر اکانت از روی اسم «… | GARDEN» در چت‌هایش پیدا می‌شود)
 # ===========================================================================
-GG_SCAN_PAR = 20                # accounts that are scanned at the same moment
+GG_SCAN_PAR = 8                 # accounts that are scanned at the same moment
 GG_SCAN_TIMEOUT = 120
 GG_SCAN_EVERY = 600             # automatic re-check while some account still has no group
 _GG_REC: Dict[str, Any] = {"lock": None, "last": 0.0, "unscanned": set(), "seen": set()}
@@ -48,7 +48,7 @@ async def gg_recover(force: bool = False) -> int:
         scans: Dict[int, dict] = {}
 
         async def scan(u: int) -> None:
-            async with sem:
+            async with sem, MEM_GATE:
                 try:
                     await _gg_label(u, ACCOUNTS[u])
                     scans[u] = {e.id: e for e in await asyncio.wait_for(_gg_scan(u), GG_SCAN_TIMEOUT)}
