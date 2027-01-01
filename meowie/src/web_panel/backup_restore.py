@@ -93,7 +93,7 @@ def state_of(uid: int) -> dict:
     return {k: s.get(k) for k in DEFAULTS}                 # everything the panel remembers about the account
 
 
-PANEL_FILES = re.compile(r"(ranking\.json|group_logo\.json|transfer_memory\.json|logo_(main|garden)\.jpg|gift_emoji/[\w-]+\.\w+)")
+PANEL_FILES = re.compile(r"(heist\.json|ranking\.json|group_logo\.json|transfer_memory\.json|logo_(main|garden)\.jpg|gift_emoji/[\w-]+\.\w+)")
 
 
 def pack_panel_files(z: "zipfile.ZipFile") -> None:
@@ -119,6 +119,7 @@ def restore_panel_files(data: bytes) -> bool:
         evt(0, "IMPORT", f"panel files: {e}", logging.WARNING)
     if n:
         _RANK[0] = None                       # read ranking.json again
+        globals()["_HS"] = None               # and heist.json
     return n > 0
 
 

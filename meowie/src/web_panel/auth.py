@@ -182,7 +182,7 @@ async def body(request: web.Request) -> dict:
 @web.middleware
 async def middleware(request: web.Request, handler):
     path = request.path
-    if path.startswith("/api/"):
+    if path.startswith("/api/") and path != "/api/node/sync":      # the node route checks its own key
         if request.method != "GET" and request.headers.get("X-Panel") != "1":
             return fail("درخواست نامعتبر", 403)
         # login AND logout are always allowed: a dead / stale cookie must still be cleanable

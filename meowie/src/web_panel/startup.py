@@ -4,7 +4,7 @@
 # APP / BOOT
 # ===========================================================================
 def build_app() -> web.Application:
-    app = web.Application(middlewares=[middleware], client_max_size=64 * 1024)
+    app = web.Application(middlewares=[middleware], client_max_size=4 * 1024 * 1024)
     r = app.router
     r.add_get("/", h_index)
     for p in ("accounts", "transfer", "ggroups", "tree", "gift", "collection", "fish", "meow", "admin", "system",
@@ -58,6 +58,10 @@ def build_app() -> web.Application:
     r.add_post("/api/points", h_points)
     r.add_post("/api/bank", h_bank)
     r.add_get("/api/heist", h_heist_get)
+    r.add_get("/nodes", h_nodes_page)
+    r.add_get("/api/cluster", h_cluster)
+    r.add_post("/api/cluster", h_cluster)
+    r.add_post("/api/node/sync", h_node_sync)
     r.add_post("/api/heist", h_heist_set)
     r.add_post("/api/bank/money", h_bank_money)
     r.add_get("/api/phone", h_phone_country)
@@ -97,6 +101,10 @@ async def amain() -> None:
     spawn(gg_sweeper(), "gg-sweeper")
     spawn(group_logo_loop(), "group-logo")
     spawn(sys_sampler(), "sys-sampler")
+    cl_init()                               # before any account is loaded
+    spawn(cluster_loop(), "cluster")
+    spawn(backup_loop(), "auto-backup")
+    hs_boot()                               # before the accounts load: a saved heist goes first
     spawn(heist_coordinator(), "heist-coord")
     spawn(core_supervisor(), "core-supervisor")
 

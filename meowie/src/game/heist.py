@@ -23,6 +23,10 @@ HEIST_CLICK_WAIT = 1.0           # a click the bot did not react to is repeated 
 HEIST_CAREFUL_WAIT = 2.0         # the same for safe digits and moving (a double press there costs something)
 HEIST_GUARD_STUCK = 30.0         # the guard never leaves -> keep what was already moved
 HEIST_BUSY: set = set()          # accounts whose other jobs are stopped for a heist
+HEIST_RUN_TTL = 600              # a saved / found heist panel older than this is dead
+HEIST_BUSY_WAIT = 300            # «already in a heist» but no panel found: do not type again for this long
+_HS_CHECKED: set = set()         # teams whose group was searched for a running heist since the start
+_HS_DEAD: set = set()            # (group id, message id) of cancelled lobbies
 HEIST_SKILLS_VER = 4             # teams saved by an older version check their skill and points once again
 _HS_SCAN: Dict[int, asyncio.Task] = {}
 _HS_SCAN_HOLD: Dict[int, float] = {}
@@ -685,6 +689,8 @@ async def hs_disband(team: dict) -> None:
         await asyncio.wait([task], timeout=10)
     if team in hs_data()["teams"]:
         hs_data()["teams"].remove(team)
+    _HS_CHECKED.discard(team["id"])
+    heist_resume(team["members"])
     for u in team["members"]:
         ust(u)["hs_skills"] = None
         ust_save(u)
@@ -742,6 +748,60 @@ def hs_due(team: dict) -> Optional[tuple]:
         if level >= loc[3] and float(team["next"].get(loc[0]) or 0) <= now:
             return loc
     return None
+
+
+# ---------- finding a heist that is already running (restart / error) ----------
+def hs_is_live(msg) -> bool:
+    """a heist page that can still be played"""
+    if msg is None or not getattr(msg, "buttons", None):
+        return False
+    stage, labels = hs_stage(msg), _hs_labels(msg)
+
+    def has(key: str) -> bool:
+        return any(key in x for x in labels)
+
+    if stage == "lobby":
+        return True
+    if stage == "safe":
+        return "0" in labels
+    if stage == "boxes":
+        return has("صندوق") or has("کافیه")
+    if stage == "move":
+        return has("جابه") or has("کافیه")
+    return stage == "drive"
+
+
+def _hs_age(msg) -> float:
+    d = getattr(msg, "edit_date", None) or getattr(msg, "date", None)
+    return time.time() - d.timestamp() if d else 0.0
+
+
+async def hs_find_panel(team: dict, client: TelegramClient, chat):
+    """The panel of the running heist: first the saved message, then the history of the team group.
+    A saved message that already shows the result is returned too, so the result is counted. None = nothing."""
+    mid = int((team.get("run") or {}).get("mid") or 0)
+    if mid:
+        msg = await client.get_messages(chat, ids=mid)
+        if msg is not None and (hs_is_live(msg) or hs_stage(msg) in ("win", "fail")):
+            return msg
+    async for msg in client.iter_messages(chat, limit=200):       # newest first
+        if getattr(msg, "out", False) or (team["gid"], msg.id) in _HS_DEAD or _hs_age(msg) > HEIST_RUN_TTL:
+            continue
+        msg = await _full(client, chat, msg)
+        if hs_is_live(msg):
+            return msg
+    return None
+
+
+def hs_boot() -> None:
+    """Called before the accounts start: members of a saved heist never begin their other jobs."""
+    if not CONFIG.get("heist_on"):
+        return
+    for team in hs_data()["teams"]:
+        run = team.get("run")
+        if run and run.get("mid") and time.time() - run["at"] < HEIST_RUN_TTL:
+            HEIST_BUSY.update(team["members"])
+        team["hold"] = 0.0
 
 
 # ---------- one heist ----------
@@ -871,9 +931,9 @@ async def _hs_play(team: dict, mid: int, msg):
         role = {"safe": 0, "boxes": 1, "move": 2, "drive": 3}.get(stage)
         if role is None:                                    # a page in between two stages: watch it
             unknown += 1
-            if unknown > 8:
+            if unknown > 8:                                 # not a result: look for the panel again
                 evt(actor, "HEIST", f"unknown page: {flat(ptxt(msg))[:300]} | {_hs_labels(msg)}", logging.WARNING)
-                return "fail", ptxt(msg)
+                raise HeistAbort("صفحه‌ی ناشناخته وسط سرقت")
             msg, _ = await _hs_click(actor, client, chat, msg, None, wait=3.0)
             continue
         unknown = 0
@@ -962,45 +1022,70 @@ async def _hs_play(team: dict, mid: int, msg):
     return "fail", "زمان تمام شد"
 
 
-async def hs_run(team: dict, loc: tuple) -> None:
-    key, label = loc[0], loc[1]
+async def hs_run(team: dict, loc: Optional[tuple]) -> None:
+    """Plays the running heist if there is one, otherwise (loc) opens a new one.  «سرقت میویی» is typed only
+    when no running panel exists.  While team["run"] is saved the members stay stopped, also after an error."""
     members = team["members"]
     lead = members[0]
-    paused: List[int] = []
-    started = False
     try:
-        await heist_pause([lead])
-        paused.append(lead)
+        await heist_pause(members)                          # the heist comes first
         client, chat = ACCOUNTS[lead], await _hs_chat(lead, team)
+        run = team.get("run") or {}
+        msg = await hs_find_panel(team, client, chat)
+        _HS_CHECKED.add(team["id"])
         previous = _HS_LIVE.get(team["id"])
-        hs_live_start(team, "heist", key)
-        hs_live(team, f"باز کردن لابی سرقت {label}", actor=lead)
-        msg = await _hs_lobby(team, loc, lead, client, chat)
-        if msg is None:                                     # nothing happened: keep showing the last real run
-            if previous:
-                _HS_LIVE[team["id"]] = previous
-            else:
-                _HS_LIVE.pop(team["id"], None)
-            return
-        await heist_pause(members[1:])                      # the heist is on: everybody drops what they do
-        paused += members[1:]
-        team["msg"] = f"در حال سرقت {label}"
-        hs_save()
+        if msg is None:
+            if run.get("wait"):                             # the bot says a heist is on: only search
+                team["hold"], team["msg"] = time.time() + 5, "دنبال پنل سرقت در جریان"
+                return
+            team.pop("run", None)
+            if loc is None or team.get("upgrade"):
+                return
+            hs_live_start(team, "heist", loc[0])
+            hs_live(team, f"باز کردن لابی سرقت {loc[1]}", actor=lead)
+            try:
+                msg = await _hs_lobby(team, loc, lead, client, chat)
+            except HeistBusyReply:
+                team["run"] = {"loc": loc[0], "mid": 0, "at": time.time(), "wait": True}
+                team["hold"], team["msg"] = time.time() + 2, "دنبال پنل سرقت در جریان"
+                return
+            if msg is None:                                 # resting: keep showing the last real run
+                if previous:
+                    _HS_LIVE[team["id"]] = previous
+                else:
+                    _HS_LIVE.pop(team["id"], None)
+                return
+        text = squash(ptxt(msg))
+        saved = run.get("loc") or (loc[0] if loc else "")
+        loc = (next((x for x in HEIST_LOCS if x[1] in text), None)
+               or next((x for x in HEIST_LOCS if x[0] == saved), HEIST_LOCS[0]))
+        key, label = loc[0], loc[1]
         mid = msg.id
-        hs_log(team, f"سرقت {label} آغاز شد")
+        resumed = run.get("mid") == mid
+        team["run"] = {"loc": key, "mid": mid, "at": run["at"] if resumed else time.time()}
+        team["msg"] = f"در حال سرقت {label}"
+        hs_save()                                           # saved BEFORE anything is pressed
+        if not (previous and resumed and not previous["ended"]):
+            hs_live_start(team, "heist", key)
+        hs_log(team, f"ادامه‌ی سرقت {label}" if resumed else f"سرقت {label} آغاز شد")
         try:
-            await _hs_join(team, mid)
-            started = True
+            if hs_stage(msg) == "lobby":
+                await _hs_join(team, mid)                   # whoever already joined is skipped
             result, page = await _hs_play(team, mid, msg)
         except HeistAbort:
-            await _hs_cancel(lead, client, chat, mid)
+            with contextlib.suppress(Exception):
+                if hs_stage(await _hs_view(lead, client, chat, mid)) == "lobby":
+                    await _hs_cancel(lead, client, chat, mid)
+                    _HS_DEAD.add((team["gid"], mid))
+                    team.pop("run", None)
             raise
+        team.pop("run", None)
         if result == "win":
             m = re.search(r"دستمزدهرپیشی:?([\d,٬]+)", squash(page))
             share = _num(m.group(1)) if m else 0
             team["wins"] += 1
             team["earned"] += (share or 0) * 4
-            team["next"][key] = time.time() + 30          # replaced by the real timer below
+            team["next"][key] = time.time() + 30            # replaced by the real timer below
             team["msg"] = f"✅ {label}: دستمزد هر پیشی {share:,}" if share else f"✅ {label} موفق"
         else:
             team["fails"] += 1
@@ -1010,12 +1095,12 @@ async def hs_run(team: dict, loc: tuple) -> None:
         hs_live_end(team, result, team["msg"])
         evt(lead, "HEIST", f"team {team['name']} · {key}: {team['msg']}",
             logging.INFO if result == "win" else logging.WARNING)
+        hs_save()
         await hs_sync_timers(team, lead, client, chat)
         await hs_upgrade_team(team)
     finally:
-        if not started:
-            evt(lead, "HEIST", f"team {team['name']} · {key}: not started", logging.DEBUG)
-        heist_resume(paused)
+        if not (team.get("run") or {}).get("mid"):          # unfinished heist: nobody goes back to other jobs
+            heist_resume(members)
         hs_save()
 
 
@@ -1025,13 +1110,14 @@ async def _hs_team_task(team: dict) -> None:
             hs_live_start(team, "setup")
             await hs_setup(team)
             return
-        if team.get("upgrade"):
+        running = bool(team.get("run")) or team["id"] not in _HS_CHECKED     # first of all: a running heist
+        if team.get("upgrade") and not running:
             hs_live_start(team, "upgrade")
             await hs_upgrade_team(team)
             hs_live_end(team, "fail" if team.get("upgrade") else "ok", "بررسی مهارت‌ها تمام شد")
             return
         loc = hs_due(team)
-        if loc:
+        if loc or running:
             await hs_run(team, loc)
     except asyncio.CancelledError:
         raise
@@ -1041,7 +1127,7 @@ async def _hs_team_task(team: dict) -> None:
     except HeistLock as e:
         team["hold"], team["msg"] = time.time() + 3600, f"سرقت از سطح {e.level} باز میشه"
     except Exception as e:
-        team["hold"] = time.time() + 10
+        team["hold"] = time.time() + (1 if team.get("run") else 10)
         team["msg"] = str(e)[:160] if isinstance(e, PanelError) else f"{type(e).__name__}: {e}"[:160]
         evt(team["members"][0], "HEIST", f"team {team['name']}: {team['msg']}", logging.WARNING)
         hs_log(team, team["msg"])
@@ -1057,6 +1143,12 @@ async def heist_coordinator() -> None:
         try:
             await asyncio.sleep(0.3)
             if not CONFIG.get("heist_on"):
+                for team in hs_data()["teams"]:             # switched off: release whoever was being held
+                    task = _HS_TASKS.get(team["id"])
+                    if task is None or task.done():
+                        team.pop("run", None)
+                        heist_resume(team["members"])
+                _HS_CHECKED.clear()
                 continue
             hs_form()
             known = set(known_uids())
@@ -1073,12 +1165,24 @@ async def heist_coordinator() -> None:
                 if team.get("timers_v") != 1:                          # drop the times older versions made up
                     team["next"], team["timers_v"] = {k: 0.0 for k, *_ in HEIST_LOCS}, 1
                     hs_save()
+                run = team.get("run")
+                if run and time.time() - run["at"] > (HEIST_BUSY_WAIT if run.get("wait") else HEIST_RUN_TTL):
+                    team.pop("run")
+                    run = None
+                    heist_resume(team["members"])
+                    hs_save()
                 if time.time() < float(team.get("hold") or 0):
                     continue
-                if team.get("ready") and not team.get("upgrade") and not hs_due(team):
-                    continue
-                if hs_unready(team):                                  # shown live by heist_view, never stored
-                    continue
+                if run:                                               # jail / timers do not matter any more
+                    if not all(u in ACCOUNTS and ACCOUNTS[u].is_connected() and ust(u)["running"]
+                               for u in team["members"]):
+                        continue
+                else:
+                    unchecked = team.get("ready") and team["id"] not in _HS_CHECKED
+                    if team.get("ready") and not unchecked and not team.get("upgrade") and not hs_due(team):
+                        continue
+                    if hs_unready(team):                              # shown live by heist_view, never stored
+                        continue
                 _HS_TASKS[team["id"]] = spawn(_hs_team_task(team), f"heist-{team['id']}")
         except asyncio.CancelledError:
             raise

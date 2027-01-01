@@ -102,6 +102,15 @@ async def own_reply(m, sent_id: int) -> bool:
     return True if sender is None else bool(getattr(sender, "bot", False))
 
 
+def is_heist_busy(text: str) -> bool:
+    """«تو الان وسط یه سرقت دیگه ای ...» (an answer without buttons)"""
+    return "وسطیهسرقت" in squash(text)
+
+
+class HeistBusyReply(PanelError):
+    pass
+
+
 PANEL_WAIT = 5.0                       # no answer / no edit for this long -> act again
 PANEL_SENDS = (5.0, 10.0, 30.0)        # waits after the 1st, 2nd, 3rd typing of a command
 _PANELS: Dict[tuple, int] = {}         # (uid, chat id, command) -> last panel message id
@@ -190,7 +199,7 @@ async def open_panel(uid: int, client: TelegramClient, chat, cmd: Optional[str] 
         if getattr(m, "reply_markup", None) or getattr(m, "buttons", None):
             return True
         txt0 = getattr(m, "raw_text", None) or m.text or ""
-        return bool(parse_level_lock(txt0)) or parse_too_small(txt0) is not None
+        return bool(parse_level_lock(txt0)) or parse_too_small(txt0) is not None or is_heist_busy(txt0)
 
     async def poll():
         if not sids:
@@ -229,6 +238,8 @@ async def open_panel(uid: int, client: TelegramClient, chat, cmd: Optional[str] 
         snow_note(uid, _gb_text(m))
         return m
     txt0 = getattr(m, "raw_text", None) or m.text or ""
+    if is_heist_busy(txt0):
+        raise HeistBusyReply("اکانت وسط یه سرقت دیگه است")
     lvl = parse_level_lock(txt0)
     if lvl:
         raise lock_exc(lvl, cmd)

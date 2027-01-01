@@ -426,7 +426,7 @@ async def _watchdog() -> None:
 
 
 async def _load_account(uid: int, sem: asyncio.Semaphore) -> None:
-    if uid in ACCOUNTS or uid in _LOADING or not load_user_session(uid):
+    if uid in ACCOUNTS or uid in _LOADING or not load_user_session(uid) or not cluster_allows(uid):
         return
     _LOADING.add(uid)
     try:

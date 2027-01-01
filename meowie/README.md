@@ -185,10 +185,11 @@ ADMIN_PASSWORD="یک-پسورد-قوی" python app.py
 - **تایمرها فقط از بات:** شمارش معکوس از دکمه‌های صفحه‌ی مکان (`🔜 50:15`، به ترتیب سوپرمارکت/بانک/جواهری) خوانده می‌شود (`_hs_slots`, `hs_read_timers`)؛ بعد از هر سرقت `hs_sync_timers` دوباره می‌خواند. عدد ساعت `HEIST_LOCS` برای زمان‌بندی استفاده نمی‌شود.
 - **بدون مکث اضافه:** تکرار کلیک بی‌جواب `HEIST_CLICK_WAIT`=۱ ثانیه (گاوصندوق و جابه‌جایی `HEIST_CAREFUL_WAIT`=۲)، دور هماهنگ‌کننده ۰٫۳ ثانیه، بعد از خطا ۱۰ ثانیه.
 - **اولویت بر همه‌ی کارها:** `heist_pause` ورکر و دور باغچه‌ی اعضا را لغو می‌کند (`HEIST_BUSY`) و `heist_resume` دوباره راه می‌اندازد.
+- **سرقتِ در جریان (ری‌استارت / خطا):** `team["run"] = {loc, mid, at}` در `data/heist.json` ذخیره می‌شود. قبل از هر ارسال «سرقت میویی»، `hs_find_panel` اول پیام ذخیره‌شده و بعد ۲۰۰ پیام آخر گروه تیم را می‌گردد و همان پنل را ادامه می‌دهد. تا `run` باز است اعضا به کار دیگری برنمی‌گردند (`hs_boot` قبل از لود اکانت‌ها). جواب «وسط یه سرقت دیگه» (`HeistBusyReply`) باعث ارسال دوباره نمی‌شود؛ تا `HEIST_BUSY_WAIT` فقط دنبال پنل می‌گردد.
 - گروه THEFT برای اعضای تیم «گروه بیگانه» نیست (`heist_cid` در `_foreign_garden` / `assert_may_send`).
 - متن‌های شکست سرقت و صفحه‌ی بانک/جواهری از روی نمونه‌ی واقعی دیده نشده‌اند؛ صفحه‌ی ناشناخته با تگ `HEIST` در لاگ ثبت می‌شود.
 
-توابع: `hs_data, hs_save, hs_team_of, hs_live_start, hs_live, hs_live_end, hs_live_info, heist_cid, heist_host_title, heist_pause, heist_resume, hs_stage, hs_answer, hs_filled, hs_lane, hs_duration, hs_page_wait, _hs_slots, hs_read_timers, _hs_places, hs_sync_timers, _hs_click, _hs_until, _hs_open, hs_plus, hs_skill_levels, hs_scan, _hs_confirm, hs_upgrade, hs_pick, hs_form, hs_setup, hs_disband, hs_due, _hs_lobby, _hs_join, _hs_play, hs_run, heist_coordinator, heist_view, h_heist_get, h_heist_set`
+توابع: `hs_data, hs_save, hs_team_of, hs_live_start, hs_live, hs_live_end, hs_live_info, heist_cid, heist_host_title, heist_pause, heist_resume, hs_stage, hs_answer, hs_filled, hs_lane, hs_duration, hs_page_wait, _hs_slots, hs_read_timers, _hs_places, hs_sync_timers, hs_is_live, hs_find_panel, hs_boot, _hs_click, _hs_until, _hs_open, hs_plus, hs_skill_levels, hs_scan, _hs_confirm, hs_upgrade, hs_pick, hs_form, hs_setup, hs_disband, hs_due, _hs_lobby, _hs_join, _hs_play, hs_run, heist_coordinator, heist_view, h_heist_get, h_heist_set`
 
 ### `src/telegram/account_worker.py`
 کارگر هر اکانت، ورود QR، خروج، خاموش شدن — بعد از لود/ورود هر اکانت `auto_unblock_bots` اجرا می‌شود؛ `shutdown` نشست‌های پنل را هم روی دیسک می‌گذارد (`sessions_flush(force=True)`)
@@ -350,3 +351,7 @@ the watchdog, flusher and garden loops. UI: `/cores` (`web/js/cores.js`).
 
 ## بهینه‌سازی (`server_stats.py`)
 `run_optimize`: کش‌ها، پیام‌های قدیمی `INBOX`، ردیف تکراری entityهای تله‌تون، لاگ پنل، `gc.freeze` و `malloc_trim`. خودکار: یک بار ۱۵۰ ثانیه بعد از شروع (`boot`) و هر ۱۰ دقیقه دور سبک (`idle`). `_gc_tune` آستانه‌ی GC و malloc را تنظیم می‌کند. `uvloop` در `requirements.txt` (غیر ویندوز).
+
+### `src/web_panel/cluster.py` (نودها و بکاپ کامل)
+صفحه‌ی `/nodes`. یک پنل اصلی + نودهای خالی؛ فقط اصلی به نودها وصل می‌شود (`/api/node/sync`، هدر `X-Node-Key`). هر اکانت فقط روی یک سرور وصل است (`data/cluster.json`, `cluster_allows`). نود بدون همگام‌سازی ۶۰ث همه را قطع می‌کند؛ اصلی بعد از ۱۸۰ث پس می‌گیرد. تیم سرقت با هم می‌ماند. عملیات دسته‌جمعی پنل (انتقال، گیفت، رتبه، گروه‌ها) هنوز فقط اکانت‌های سرور اصلی را می‌بیند.
+بکاپ خودکار: هر ۶ ساعت `data/backups/data-*.zip` (۱۴ تای آخر). بازیابی: همه‌ی سرورها خاموش، محتوای zip داخل پوشه‌ی `data`، روشن.
