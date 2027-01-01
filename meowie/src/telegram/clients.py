@@ -34,6 +34,15 @@ def drop_user_session(uid: int) -> None:
         pass
 
 
+def quarantine_user_session(uid: int) -> None:
+    """Telegram rejected it: set it aside instead of deleting the only copy"""
+    try:
+        p = user_session_file(uid)
+        os.replace(p, p.with_name(f"session.dead-{int(time.time())}.txt"))
+    except Exception as e:
+        log.error(f"quarantine_session({uid}): {e}")
+
+
 def list_stored_users() -> List[int]:
     return sorted(int(p.name) for p in USERS_DIR.iterdir() if p.is_dir() and p.name.isdigit())
 

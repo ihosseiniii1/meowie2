@@ -5,12 +5,12 @@
 # /start a Meowie bot -> «کریسمس میویی» (own garden group, else main group) -> فروشگاه -> گیفت باکس کریسمس
 # -> خرید 1 -> the bot sends the box in PRIVATE -> «بازش کن» -> the gift goes to the collection
 # ===========================================================================
-GB_PARALLEL = 40           # accounts with their own garden group that work at the same moment
+GB_PARALLEL = 100          # accounts with their own garden group that work at the same moment
 GB_SHARED_PARALLEL = 40    # main-group accounts: only the panel part (lane) is one by one, private boxes run in parallel
 GB_CAP_SKIP = 365 * 86400  # limit used up -> never tried again (only «پاک کردن سقف» in the panel starts it over)
 GB_NAV_TRIES = 3           # panel -> shop -> gift box is reopened this many times (nothing is bought on the way)
 GB_SCAN = 100             # how many messages of each bot's private chat are searched for unopened boxes
-GB_CHECK_PARALLEL = 50    # «چک کردن پیوی» only reads, so many more accounts work at the same moment
+GB_CHECK_PARALLEL = 200   # «چک کردن پیوی» only reads, so many more accounts work at the same moment
 GB_CHECK_RECENT = 300     # newest messages always read one by one (Telegram's search index can lag behind)
 GB_CHECK_SCAN = 5000      # full read, used only when the server-side search gives nothing
 GB_FULL_RECHECK = 600       # inventory full: the next purchase is tried again after this many seconds (the red mark stays until one works)
@@ -409,17 +409,11 @@ async def _gb_history(uid: int, client: TelegramClient, bot, since: int = 0) -> 
     """Every gift message of one private chat, newest first: Telegram searches the WHOLE history for «گیفت»
     (a few requests instead of thousands of messages) while the newest ones are read directly, both at once."""
     found: Dict[int, Any] = {}
-    newest: Any = None
 
     async def read(**kw) -> int:
-        nonlocal newest
         n = 0
         async for m in client.iter_messages(bot, **kw):
-            if newest is None or m.id > newest.id:
-                newest = m                      # the caller remembers how far it has read
-            if not getattr(m, "out", False) and ("گیفت" in squash(_gb_text(m)) or gb_is_box(m)
-                                                 or parse_gift_result(_gb_text(m))):
-                found[m.id] = m                 # everything else is dropped at once (RAM)
+            found[m.id] = m
             n += 1
         return n
 
@@ -437,8 +431,6 @@ async def _gb_history(uid: int, client: TelegramClient, bot, since: int = 0) -> 
         await read(min_id=since, limit=None)
     else:
         await asyncio.gather(search(), read(limit=GB_CHECK_RECENT))
-    if newest is not None:
-        found.setdefault(newest.id, newest)
     return [found[i] for i in sorted(found, reverse=True)]
 
 

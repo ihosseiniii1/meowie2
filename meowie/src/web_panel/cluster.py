@@ -6,11 +6,19 @@
 # ===========================================================================
 CL_FILE = DATA_DIR / "cluster.json"
 CL_EVERY, CL_LEASE, CL_DEAD = 10, 60, 180
+CL_STABLE = 60          # a node must answer this long without a gap before it gets accounts
+CL_BATCH = 3            # live accounts moved at once by re-balancing
+CL_COOL = 900           # a re-balanced account is not moved again for this long
 BACKUP_DIR, BACKUP_KEEP = DATA_DIR / "backups", 14
 _CL: dict = {"role": "primary", "key": "", "nodes": [], "at": {}}
 _CL_HELD: set = set()        # node: accounts the primary gave us (empty after a restart, on purpose)
 _CL_SEEN: dict = {}          # primary: state last reported by a node
 _CL_OK: dict = {}            # url -> last good sync ; "" -> node: last time the primary called
+_CL_UP: dict = {}            # url -> answering without a gap since
+_CL_NEXT: dict = {}          # primary: uid -> where it goes once its node has released it
+_CL_MOVED: dict = {}         # primary: uid -> last re-balance move
+_CL_LOCK = asyncio.Lock()    # node: a sync and the lease check never overlap
+_CL_SEM = asyncio.Semaphore(4)   # accounts connecting because of the cluster
 
 
 def cl_save() -> None:
@@ -23,9 +31,29 @@ def cl_init() -> None:
     if CL_FILE.exists():             # a broken file must stop the start: guessing could connect twice
         _CL.update(json.loads(CL_FILE.read_text(encoding="utf-8")))
     _CL["key"] = _CL["key"] or secrets.token_urlsafe(32)
+    known = {n["url"] for n in _CL["nodes"]}
+    for url in set(_CL["at"].values()) - known:      # left over from a removed node: free after CL_DEAD
+        _CL["nodes"].append({"url": url, "key": "", "drain": True})
     cl_save()
     for n in _CL["nodes"]:
-        _CL_OK[n["url"]] = time.time()
+        _CL_OK[n["url"]] = time.monotonic()
+
+
+def cl_elsewhere(uid: int) -> bool:
+    """the account belongs to the cluster: a login / import must not start it a second time"""
+    return str(uid) in _CL["at"] or uid in _CL_HELD
+
+
+def cl_key_in_use(session: str) -> bool:
+    """same auth key as a clustered account -> connecting it would get the session revoked"""
+    def key(s):
+        try:
+            return StringSession(s).auth_key.key
+        except Exception:
+            return None
+    mine = key(session)
+    uids = {int(u) for u in _CL["at"]} | _CL_HELD
+    return mine is not None and any(key(load_user_session(u)) == mine for u in uids)
 
 
 def cluster_allows(uid: int) -> bool:
@@ -71,54 +99,110 @@ async def h_node_sync(request: web.Request) -> web.Response:
             return fail("نود باید نصب خالی باشد (بدون اکانت)", 409)
         _CL["role"] = "node"
         cl_save()
-    _CL_OK[""] = time.time()
-    CONFIG.update({k: v for k, v in d["config"].items() if not k.startswith("proxy_")})
-    save_config()
-    wanted = {int(a["uid"]): a for a in d["accounts"]}
-    for uid in list(_CL_HELD):
-        if uid not in wanted:
-            await cl_release(uid)
-    sem = asyncio.Semaphore(5)
-    for uid, a in wanted.items():
-        s = ust(uid)
-        if uid not in _CL_HELD:
-            s.update(a["state"])
-            user_session_file(uid).write_text(a["session"], encoding="utf-8")
-            _CL_HELD.add(uid)
-        elif a.get("changed"):
-            s.update(a["changed"])
-            if uid in ACCOUNTS and s["running"]:
-                start_worker(uid)
-            wake(uid)
-        ust_save(uid)
-        if uid not in ACCOUNTS and uid not in _LOADING:
-            spawn(_load_account(uid, sem), f"cl-load-{uid}")
-    for t in d["teams"]:
-        _cl_team_put(t)
-    return okz(held=sorted(_CL_HELD), states={str(u): state_of(u) for u in _CL_HELD},
-               online=[u for u in _CL_HELD if u in ACCOUNTS],
-               teams=[t for t in hs_data()["teams"] if set(t["members"]) <= _CL_HELD])
+    _CL_OK[""] = time.monotonic()
+    async with _CL_LOCK:
+        CONFIG.update({k: v for k, v in d["config"].items() if not k.startswith("proxy_")})
+        save_config()
+        wanted = {int(a["uid"]): a for a in d["accounts"]}
+        await asyncio.gather(*[cl_release(u) for u in list(_CL_HELD) if u not in wanted])
+        for uid, a in wanted.items():
+            st = ust(uid)
+            if uid not in _CL_HELD:
+                st.update(a["state"])
+                p = user_session_file(uid)
+                tmp = p.with_suffix(".tmp")
+                tmp.write_text(a["session"], encoding="utf-8")
+                os.replace(tmp, p)
+                _CL_HELD.add(uid)
+            elif a.get("changed"):
+                st.update(a["changed"])
+                if uid in ACCOUNTS and st["running"]:
+                    start_worker(uid)
+                wake(uid)
+            ust_save(uid)
+            if uid not in ACCOUNTS and uid not in _LOADING:
+                spawn(_load_account(uid, _CL_SEM), f"cl-load-{uid}")
+        for t in d["teams"]:
+            _cl_team_put(t)
+        return okz(held=sorted(_CL_HELD), states={str(u): state_of(u) for u in _CL_HELD},
+                   online=[u for u in _CL_HELD if u in ACCOUNTS],
+                   teams=[t for t in hs_data()["teams"] if set(t["members"]) <= _CL_HELD])
 
 
 # ---------- primary side ----------
+def _cl_ready(url: str) -> bool:
+    now_ = time.monotonic()
+    return url == "" or (any(n["url"] == url and not n.get("drain") for n in _CL["nodes"])
+                         and now_ - _CL_UP.get(url, now_) >= CL_STABLE
+                         and now_ - _CL_OK.get(url, float("-inf")) < CL_LEASE)
+
+
+def _cl_pinned(url: str) -> bool:
+    """not usable right now, but its lease may still run: do not touch its accounts"""
+    return any(n["url"] == url and not n.get("drain") for n in _CL["nodes"]) \
+        and time.monotonic() - _CL_OK.get(url, float("-inf")) < CL_DEAD
+
+
 def cl_plan() -> dict:
-    """uid -> server ("" = primary). Heist teams stay together, accounts do not move without a reason."""
-    uids = set(list_stored_users())
-    uids = {u for u in uids if load_user_session(u)}
-    servers = [""] + [n["url"] for n in _CL["nodes"] if time.time() - _CL_OK.get(n["url"], 0) < CL_DEAD]
-    units = [t["members"] for t in hs_data()["teams"] if set(t["members"]) <= uids]
+    """uid -> server ("" = primary). Order: keep, place the homeless, then level out in small steps."""
+    now_, at = time.monotonic(), _CL["at"]
+    uids = {u for u in list_stored_users() if load_user_session(u)}
+    servers = [""] + [n["url"] for n in _CL["nodes"] if _cl_ready(n["url"])]
+    for u, to in list(_CL_NEXT.items()):
+        if u not in uids or to not in servers or at.get(str(u), "") == to:
+            del _CL_NEXT[u]
+    units = [list(t["members"]) for t in hs_data()["teams"] if set(t["members"]) <= uids]
     units += [[u] for u in uids - {u for m in units for u in m}]
-    cap, load, plan = -(-len(uids) // len(servers)), dict.fromkeys(servers, 0), {}
-    for m in sorted(units, key=lambda m: (not any(map(is_owner, m)), -len(m), min(m))):
-        cur = _CL["at"].get(str(m[0]), "")
-        if any(map(is_owner, m)):
-            to = ""
-        elif cur in load and load[cur] + len(m) <= cap:
-            to = cur
-        else:
-            to = min(servers, key=lambda s: load[s])
-        load[to] += len(m)
+    units.sort(key=lambda m: (-len(m), min(m)))
+    load, run = dict.fromkeys(servers, 0), dict.fromkeys(servers, 0)
+    plan, placed, homeless = {}, [], []
+
+    def put(m, to):
         plan.update(dict.fromkeys(m, to))
+        if to in load:
+            load[to] += len(m)
+            run[to] += sum(bool(ust(u).get("running")) for u in m)
+
+    def best():
+        return min(servers, key=lambda s: (load[s], run[s], s))
+
+    for m in units:
+        cur = _CL_NEXT.get(m[0], at.get(str(m[0]), ""))
+        if any(map(is_owner, m)):
+            put(m, "")
+        elif cur in load:
+            put(m, cur)
+            placed.append(m)
+        elif _cl_pinned(cur):
+            put(m, cur)
+        else:
+            homeless.append(m)
+    for m in homeless:                         # failover / drain: at once, to the emptiest
+        put(m, best())
+        placed.append(m)
+
+    budget = CL_BATCH - len(_CL_NEXT)
+    while budget > 0:
+        lo = best()
+        hi = max(servers, key=lambda s: (load[s], run[s], s))
+        gap = load[hi] - load[lo]
+        fit = [m for m in placed if plan[m[0]] == hi and len(m) < gap
+               and (len(m) <= budget or budget == CL_BATCH)
+               and all(u not in HEIST_BUSY and u not in _CL_NEXT
+                       and now_ - _CL_MOVED.get(u, float("-inf")) >= CL_COOL for u in m)]
+        if not fit:
+            break
+        m = max(fit, key=len)
+        load[hi] -= len(m)
+        run[hi] -= sum(bool(ust(u).get("running")) for u in m)
+        put(m, lo)
+        _CL_MOVED.update(dict.fromkeys(m, now_))
+        budget -= len(m)
+
+    for u, to in plan.items():                 # remember the target while a node still holds it
+        where = at.get(str(u), "")
+        if where and where != to and to in servers:
+            _CL_NEXT[u] = to
     return plan
 
 
@@ -138,8 +222,13 @@ async def cl_sync(ses, node: dict, plan: dict) -> None:
                 raise PanelError(str(d)[:150])
     except Exception as e:
         node["error"] = f"{type(e).__name__}: {e}"[:150]
+        _CL_UP.pop(url, None)                    # stability starts over
         return
-    _CL_OK[url], node["error"] = time.time(), ""
+    t = time.monotonic()
+    if t - _CL_OK.get(url, float("-inf")) >= CL_LEASE:
+        _CL_UP.pop(url, None)
+    _CL_UP.setdefault(url, t)
+    _CL_OK[url], node["error"] = t, ""
     node["count"], node["online"] = len(d["held"]), len(d["online"])
     for k, st in d["states"].items():
         u, now_ = int(k), state_of(int(k))
@@ -156,22 +245,29 @@ async def cl_sync(ses, node: dict, plan: dict) -> None:
 
 
 async def cl_tick(ses) -> None:
-    plan, at = cl_plan(), _CL["at"]
-    alive = {n["url"] for n in _CL["nodes"] if time.time() - _CL_OK.get(n["url"], 0) < CL_DEAD}
-    for k, where in list(at.items()):
-        if where not in alive and any(n["url"] == where for n in _CL["nodes"]):  # silent longer than its lease: it has disconnected
+    at, now_ = _CL["at"], time.monotonic()
+    urls = {n["url"] for n in _CL["nodes"]}
+    for k, where in list(at.items()):           # silent longer than its lease: it has disconnected
+        if where in urls and now_ - _CL_OK.get(where, float("-inf")) >= CL_DEAD:
             at.pop(k)
-    for u, to in plan.items():
-        if to and not at.get(str(u)):
-            at[str(u)] = to                     # from now on it is not loaded here
-            if not await cl_release(u):
-                at.pop(str(u))
+            _CL_SEEN.pop(int(k), None)
+    plan = cl_plan()
+    go = {u: to for u, to in plan.items() if to and not at.get(str(u))}
+    at.update({str(u): to for u, to in go.items()})     # from now on it is not loaded here
+    for u, ok_ in zip(go, await asyncio.gather(*[cl_release(u) for u in go])):
+        if not ok_:
+            at.pop(str(u))
     cl_save()                                   # saved BEFORE a node learns about the account
     await asyncio.gather(*[cl_sync(ses, n, plan) for n in _CL["nodes"]])
+    now_ = time.monotonic()
+    _CL["nodes"] = [n for n in _CL["nodes"] if not (
+        n.get("drain") and n["url"] not in at.values()
+        and ((not n.get("error", "?") and n.get("count") == 0)
+             or now_ - _CL_OK.get(n["url"], float("-inf")) >= CL_DEAD))]
     cl_save()
     for u in plan:
         if cluster_allows(u) and u not in ACCOUNTS and u not in _LOADING:
-            spawn(_load_account(u, asyncio.Semaphore(1)), f"cl-load-{u}")
+            spawn(_load_account(u, _CL_SEM), f"cl-load-{u}")
 
 
 async def cluster_loop() -> None:
@@ -180,9 +276,9 @@ async def cluster_loop() -> None:
         while True:
             try:
                 if _CL["role"] == "node":
-                    if _CL_HELD and time.time() - _CL_OK.get("", 0) > CL_LEASE:
-                        for u in list(_CL_HELD):
-                            await cl_release(u, force=True)
+                    async with _CL_LOCK:
+                        if _CL_HELD and time.monotonic() - _CL_OK.get("", float("-inf")) > CL_LEASE:
+                            await asyncio.gather(*[cl_release(u, force=True) for u in list(_CL_HELD)])
                 elif _CL["nodes"] or _CL["at"]:
                     await cl_tick(ses)
             except asyncio.CancelledError:
@@ -232,7 +328,7 @@ input,button{font:inherit;padding:8px;margin:4px 0}input{width:100%;box-sizing:b
 <script>async function go(b){let r=await fetch('/api/cluster',b?{method:'POST',headers:{'X-Panel':'1'},body:JSON.stringify(b)}:{});
 let d=await r.json();if(!r.ok){alert(d.error||d.msg||r.status);return}k.textContent=d.key;
 r_.textContent='نقش: '+d.role+' · اکانت‌های این سرور: '+d.local+' · آخرین بکاپ: '+(d.backup||'-');l.innerHTML='';
-for(let n of d.nodes){let i=document.createElement('li');i.textContent=n.url+' — '+(n.online||0)+'/'+(n.count||0)+' آنلاین '+(n.error||'')+' ';
+for(let n of d.nodes){let i=document.createElement('li');i.textContent=n.url+' — '+(n.online||0)+'/'+(n.count||0)+' آنلاین '+(n.drain?' (در حال حذف)':'')+(n.error||'')+' ';
 let x=document.createElement('button');x.textContent='حذف';x.onclick=()=>go({remove:n.url});i.append(x);l.append(i)}}
 const r_=document.getElementById('r');go();setInterval(go,10000)</script>"""
 
@@ -248,25 +344,18 @@ async def h_cluster(request: web.Request) -> web.Response:
         d = await body(request)
         if d.get("backup"):
             full_backup()
-        elif d.get("remove"):                      # its accounts come back after CL_DEAD / a release
-            _CL["nodes"] = [n for n in _CL["nodes"] if n["url"] != d["remove"]]
-            _CL_OK[d["remove"]] = time.time()
-            spawn(_cl_forget(d["remove"]), "cl-forget")
+        elif d.get("remove"):                      # drained: removed after it released everything
+            for n in _CL["nodes"]:
+                if n["url"] == d["remove"]:
+                    n["drain"] = True
         else:
             url, key = str(d.get("url") or "").strip().rstrip("/"), str(d.get("key") or "").strip()
             if _CL["role"] == "node" or not key or not re.match(r"https://|http://(127\.0\.0\.1|localhost)", url):
                 return fail("آدرس باید https باشد و کلید خالی نباشد (روی نود اضافه نمی‌شود)")
             _CL["nodes"] = [n for n in _CL["nodes"] if n["url"] != url] + [{"url": url, "key": key}]
-            _CL_OK[url] = time.time()
+            _CL_OK[url] = time.monotonic()
+            _CL_UP.pop(url, None)
         cl_save()
     names = sorted(p.name for p in BACKUP_DIR.glob("data-*.zip"))
     return okz(key=_CL["key"], role=_CL["role"], local=len(ACCOUNTS), backup=names[-1] if names else "",
                nodes=[{k: v for k, v in n.items() if k != "key"} for n in _CL["nodes"]])
-
-
-async def _cl_forget(url: str) -> None:
-    await asyncio.sleep(CL_DEAD)          # the removed node gets no sync: its lease ends long before this
-    if all(n["url"] != url for n in _CL["nodes"]):
-        for k in [k for k, w in _CL["at"].items() if w == url]:
-            _CL["at"].pop(k)
-        cl_save()

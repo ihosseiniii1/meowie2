@@ -439,8 +439,7 @@ async def run_giftbox(job: GiftJob) -> None:
 
     async def one(it: dict) -> None:
         uid = it["uid"]
-        async with (_NoLock() if is_owner(uid) else own_sem if (_own_group(uid) or job.mode == "check") else shared), \
-                (_NoLock() if is_owner(uid) else MEM_GATE):    # main group: a few at a time · RAM decides the rest
+        async with (_NoLock() if is_owner(uid) else own_sem if (_own_group(uid) or job.mode == "check") else shared):    # main group: a few at a time
             if job.cancel:
                 it["status"], it["msg"] = "skip", "لغو شد"
                 return

@@ -90,7 +90,7 @@ async def amain() -> None:
         except (NotImplementedError, RuntimeError):
             pass
 
-    log.info(f"MEOWIE panel v{VERSION} starting…")
+    log.info(f"MEOWIE panel v{VERSION} starting… · {PUBLIC_ADDR}")
     _malloc_arenas(2)
     RT.watchdog = spawn(_watchdog(), "watchdog")
     RT.flusher = spawn(_flusher(), "flusher")
@@ -121,8 +121,7 @@ async def amain() -> None:
                 raise
             await asyncio.sleep(0.5)
     log.info(f"panel ready → http://{HOST}:{PORT}")
-    if PUBLIC_ADDR:
-        log.info(f"server address → {PUBLIC_ADDR}")
+    log.info(f"server address → {PUBLIC_ADDR}")
 
     async def _boot_accounts() -> None:
         t0 = time.time()

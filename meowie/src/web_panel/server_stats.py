@@ -47,9 +47,6 @@ def mem_stats() -> dict:
     rss = _stat_val(_rd("/proc/self/status"), "VmRSS:") * 1024
     if not used:
         used = rss
-    env = (os.environ.get("MEM_LIMIT_MB") or "").strip()            # the plan's RAM, when the host hides it
-    if env.isdigit() and int(env) > 0:
-        limit = int(env) << 20
     limited = bool(limit)
     if not limit:
         limit = _stat_val(_rd("/proc/meminfo"), "MemTotal:") * 1024
@@ -94,44 +91,6 @@ def net_totals() -> Tuple[int, int]:
         rx += int(f[0])
         tx += int(f[8])
     return rx, tx
-
-
-# ---- smart limit for the heavy jobs (gift boxes, group scan) --------------------------------------------------------
-MEM_STEPS = ((65, 50), (75, 12), (85, 4))      # (RAM % below this, heavy accounts allowed at the same moment)
-MEM_GAP = 0.25                                 # s between two starts, so the meter sees one before the next
-
-
-class MemGate:
-    """`async with MEM_GATE:` — many accounts while RAM is free, few when it fills up. At least ONE always runs,
-    so a job never freezes. Running accounts are never stopped; only new starts wait."""
-
-    def __init__(self) -> None:
-        self.active, self.last, self.cleaned = 0, 0.0, 0.0
-
-    def cap(self) -> int:
-        m = mem_stats()
-        pct = m["used"] * 100 / m["limit"] if m["limit"] else 0
-        for below, n in MEM_STEPS:
-            if pct < below:
-                return n
-        if time.time() - self.cleaned > 60:
-            self.cleaned = time.time()
-            run_optimize("memory")
-        return 1
-
-    async def __aenter__(self) -> None:
-        while True:
-            now = time.monotonic()
-            if now - self.last >= MEM_GAP and (self.active == 0 or self.active < self.cap()):
-                self.active, self.last = self.active + 1, now
-                return
-            await asyncio.sleep(MEM_GAP)
-
-    async def __aexit__(self, *exc: Any) -> None:
-        self.active -= 1
-
-
-MEM_GATE = MemGate()
 
 
 def _malloc_trim() -> bool:

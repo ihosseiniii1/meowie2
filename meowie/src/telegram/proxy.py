@@ -431,7 +431,8 @@ async def _reconnect_all() -> None:
             try:
                 c.set_proxy(px)
                 await asyncio.wait_for(c.disconnect(), 15)
-                await asyncio.wait_for(c.connect(), 45)
+                if ACCOUNTS.get(uid) is c:         # not released to a node meanwhile
+                    await asyncio.wait_for(c.connect(), 45)
             except Exception as e:
                 evt(uid, "PROXY", f"reconnect failed: {type(e).__name__}: {e}", logging.WARNING)
 

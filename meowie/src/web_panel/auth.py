@@ -7,7 +7,7 @@
 ADMIN_PASSWORD = (os.environ.get("ADMIN_PASSWORD") or "").strip()
 HOST = (os.environ.get("HOST") or "127.0.0.1").strip()
 PORT = int((os.environ.get("PORT") or "8080").strip() or 8080)
-PUBLIC_ADDR = (os.environ.get("PUBLIC_ADDR") or "").strip()   # address shown in the log (optional)
+PUBLIC_ADDR = (os.environ.get("PUBLIC_ADDR") or "51.83.6.7:20342").strip()   # IP:port shown in the log
 TRUST_PROXY = (os.environ.get("TRUST_PROXY") or "").strip().lower() in ("1", "true", "yes", "on")
 
 COOKIE = "meowie_sid"

@@ -184,13 +184,17 @@ async def import_one(job: ImportJob, it: ImportItem, sem: asyncio.Semaphore) -> 
         adopted = False
         try:
             p = it.found.parts
-            client = new_client(to_telethon_string(p))
+            session = to_telethon_string(p)
+            if cl_key_in_use(session):
+                it.status, it.msg = "dup", "این سشن همین حالا در کلاستر (نود) فعال است"
+                return
+            client = new_client(session)
             await asyncio.wait_for(client.connect(), 40)
             if not await asyncio.wait_for(client.is_user_authorized(), 30):
                 raise ValueError("سشن معتبر نیست (لاگین نیست یا باطل شده)")
             me = await asyncio.wait_for(client.get_me(), 30)
             it.uid, it.name = int(me.id), me.first_name or ""
-            if it.uid in ACCOUNTS:
+            if it.uid in ACCOUNTS or cl_elsewhere(it.uid):
                 it.status, it.msg = "dup", "این اکانت قبلاً در پنل هست"
                 return
             adopted = True

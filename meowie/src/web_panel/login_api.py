@@ -112,7 +112,7 @@ async def complete(lg: Login) -> None:
     """سشن آماده است؛ اکانت را به ربات اضافه می‌کند و (اختیاری) گروه و شروع را اعمال می‌کند."""
     me = await lg.client.get_me()
     uid = int(me.id)
-    if uid in ACCOUNTS:
+    if uid in ACCOUNTS or cl_elsewhere(uid):
         lg.stage, lg.error, lg.finished = "error", "این اکانت قبلاً اضافه شده است", time.time()
         try:
             await lg.client.disconnect()

@@ -267,7 +267,7 @@ async def _cleanup_dead(uid: int, c: TelegramClient) -> None:
         await c.disconnect()
     except Exception:
         pass
-    drop_user_session(uid)
+    quarantine_user_session(uid)
     forget_runtime(uid)
     evt(uid, "DEAD", "session revoked", logging.WARNING)
     await notify(uid, "⚠️ سشن اکانت باطل شد؛ از پنل دوباره لاگین کن.")
@@ -394,6 +394,9 @@ async def _reconnect(uid: int, c: TelegramClient) -> None:
     except Exception as e:
         log.error(f"reconnect user{uid}: {type(e).__name__}: {e}")
         return
+    if ACCOUNTS.get(uid) is not c:              # released / logged out while we were connecting
+        await c.disconnect()
+        return
     reset_backoff(uid)
     wake(uid)
     evt(uid, "NET", "reconnected")
@@ -442,7 +445,7 @@ async def _load_account_now(uid: int, sem: asyncio.Semaphore) -> None:
             await asyncio.wait_for(c.connect(), RECONNECT_TIMEOUT)
             if not await c.is_user_authorized():
                 await c.disconnect()
-                drop_user_session(uid)
+                quarantine_user_session(uid)
                 return
             me = await c.get_me()
             ACCOUNTS[uid] = c
