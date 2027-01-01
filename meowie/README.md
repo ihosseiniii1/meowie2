@@ -171,7 +171,10 @@ ADMIN_PASSWORD="یک-پسورد-قوی" python app.py
 
 ### `src/game/heist.py`
 «سرقت میویی» (صفحه‌ی `/heist`، `web/js/heist.js`، `GET/POST /api/heist`). پیش‌فرض خاموش (`heist_on`).
-- **تیم:** هر ۴ اکانتِ روشن با گروه باغچه‌ی آماده، رندوم و دائمی (`data/heist.json`؛ در بکاپ نیست). اسم پروفایل‌ها `NAME | 1..4` (`heist_rename`) و گروه باغچه‌ی یکی از اعضا `… | THEFT`؛ «انحلال» اسم‌ها را برمی‌گرداند.
+- **تیم:** دائمی (`data/heist.json`؛ در بکاپ نیست). قبل از ساخت تیم، مهارت هر اکانت از «مدیریت مهارت ها» خوانده می‌شود (`hs_scan`، `hs_skills`) و جایش را تعیین می‌کند (`hs_pick`: صاحب مهارت ← بدون مهارت ← مازاد). اسم‌ها `NAME | 1..4` (`heist_rename`). «انحلال» اسم‌ها را برمی‌گرداند و مهارت‌ها دوباره خوانده می‌شوند.
+- **گروه تیم (`_hs_group`):** گروه باغچه‌ی یک عضو که لینک دعوت سالم دارد (لینک خراب دوباره ساخته می‌شود) و ترجیحاً قابل تغییر نام به `… | THEFT` است؛ نبودِ دسترسی ادمین جلوی سرقت را نمی‌گیرد.
+- **ارتقا:** امتیازها فقط در صفحه‌ی مدیریت مهارت نوشته شده‌اند، پس همیشه واردش می‌شود. خطا تا ۳ بار تکرار می‌شود.
+- **آژیر:** اگر صندوقِ بازشده دوباره بسته شود یا تعداد وسایل کم شود، صندوق‌ها از اول (رندوم) باز می‌شوند.
 - **نقش‌ها (ترتیب پیوستن):** ۱ شاه کلید/گاوصندوق، ۲ قدرت پنگول/صندوق‌ها، ۳ سرعت فرار/جابه‌جایی، ۴ رانندگی. فقط `+` مهارت خودِ نقش زده می‌شود (`hs_plus`)، هیچ‌وقت `−`.
 - **بازی:** همه روی همان پنلی که نفر ۱ باز کرده؛ وضعیت‌محور (خواندن صفحه ← یک کلیک ← انتظار تغییر): `_hs_play`. صندوق‌ها تا `heist_boxes` صندوق پر (پیش‌فرض ۳). با نگهبان هیچ‌وقت جابه‌جا نمی‌کند.
 - **مکان‌ها و اولویت (`HEIST_LOCS`):** سوپرمارکت (۲س) ← بانک (۵س، سطح ۳ همه) ← جواهری (۸س، سطح ۵ همه).
@@ -179,7 +182,7 @@ ADMIN_PASSWORD="یک-پسورد-قوی" python app.py
 - گروه THEFT برای اعضای تیم «گروه بیگانه» نیست (`heist_cid` در `_foreign_garden` / `assert_may_send`).
 - متن‌های شکست سرقت و صفحه‌ی بانک/جواهری از روی نمونه‌ی واقعی دیده نشده‌اند؛ صفحه‌ی ناشناخته با تگ `HEIST` در لاگ ثبت می‌شود.
 
-توابع: `hs_data, hs_save, hs_team_of, heist_cid, heist_host_title, heist_pause, heist_resume, hs_stage, hs_answer, hs_filled, hs_lane, hs_duration, hs_page_wait, _hs_click, _hs_until, _hs_open, hs_plus, hs_upgrade, hs_form, hs_setup, hs_disband, hs_due, _hs_lobby, _hs_join, _hs_play, hs_run, heist_coordinator, heist_view, h_heist_get, h_heist_set`
+توابع: `hs_data, hs_save, hs_team_of, heist_cid, heist_host_title, heist_pause, heist_resume, hs_stage, hs_answer, hs_filled, hs_lane, hs_duration, hs_page_wait, _hs_click, _hs_until, _hs_open, hs_plus, hs_skill_levels, hs_scan, hs_upgrade, hs_pick, hs_form, hs_setup, hs_disband, hs_due, _hs_lobby, _hs_join, _hs_play, hs_run, heist_coordinator, heist_view, h_heist_get, h_heist_set`
 
 ### `src/telegram/account_worker.py`
 کارگر هر اکانت، ورود QR، خروج، خاموش شدن — بعد از لود/ورود هر اکانت `auto_unblock_bots` اجرا می‌شود؛ `shutdown` نشست‌های پنل را هم روی دیسک می‌گذارد (`sessions_flush(force=True)`)
